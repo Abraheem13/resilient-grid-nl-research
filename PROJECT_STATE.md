@@ -1,0 +1,49 @@
+# PROJECT STATE
+
+| Field | Value |
+|---|---|
+| Project | Novel research paper for *Energies* Special Issue "AI-Enabled Resilient Power Grids: Intelligent Control, Grid-Forming Technologies, and Coordinated Energy Management" |
+| Reference paper | Behrouz et al., "Nested Learning: The Illusion of Deep Learning Architectures", NeurIPS 2025 |
+| Submission deadline | 15 July 2027 |
+| Current phase | Phase 0 — Special Issue Deep Analysis (IN PROGRESS) |
+| Approved title | NONE (title work is not allowed before Gate 1 passes) |
+| HOD status | PENDING HOD APPROVAL (nothing submitted yet) |
+| Compute | Dev: cloud container, 4 CPU, 15 GB RAM, no GPU. Heavy runs: user's RTX 5080 (16 GB) via GitHub clone |
+| Repository | https://github.com/Abraheem13/resilient-grid-nl-research (private) |
+
+## Phase status
+| Phase | Status |
+|---|---|
+| 0 Special Issue & reference paper analysis | IN PROGRESS |
+| 1 Research discovery & novelty | NOT STARTED (blocked by Gate 0) |
+| 2 Title discovery & approval | NOT STARTED |
+| 3 Proposal & methodology | NOT STARTED |
+| 4 Implementation & repository | NOT STARTED |
+| 5 Experiments | NOT STARTED |
+| 6 Manuscript | NOT STARTED |
+| 7 Independent audit | NOT STARTED |
+| 8 QA loop | NOT STARTED |
+| 9 Final Researcher approval | NOT STARTED |
+| 10 HOD review | NOT STARTED |
+
+## Task register (Phase 0)
+| ID | Agent | Description | Depends on | Priority | Status | Deliverable | Acceptance criteria | Reviewer |
+|---|---|---|---|---|---|---|---|---|
+| P0-T01 | A2 Special Issue & Journal | Special Issue + journal strategy analysis | — | P0 | IN PROGRESS | AGENT_REPORTS/phase0/A2_special_issue_journal.md (D1) | Every SI theme/requirement captured with source; journal guidelines and ranking checked | A10, Final Researcher |
+| P0-T02 | A6 Architecture & Methodology | Reference paper technical analysis | — | P0 | IN PROGRESS | AGENT_REPORTS/phase0/A6_reference_paper_technical.md (D2) | All sections, figures, tables, appendices covered; claims vs evidence separated | A10, Final Researcher |
+| P0-T03 | A5 Mathematics | Mathematical breakdown and equation audit | — | P0 | IN PROGRESS | AGENT_REPORTS/phase0/A5_math_breakdown.md (D3) | Each key equation re-derived or flagged | A10, Final Researcher |
+| P0-T04 | A3 Literature | Initial verified literature map | — | P0 | IN PROGRESS | AGENT_REPORTS/phase0/A3_literature_map.md (D5) | Every listed work VERIFIED or marked UNVERIFIED | A10, Final Researcher |
+| P0-T05 | A7 Experimental | Experimental feasibility: datasets, simulators, baselines, compute | — | P0 | IN PROGRESS | AGENT_REPORTS/phase0/A7_experimental_feasibility.md (D7 part) | Licences and availability checked at source | A10, Final Researcher |
+| P0-T06 | A8 Software | Software/compute feasibility, tested in container | — | P0 | IN PROGRESS | AGENT_REPORTS/phase0/A8_software_feasibility.md (D7 part) | Installs and smoke tests actually run | A10, Final Researcher |
+| P0-T07 | R&D Director | Independent research scan and recommendations | — | P0 | IN PROGRESS | AGENT_REPORTS/phase0/RD_director_scan.md | Formal recommendations with evidence | Final Researcher |
+| P0-T08 | A1 Principal | Research theme mapping & scientific positioning | T01–T07 | P0 | NOT STARTED | AGENT_REPORTS/phase0/A1_theme_mapping.md (D4) | Maps SI themes to NL principles with evidence | Final Researcher |
+| P0-T09 | A4 Novelty | Preliminary research opportunity report | T01–T07 | P0 | NOT STARTED | AGENT_REPORTS/phase0/A4_research_opportunities.md (D6) | Each opportunity checked against literature | A10, Final Researcher |
+| P0-T10 | A9 Manuscript | Phase 0 package consolidation review | T01–T09 | P1 | NOT STARTED | AGENT_REPORTS/phase0/A9_review.md | Consistency of terminology and facts across reports | Final Researcher |
+| P0-T11 | A10 Reviewer | Independent critical review of Phase 0 | T01–T09 | P0 | NOT STARTED | AGENT_REPORTS/phase0/A10_critical_review.md | Major/minor issues listed | Final Researcher |
+| P0-T12 | All agents | Gate 0 cross-review | T01–T11 | P0 | NOT STARTED | APPROVAL_GATES.md | Each agent records PASS/FAIL with reasons | Final Researcher |
+| P0-T13 | Final Researcher | Gate 0 decision | T12 | P0 | NOT STARTED | AGENT_REPORTS/phase0/FR_gate0_decision.md | Independent inspection of the deliverables | — |
+
+## Outstanding risks
+- R1: No GPU in the dev container; large-scale NL/HOPE experiments are infeasible here. Experiments must be scoped to CPU dev + RTX 5080 (16 GB).
+- R2: SCImago blocks automated access; journal quartile needs another authoritative source or user confirmation.
+- R3: The user's laptop cannot be connected; all dev work runs in the cloud container.

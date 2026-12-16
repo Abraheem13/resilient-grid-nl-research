@@ -1,0 +1,9 @@
+# RESEARCH LOG
+
+## 2026-12-16
+- Read the full Special Issue page (www.mdpi.com) and saved it to `_inputs/` (not committed; third-party content).
+- Read the full reference paper PDF (35 pages: main text, references, NeurIPS checklist, Appendices A–F).
+- Created repository `Abraheem13/resilient-grid-nl-research`, branch `phase-0`.
+- Created a dedicated cloud environment with scholarly hosts (arXiv, Crossref, DOI, OpenAlex, Semantic Scholar, publishers). Verified arXiv/Crossref/OpenAlex return HTTP 200; SCImago returns 403.
+- Container resources: 4 CPU, 15 GB RAM, no GPU, Python 3.13.
+- Phase 0 started; round 1 agents launched (A2, A3, A5, A6, A7, A8, R&D Director).
