@@ -7,3 +7,4 @@
 - Created a dedicated cloud environment with scholarly hosts (arXiv, Crossref, DOI, OpenAlex, Semantic Scholar, publishers). Verified arXiv/Crossref/OpenAlex return HTTP 200; SCImago returns 403.
 - Container resources: 4 CPU, 15 GB RAM, no GPU, Python 3.13.
 - Phase 0 started; round 1 agents launched (A2, A3, A5, A6, A7, A8, R&D Director).
+- R&D Director scan complete: recommends D2 (stability-preserving multi-rate adaptation of grid-forming inertia/damping) as primary, D3 continual-learning protocol as evaluation backbone, D4 theory as feasibility; rejects HOPE-style grid foundation model. These are Phase 1 candidates only, not approved.
