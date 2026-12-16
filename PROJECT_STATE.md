@@ -29,7 +29,7 @@
 ## Task register (Phase 0)
 | ID | Agent | Description | Depends on | Priority | Status | Deliverable | Acceptance criteria | Reviewer |
 |---|---|---|---|---|---|---|---|---|
-| P0-T01 | A2 Special Issue & Journal | Special Issue + journal strategy analysis | — | P0 | IN PROGRESS | AGENT_REPORTS/phase0/A2_special_issue_journal.md (D1) | Every SI theme/requirement captured with source; journal guidelines and ranking checked | A10, Final Researcher |
+| P0-T01 | A2 Special Issue & Journal | Special Issue + journal strategy analysis | — | P0 | COMPLETE (pending review) | AGENT_REPORTS/phase0/A2_special_issue_journal.md (D1) | Every SI theme/requirement captured with source; journal guidelines and ranking checked | A10, Final Researcher |
 | P0-T02 | A6 Architecture & Methodology | Reference paper technical analysis | — | P0 | IN PROGRESS | AGENT_REPORTS/phase0/A6_reference_paper_technical.md (D2) | All sections, figures, tables, appendices covered; claims vs evidence separated | A10, Final Researcher |
 | P0-T03 | A5 Mathematics | Mathematical breakdown and equation audit | — | P0 | IN PROGRESS | AGENT_REPORTS/phase0/A5_math_breakdown.md (D3) | Each key equation re-derived or flagged | A10, Final Researcher |
 | P0-T04 | A3 Literature | Initial verified literature map | — | P0 | IN PROGRESS | AGENT_REPORTS/phase0/A3_literature_map.md (D5) | Every listed work VERIFIED or marked UNVERIFIED | A10, Final Researcher |
