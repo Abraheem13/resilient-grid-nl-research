@@ -11,3 +11,8 @@
 | QA | Independent QA | NOT STARTED | — |
 | Final Researcher | Final approval | NOT STARTED | — |
 | HOD | Final human approval | PENDING HOD APPROVAL | Never simulated; recorded only from the actual HOD decision |
+
+## Gate 0 reviewer verdicts
+| Reviewer | Verdict | Review file | Key points |
+|---|---|---|---|
+| A6 | PASS WITH ERRATA | AGENT_REPORTS/phase0/gate0/A6_gate0_review.md | Accepts A1's two corrections (CMS C^(ℓ) definition; Newton–Schulz factor). RD stability condition incomplete (eigenvalue α − 2η‖k‖²). Plain CMS cannot "recall" recurring configurations without keyed retrieval. Orchestrator check: one GD step of size 1/8 on ‖OᵀO − I‖² equals the cubic Newton–Schulz step (numerically confirmed). |
