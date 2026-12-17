@@ -17,6 +17,11 @@ Build a genuinely novel, reproducible, publication-ready research paper for the 
 ### Reference paper (read the full text in `_inputs/nested_learning_neurips2025.txt`; the PDF is `_inputs/nested_learning_neurips2025.pdf`)
 - Behrouz, Razaviyayn, Zhong, Mirrokni. "Nested Learning: The Illusion of Deep Learning Architectures". NeurIPS 2025, camera-ready version (35 pages incl. checklist and Appendices A–F). The full version is arXiv:2512.24695.
 
+### Venue update (decision D-004, 2026-12-17)
+- The user requires a JCR (Web of Science) Q1 venue. MDPI reports Energies as highest JCR Q3, so the **target venue is now IEEE Transactions on Smart Grid (regular paper)**; its JCR quartile could not be verified from this session.
+- The Energies Special Issue themes above remain the **topical scope reference**; its deadline is no longer binding.
+- Phase 0 reports are in `AGENT_REPORTS/phase0/`; issues in `ISSUE_TRACKER.md`; decisions in `DECISION_LOG.md`.
+
 ## 2. Non-negotiable integrity rules
 - No fabricated results, references, DOIs, datasets, or metrics. No invented novelty claims.
 - A reference counts as verified only if you checked it against an authoritative record (Crossref `https://api.crossref.org/works/<DOI>`, `https://doi.org/<DOI>`, arXiv `https://export.arxiv.org/api/query?id_list=<id>`, OpenAlex `https://api.openalex.org/works/...`, Semantic Scholar API, or the publisher page). A web search snippet or your own memory is NOT verification. Mark every reference as VERIFIED (with source and how) or UNVERIFIED.

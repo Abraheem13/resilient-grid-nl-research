@@ -13,3 +13,4 @@
 - 2026-12-17: A3, A7, A8 stopped by an API usage limit; resumed. Venue decision D-004: IEEE TSG.
 - A3 literature map complete: 148 entries / 147 unique works, all verified (119 Crossref, 28 arXiv, 1 OpenAlex). Orchestrator spot-check: 6 entries (4 random + C4-17 + N-01) re-checked on Crossref; all titles match.
 - A8 software feasibility complete: torch 2.15 (PyPI, CPU), pandapower, ANDES, PyPSA+HiGHS, gymnasium, SB3, JAX run in the container. sm_120 (RTX 5080) support present in torch wheels from 2.8.0 (Linux).
+- A7 experimental feasibility complete. Package caches cleared (disk free 35 GB). Round 2 launched: A1 theme mapping (D4), A4 research opportunities (D6).
