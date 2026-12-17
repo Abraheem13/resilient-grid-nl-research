@@ -12,3 +12,4 @@
 - A5 equation audit complete: 12 confirmed errors in the reference paper's camera-ready equations (numerical checks in scratchpad). A2 venue search complete (PARTIAL): verifiable JCR-Q1 options are MDPI Smart Cities (SI 4J3T39S3HR, deadline 31 Jul 2027) and AI (SI 7C5OJZLM02); IEEE/Elsevier quartiles need user's JCR access.
 - 2026-12-17: A3, A7, A8 stopped by an API usage limit; resumed. Venue decision D-004: IEEE TSG.
 - A3 literature map complete: 148 entries / 147 unique works, all verified (119 Crossref, 28 arXiv, 1 OpenAlex). Orchestrator spot-check: 6 entries (4 random + C4-17 + N-01) re-checked on Crossref; all titles match.
+- A8 software feasibility complete: torch 2.15 (PyPI, CPU), pandapower, ANDES, PyPSA+HiGHS, gymnasium, SB3, JAX run in the container. sm_120 (RTX 5080) support present in torch wheels from 2.8.0 (Linux).
