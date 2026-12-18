@@ -1,0 +1,4 @@
+versions simbench 1.6.3 numpy 2.4.6
+MV-rural x2: peak load 7.509 MW; installed PV(lv_RES+PV_MV) scaled 25.68 MW; wind 11.40; sync 1.32; peakPV/peakL 1.92; IBR share (wind IBR) 0.93; (wind non-IBR) 0.32; %PV>L 18.9; %rev 64.2; PV energy/load 0.534
+MV-rural x3: peak load 7.509 MW; installed PV(lv_RES+PV_MV) scaled 38.52 MW; wind 11.40; sync 1.32; peakPV/peakL 2.88; IBR share (wind IBR) 0.94; (wind non-IBR) 0.42; %PV>L 25.9; %rev 67.8; PV energy/load 0.800
+case33bw: peak load 3.715 MW; PV 6x0.65=3.90 MW at buses 8,13,17,24,29,32; peakPV/peakL 1.050; IBR share of local gen energy 1.00 (PV only); %PV>L 7.6; PV energy/load 0.292; inverter S=1.1P=0.715 MVA, Qmax=0.44S=0.3146 MVAr per unit; steps 35136
