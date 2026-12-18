@@ -27,3 +27,7 @@
 - AI_PROVENANCE_LOG.md started (MDPI GenAI disclosure).
 - Final Researcher: Gate 1 PASS WITH CONDITIONS, direction C-O2R (D-009). Phase 2 may start (outcome-neutral title shortlist).
 
+
+## 2026-12-18 — Phase 2 (title discovery)
+- A1: 12 title candidates (7 base, 5 G1-conditional), AGENT_REPORTS/phase2/A1_title_candidates.md. Top: T1 base, T1-R G1 variant, T3 alternative. No near-duplicate among 340 literature titles (max word overlap 0.29); Energies Volt/VAR titles 9–18 words (median 13.5).
+- Orchestrator check of A1-flagged possible competitor 10.1109/eecsi71504.2026.11801480 (Crossref title/venue; OpenAlex abstract read): "Adaptive Volt-VAR Control Using Real-Time Grid Sensitivity Estimation for Grid-Connected PV Inverters", EECSI 2026 — single-PCC incremental ΔV/ΔQ adaptive Volt-VAR in PSCAD vs fixed droop; no certificate, no recurring regimes, no benchmark. Related work / possible baseline family, not a title or contribution conflict. A3 to add to bibliography.
