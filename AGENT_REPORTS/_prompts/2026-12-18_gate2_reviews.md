@@ -1,0 +1,9 @@
+GATE 2 (title shortlist) REVIEW — shared instructions. Agent ID is given in the launch message.
+Read: /home/user/resilient-grid-nl-research/docs/PHASE1_BRIEF.md, _inputs/special_issue_page.txt (Energies SI scope, binding), AGENT_REPORTS/phase1/FR_gate1_decision.md (§1.2 direction C-O2R, §6 claim rules, §6.3 binding title constraints), and AGENT_REPORTS/phase2/A1_title_candidates.md (12 candidates; A1 top 3: T1 base, T1-R G1-conditional, T3 alternative). Orchestrator note: the A1-flagged possible competitor 10.1109/eecsi71504.2026.11801480 was checked (single-PCC adaptive Volt-VAR, no certificate/regimes/benchmark — related work, not a title conflict); see RESEARCH_LOG.md.
+Review every candidate from your role's angle, then give: (1) any title that breaks a §6.3 rule or over-claims (with the rule); (2) your ranked top 3 with reasons; (3) concrete wording fixes (e.g. where "certified" attaches; "inverter-dominated" vs "DER-rich" given feeder PV shares); (4) verdict APPROVE SHORTLIST / APPROVE WITH CHANGES / REJECT.
+Role focus:
+- A2: SI scope and Energies norms — which SI topics/keywords each title signals to the Guest Editor; Energies title style (check a few recent Energies titles via Crossref if useful).
+- A4: novelty honesty — does any title imply a contribution FR §6.2 forbids or that the literature (A3 addenda) already owns; outcome-neutrality under a null K2.
+- A9: readability, length (≤ 18 words), terminology vs the A9 glossary and FR1-11 notation freeze, searchability.
+- A10: strict external reviewer — would any title mislead a reader or reviewer about what was shown (certification scope, "benchmark" vs method paper, "inverter-dominated" evidence, simulation-only).
+Write AGENT_REPORTS/phase2/<ID>_gate2_review.md (1–2 pages). No git; do not edit other files. Reply with verdict and top 3 (<120 words).
