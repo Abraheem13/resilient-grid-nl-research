@@ -56,6 +56,6 @@
 | P1-T02 | A7 | Real recurring-regime data: sources, licences, quantified recurrence | Gate 0 | P0 | COMPLETE (pending review) | AGENT_REPORTS/phase1/A7_recurrence_data.md | FR §7 condition 5 (dataset) | A10, FR |
 | P1-T03 | A8 | IEEE-39 AndesEnv crash diagnosis; one validated GFM case | Gate 0 | P0 | COMPLETE (pending review) | AGENT_REPORTS/phase1/A8_gfm_case_ieee39.md | FR §7 condition 6 | A7, A10, FR |
 | P1-T04 | A5 | K0 identifiability (incl. numerical pilot) and K3 stability certificates per candidate | Gate 0 | P0 | COMPLETE (pending review) | AGENT_REPORTS/phase1/A5_identifiability_stability.md | FR §7 condition 7 | A10, FR |
-| P1-T05 | A1 | Gate 1 packet integration + research gap matrix | T01–T04 | P0 | IN PROGRESS | AGENT_REPORTS/phase1/A1_gate1_packet.md | Directive Phase 1 gap-matrix items 1–7 | FR |
-| P1-T06 | All + RD | Gate 1 review | T05 | P0 | NOT STARTED | APPROVAL_GATES.md | Each agent PASS/FAIL with reasons | FR |
+| P1-T05 | A1 | Gate 1 packet integration + research gap matrix | T01–T04 | P0 | COMPLETE (pending review) | AGENT_REPORTS/phase1/A1_gate1_packet.md | Directive Phase 1 gap-matrix items 1–7 | FR |
+| P1-T06 | All + RD | Gate 1 review | T05 | P0 | IN PROGRESS | APPROVAL_GATES.md | Each agent PASS/FAIL with reasons | FR |
 | P1-T07 | FR | Gate 1 decision (direction) | T06 | P0 | NOT STARTED | AGENT_REPORTS/phase1/FR_gate1_decision.md | Independent inspection | — |
