@@ -1,0 +1,16 @@
+# AI PROVENANCE LOG
+
+Required for MDPI AI-use disclosure (A2 Gate 1 condition S3; I-003). Every AI-generated artefact used in this project is recorded here: which agent produced it, from what prompt, what output, and what human review/edit followed.
+
+## Disclosure facts
+- Tool: Claude Code (Anthropic), run as a cloud session; Claude model family (exact model per session is recorded in the session metadata, not here).
+- Use: multi-agent literature search and verification, mathematical checks, pilot simulations, report drafting, code (from Phase 4), manuscript drafting (Phase 6).
+- Human oversight: the user (author) directs the work and gives every decision recorded in DECISION_LOG.md as "User". No HOD approval has been given (PENDING HOD APPROVAL).
+- Verbatim prompts: prompts for Phase 0 and Phase 1 agents up to 2026-12-18 are held in the Claude Code session transcript (session link in commit trailers), not copied into the repo. From 2026-12-18 on, each new agent prompt is summarised below and its full text kept in `AGENT_REPORTS/_prompts/` when the agent is launched.
+
+## Log
+| Date | Agent | Task / prompt summary | Output | Human review / edit |
+|---|---|---|---|---|
+| 2026-12-16..18 | A1–A10, R&D Director, Final Researcher | Phase 0 analysis and Gate 0 reviews (see AGENT_REPORTS/phase0/) | Reports in AGENT_REPORTS/phase0/ | Orchestrator spot checks (RESEARCH_LOG.md); user decisions D-001..D-006 |
+| 2026-12-18 | A5, A7, A4, A8, A1 | Phase 1 pilots and Gate 1 packet | AGENT_REPORTS/phase1/*.md, pilot_code/ | Orchestrator spot checks; user waiver D-006 |
+| 2026-12-18 | A10, R&D, A5, A4, A7 (wave 1); A2, A3, A6, A8, A9 (wave 2) | Gate 1 reviews per AGENT_REPORTS/phase1/gate1/GATE1_INSTRUCTIONS.md | AGENT_REPORTS/phase1/gate1/*.md | Orchestrator Crossref checks of new DOIs; user decisions D-007, D-008 |
