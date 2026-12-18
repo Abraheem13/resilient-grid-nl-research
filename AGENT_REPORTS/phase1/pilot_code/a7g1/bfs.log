@@ -1,0 +1,1 @@
+BFS case33bw: 71 us/PF, mean iters 7.0, max |V_bfs - V_pandapower| at full load = 7.83e-12 pu

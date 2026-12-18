@@ -1,0 +1,17 @@
+||X0_LDF||2=1.014; 14 regimes, 10.1s
+regime                                       Vmin  Vmax  d(AC,LDF0) d(AC,ownLDF) d(AC,AC@load0.5)
+load0.3                                      0.975 1.000     3.6%      3.6%       3.0%
+load0.5                                      0.958 1.000     6.6%      6.6%       0.0%
+load0.7                                      0.941 1.000     9.8%      9.8%       3.3%
+load1.0                                      0.913 1.000    15.3%     15.3%       8.8%
+pv0.3@load0.3                                0.999 1.027     1.6%      1.6%       7.4%
+pv0.6@load0.3                                0.999 1.073     4.9%      4.9%      10.8%
+pv1.0@load0.3                                1.000 1.130     8.4%      8.4%      14.3%
+vext1.05@load0.5                             1.010 1.050     1.2%      1.2%       5.7%
+BaranWu_opt(open 6,8,13,31,36)@load1.0       0.938 1.000    93.4%     10.4%      91.0%
+swap(close32,open2)@load1.0                  0.825 1.000   144.9%     66.7%     138.7%
+swap(close33,open11)@load1.0                 0.917 1.000    11.2%     13.7%       7.8%
+swap(close34,open3)@load1.0                  0.745 1.000   260.6%    144.2%     254.9%
+swap(close35,open6)@load1.0                  0.823 1.000   162.8%     63.7%     157.8%
+swap(close36,open4)@load1.0                  0.835 1.000   115.5%     49.9%     109.7%
+pairwise AC distance: within continuous regimes max 22.8%; topology vs load1.0 min/max 13.3/247.3%; between topologies min 86.4%

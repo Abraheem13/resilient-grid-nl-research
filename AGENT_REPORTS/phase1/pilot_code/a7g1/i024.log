@@ -1,0 +1,2 @@
+constant-power=False (PQ p2z=1.0): max|f-60| over 0-10 s = 0.000 mHz
+constant-power=True (PQ p2z=0): max|f-60| over 0-10 s = 218.586 mHz
