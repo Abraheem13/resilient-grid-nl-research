@@ -1,0 +1,1560 @@
+[
+{
+"cand": "C-AC",
+"q": "online feedback optimization multiple model",
+"oa_n": 728,
+"cr_n": 6879420,
+"ax_n": 125,
+"s2_n": null,
+"oa": [
+[
+2016,
+"Enhancing model-based feedback perimeter control with data-driven online adaptive optimization",
+"https://doi.org/10.1016/j.trb.2016.10.011",
+"Transportation Research Part B: Methodological",
+270
+],
+[
+2012,
+"Online learning to diversify from implicit feedback",
+"https://doi.org/10.1145/2339530.2339642",
+"ACM SIGKDD Conference on Knowledge Discovery and Data Mining (KDD)",
+65
+],
+[
+2020,
+"Distributed Mirror Descent for Online Composite Optimization",
+"https://doi.org/10.1109/tac.2020.2987379",
+"IEEE Transactions on Automatic Control",
+117
+],
+[
+2016,
+"An Empirical Study on Recommendation with Multiple Types of Feedback",
+"https://doi.org/10.1145/2939672.2939690",
+"ACM SIGKDD Conference on Knowledge Discovery and Data Mining (KDD)",
+90
+],
+[
+2019,
+"Online Collaborative Filtering with Implicit Feedback",
+"https://doi.org/10.1007/978-3-030-18579-4_26",
+"Lecture notes in computer science",
+11
+],
+[
+2026,
+"Model-free online feedback optimization for multi-converter hybrid AC/DC low-voltage distribution networks",
+"https://doi.org/10.1016/j.rineng.2026.113217",
+"Results in Engineering",
+0
+],
+[
+2026,
+"Human feedback reinforcement learning for multiple agent systems online safe consensus control",
+"https://doi.org/10.1016/j.neucom.2026.132618",
+"Neurocomputing",
+3
+],
+[
+2007,
+"Online optimization of CATOFIN process",
+"https://doi.org/10.1109/iccas.2007.4406917",
+"International Conference on Control, Automation and Systems (ICCAS)",
+1
+]
+],
+"ax": [
+[
+"http://arxiv.org/abs/2109.06077v3",
+"Online Influence Maximization under the Independent Cascade Model with Node-Level Feedback"
+],
+[
+"http://arxiv.org/abs/2004.00837v1",
+"Distributed Mirror Descent for Online Composite Optimization"
+],
+[
+"http://arxiv.org/abs/2503.11388v1",
+"Certified Inductive Synthesis for Online Mixed-Integer Optimization"
+],
+[
+"http://arxiv.org/abs/2102.09305v1",
+"Boosting for Online Convex Optimization"
+],
+[
+"http://arxiv.org/abs/2104.01021v1",
+"Learning Online from Corrective Feedback: A Meta-Algorithm for Robotics"
+]
+],
+"s2": [],
+"err": [
+null,
+"ERR retries"
+]
+},
+{
+"cand": "C-AC",
+"q": "online feedback optimization regime switching",
+"oa_n": 8,
+"cr_n": 3215616,
+"ax_n": 2,
+"s2_n": null,
+"oa": [
+[
+2026,
+"Polyhedral Instability Governs Regret in Online Learning",
+"https://doi.org/10.48550/arxiv.2605.13692",
+"arXiv",
+0
+],
+[
+2026,
+"Qh\u0113l\u016bnari IV - The Exchange Rate of Grounding in Recursive Self-Improvement: Minimum External Feedback, Optimal Cyclic Queries on Nested Hypergraphs, and Maximum Certified Learning Speed",
+"https://doi.org/10.5281/zenodo.25306067",
+"Zenodo (CERN European Organization for Nuclear Research)",
+0
+],
+[
+2026,
+"Towards Affordable Energy: A Gymnasium Environment for Electric Utility Demand-Response Programs",
+"https://doi.org/10.48550/arxiv.2605.12462",
+"arXiv",
+1
+],
+[
+2013,
+"Robust Control for Boiler-Turbine Systems and Control Synthesis for Polynomial Systems",
+null,
+"ResearchSpace (University of Auckland)",
+0
+],
+[
+2026,
+"\u0414\u0418\u041d\u0410\u041c\u0418\u0427\u0415\u0421\u041a\u0410\u042f \u041e\u041f\u0422\u0418\u041c\u0418\u0417\u0410\u0426\u0418\u042f \u0423\u041f\u0420\u0410\u0412\u041b\u0415\u041d\u0427\u0415\u0421\u041a\u0418\u0425 \u0420\u0415\u0428\u0415\u041d\u0418\u0419 \u041d\u0410 \u041e\u0421\u041d\u041e\u0412\u0415 \u041f\u041e\u0422\u041e\u041a\u041e\u0412\u042b\u0425 \u0414\u0410\u041d\u041d\u042b\u0425",
+"https://doi.org/10.54861/27131211_2026_8_520",
+"\u041f\u0440\u043e\u0433\u0440\u0435\u0441\u0441\u0438\u0432\u043d\u0430\u044f \u044d\u043a\u043e\u043d\u043e\u043c\u0438\u043a\u0430",
+0
+],
+[
+2026,
+"Hierarchical model predictive control-guided reinforcement learning for energy management of hybrid-electric distributed propulsion aircraft",
+"https://doi.org/10.1016/j.ast.2026.113226",
+"Aerospace Science and Technology",
+1
+],
+[
+2026,
+"Adaptive Reinforcement Learning-Driven Dynamic Pricing and Consumer Behavior Game Model in E-Commerce",
+"https://doi.org/10.3724/j.issn.1004-3918.2026.02.021",
+"He'nan kexue",
+2
+],
+[
+2018,
+"The 2018 International Conference on Modern Computer Science and Applications (MCSA2018)",
+"https://doi.org/10.1002/cpe.4996",
+"Concurrency and Computation: Practice and Experience",
+0
+]
+],
+"ax": [
+[
+"http://arxiv.org/abs/2605.13692v1",
+"Polyhedral Instability Governs Regret in Online Learning"
+],
+[
+"http://arxiv.org/abs/2605.12462v2",
+"Towards Affordable Energy: A Gymnasium Environment for Electric Utility Demand-Response Programs"
+]
+],
+"s2": [],
+"err": [
+null,
+"ERR retries"
+]
+},
+{
+"cand": "C-AC",
+"q": "online feedback optimization sensitivity learning",
+"oa_n": 114,
+"cr_n": 5910049,
+"ax_n": 39,
+"s2_n": null,
+"oa": [
+[
+2026,
+"Designing optimization algorithms through the lens of online learning",
+"https://doi.org/10.26153/tsw/64032",
+null,
+0
+],
+[
+2026,
+"MANGO: Meta-Adaptive Network Gradient Optimization for Online Continual Learning",
+"https://doi.org/10.48550/arxiv.2605.19080",
+"arXiv",
+0
+],
+[
+2018,
+"Efficient Exploration of Gradient Space for Online Learning to Rank",
+"https://doi.org/10.1145/3209978.3210045",
+"International ACM SIGIR Conference on Research and Development in Information Retrieval (SIGIR)",
+37
+],
+[
+2026,
+"IGT-OMD: Implicit Gradient Transport for Decision-Focused Learning under Delayed Feedback",
+"https://doi.org/10.48550/arxiv.2605.12693",
+"arXiv",
+0
+],
+[
+2026,
+"Distributional Learning and Optimization for Decision-Making and Generative Modeling",
+null,
+"KTH Publication Database DiVA (KTH Royal Institute of Technology)",
+0
+],
+[
+2026,
+"Bandit-VAE: Reinforcement Learning Based Online Policy Adaptation for Efficient Disentangled Representation Learning in \u03b2-VAEs",
+"https://doi.org/10.1109/tai.2026.3758516",
+"IEEE Transactions on Artificial Intelligence",
+0
+],
+[
+2026,
+"Hidden signals in online reviews: a machine learning framework for accurate sentiment influence",
+"https://doi.org/10.1108/ajim-06-2025-0427",
+"Aslib Journal of Information Management",
+1
+],
+[
+2026,
+"Supervised learning-guided individual-level operator selection in differential evolution for constrained optimization",
+"https://doi.org/10.1016/j.knosys.2026.116813",
+"Knowledge-Based Systems",
+0
+]
+],
+"ax": [
+[
+"http://arxiv.org/abs/2303.08164v1",
+"An Online Feedback Optimization Approach to Voltage Regulation in Inverter-Based Power Distribution Networks"
+],
+[
+"http://arxiv.org/abs/2110.00954v5",
+"Adaptive Real-Time Grid Operation via Online Feedback Optimization with Sensitivity Estimation"
+],
+[
+"http://arxiv.org/abs/2508.00523v1",
+"Online Nonsubmodular Optimization with Delayed Feedback in the Bandit Setting"
+],
+[
+"http://arxiv.org/abs/2605.19080v1",
+"MANGO: Meta-Adaptive Network Gradient Optimization for Online Continual Learning"
+],
+[
+"http://arxiv.org/abs/2402.14740v2",
+"Back to Basics: Revisiting REINFORCE Style Optimization for Learning from Human Feedback in LLMs"
+]
+],
+"s2": [],
+"err": [
+null,
+"ERR retries"
+]
+},
+{
+"cand": "C-AC",
+"q": "feedback optimization time-varying sensitivity estimation voltage",
+"oa_n": 3,
+"cr_n": 4257864,
+"ax_n": 1,
+"s2_n": 1847,
+"oa": [
+[
+2022,
+"Adaptive real-time grid operation via Online Feedback Optimization with sensitivity estimation",
+"https://doi.org/10.1016/j.epsr.2022.108405",
+"Electric Power Systems Research",
+80
+],
+[
+2016,
+"The Cortical Automatic Threshold Estimation in Adults",
+"https://doi.org/10.1097/01.hj.0000484550.21043.23",
+"The Hearing Journal",
+17
+],
+[
+2026,
+"Physics-Informed Battery Modeling: Coupling Electrochemical Dynamics with Stochastic Usage Patterns for Smartphone Time-to-Empty Prediction",
+"https://doi.org/10.1109/aetcse69203.2026.11504112",
+"International Conference on Advanced Electronic Materials, Computers and Software Engineering (AEMCSE)",
+0
+]
+],
+"ax": [
+[
+"http://arxiv.org/abs/2110.00954v5",
+"Adaptive Real-Time Grid Operation via Online Feedback Optimization with Sensitivity Estimation"
+]
+],
+"s2": [
+[
+2021,
+"Adaptive Real-Time Grid Operation via Online Feedback Optimization with Sensitivity Estimation",
+"10.1016/j.epsr.2022.108405",
+"Electric power systems research"
+],
+[
+2026,
+"Distributed Online Feedback Optimization With Real-Time Sensitivity Estimation for Coordinated Voltage Regulation in Distribution Grids",
+"10.1109/TCST.2025.3643507",
+"IEEE Transactions on Control Systems Technology"
+],
+[
+2025,
+"Sensitivity of Online Feedback Optimization to time-varying parameters",
+"10.23919/ECC65951.2025.11186978",
+"European Control Conference"
+],
+[
+2026,
+"Stochastic Sequential Feedback Optimization for Wind Farm Control under Time-Varying Inflow",
+"10.48550/arXiv.2610.04055",
+"arXiv.org"
+],
+[
+2024,
+"Low-Voltage Grid Control Based on Data-Driven State Estimation and Online Feedback Optimization",
+"10.1109/ISGTEUROPE62998.2024.10863026",
+"IEEE PES Innovative Smart Grid Technologies Conference Europe"
+],
+[
+2025,
+"Towards Automatic Parameterization of Online Feedback Optimization for Autonomous Low-Voltage Distribution Grids",
+"10.1109/PowerTech59965.2025.11180329",
+"2025 IEEE Kiel PowerTech"
+],
+[
+2026,
+"Model-Less Online Feedback Optimization with Disturbance Estimation for AC/DC Microgrids",
+"10.1109/CANDO-EPE71091.2026.11569462",
+"2026 IEEE 8th International Conference and Workshop \u00d3buda on Electrical and Power Engineering (CANDO-EPE)"
+],
+[
+2025,
+"Estimation of Time-Varying Harmonic Impedance Using Probability Distribution-Based Approach",
+"10.1109/ACPEE64358.2025.11040635",
+"2025 10th Asia Conference on Power and Electrical Engineering (ACPEE)"
+]
+],
+"err": [
+null,
+null
+]
+},
+{
+"cand": "C-AC",
+"q": "online feedback optimization Gaussian process",
+"oa_n": 82,
+"cr_n": 4283383,
+"ax_n": 22,
+"s2_n": null,
+"oa": [
+[
+2022,
+"Online Feedback Optimization of Compressor Stations with Model Adaptation using Gaussian Process Regression",
+"https://doi.org/10.1016/j.jprocont.2022.12.001",
+"Journal of Process Control",
+27
+],
+[
+2021,
+"Personalized Online Optimization of Networked Systems via Gaussian Processes",
+"https://doi.org/10.1109/ciss50987.2021.9400312",
+"Conference on Information Sciences and Systems",
+0
+],
+[
+2020,
+"Gaussian Process Bandits for Online Influence Maximization",
+"https://doi.org/10.1109/icdmw51313.2020.00024",
+"IEEE ... International Conference on Data Mining workshops",
+4
+],
+[
+2025,
+"No-Regret Gaussian Process Optimization of Time-Varying Functions",
+"https://doi.org/10.48550/arxiv.2512.00517",
+"HAL",
+1
+],
+[
+2021,
+"Online Detection of Model-Plant Mismatch in Closed-Loop Systems With Gaussian Processes",
+"https://doi.org/10.1109/tii.2021.3092733",
+"IEEE Transactions on Industrial Informatics",
+24
+],
+[
+2022,
+"Bayesian Optimization under Stochastic Delayed Feedback",
+"https://doi.org/10.48550/arxiv.2206.09341",
+"International Conference on Machine Learning",
+18
+],
+[
+2021,
+"Personalized optimization with user\u2019s feedback",
+"https://doi.org/10.1016/j.automatica.2021.109767",
+"Automatica",
+33
+],
+[
+2024,
+"Gaussian Process Bandits for Top-k Recommendations",
+"https://doi.org/10.52202/079017-2377",
+"neural information processing systems",
+1
+]
+],
+"ax": [
+[
+"http://arxiv.org/abs/2212.03604v1",
+"Online Feedback Optimization of Compressor Stations with Model Adaptation using Gaussian Process Regression"
+],
+[
+"http://arxiv.org/abs/2512.00517v3",
+"No-Regret Gaussian Process Optimization of Time-Varying Functions"
+],
+[
+"http://arxiv.org/abs/2502.14790v5",
+"Bayesian Algorithms for Adversarial Online Learning: from Finite to Infinite Action Spaces"
+],
+[
+"http://arxiv.org/abs/2206.09341v1",
+"Bayesian Optimization under Stochastic Delayed Feedback"
+],
+[
+"http://arxiv.org/abs/2109.06343v4",
+"Feedback-Based Optimization with Sub-Weibull Gradient Errors and Intermittent Updates"
+]
+],
+"s2": [],
+"err": [
+null,
+"ERR retries"
+]
+},
+{
+"cand": "C-AC",
+"q": "model-free feedback optimization voltage control",
+"oa_n": 92,
+"cr_n": 8079989,
+"ax_n": 7,
+"s2_n": null,
+"oa": [
+[
+2020,
+"Decentralized Voltage Control in Power Inverters Using Feedback Optimization",
+"https://doi.org/10.1109/urtc51696.2020.9668853",
+"IEEE MIT Undergraduate Research Technology Conference (URTC)",
+1
+],
+[
+2024,
+"Online Feedback Optimization over Networks: A Distributed Model-free Approach",
+"https://doi.org/10.1109/cdc56724.2024.10886448",
+"IEEE Conference on Decision and Control (CDC)",
+9
+],
+[
+2022,
+"Model-Free Feedback Constrained Optimization Via Projected Primal-Dual Zeroth-Order Dynamics",
+"https://doi.org/10.48550/arxiv.2206.11123",
+"arXiv",
+9
+],
+[
+2024,
+"Low-Voltage Grid Control Based on Data-Driven State Estimation and Online Feedback Optimization",
+"https://doi.org/10.1109/isgteurope62998.2024.10863026",
+"IEEE PES Innovative Smart Grid Technologies Europe",
+2
+],
+[
+2020,
+"Experimental validation of feedback optimization in power distribution grids",
+"https://doi.org/10.1016/j.epsr.2020.106782",
+"Electric Power Systems Research",
+99
+],
+[
+2025,
+"Model-free Approaches for Real-time Distribution System Operation: A Comparison of Feedback Optimization and Reinforcement Learning",
+"https://doi.org/10.1109/powertech59965.2025.11180322",
+"IEEE PowerTech Conference",
+4
+],
+[
+2026,
+"Model-Free Predictive Current Control Under Ultralocal Model of FTPMV-RDM Based on Extended State Observer With Optimized Feedback Gains and Precise Input Gains",
+"https://doi.org/10.1109/tpel.2026.3703458",
+"IEEE Transactions on Power Electronics",
+0
+],
+[
+2024,
+"Zeroth-Order Feedback Optimization for Inverter-Based Volt-VAR Control in Wind Farm",
+"https://doi.org/10.1109/icpre62586.2024.10768636",
+"International Conference on Power and Renewable Energy (ICPRE)",
+2
+]
+],
+"ax": [
+[
+"http://arxiv.org/abs/2403.19834v2",
+"Online Feedback Optimization over Networks: A Distributed Model-free Approach"
+],
+[
+"http://arxiv.org/abs/2206.11123v1",
+"Model-Free Feedback Constrained Optimization Via Projected Primal-Dual Zeroth-Order Dynamics"
+],
+[
+"http://arxiv.org/abs/1910.03384v5",
+"Experimental Validation of Feedback Optimization in Power Distribution Grids"
+],
+[
+"http://arxiv.org/abs/1909.13132v1",
+"Model-Free Primal-Dual Methods for Network Optimization with Application to Real-Time Optimal Power Flow"
+],
+[
+"http://arxiv.org/abs/2511.12911v1",
+"Wide-Area Feedback Control for Renewables-Heavy Power Systems: A Comparative Study of Reinforcement Learning and Lyapunov-Based Design"
+]
+],
+"s2": [],
+"err": [
+null,
+"ERR retries"
+]
+},
+{
+"cand": "C-AC",
+"q": "online feedback optimization topology change",
+"oa_n": 23,
+"cr_n": 4128427,
+"ax_n": 4,
+"s2_n": null,
+"oa": [
+[
+2026,
+"Morphological feedback for precise structural complexity control in topology optimization",
+"https://doi.org/10.1016/j.compstruc.2026.108299",
+"Computers & Structures",
+1
+],
+[
+2005,
+"Using Feedback in Collaborative Reinforcement Learning to Adaptively Optimize MANET Routing",
+"https://doi.org/10.1109/tsmca.2005.846390",
+"IEEE Transactions on Systems, Man, and Cybernetics - Part A: Systems and Humans",
+163
+],
+[
+2024,
+"A new voltage sensitivity-based distributed feedback online optimization for voltage control in active distribution networks",
+"https://doi.org/10.1016/j.compeleceng.2024.109574",
+"Computers & Electrical Engineering",
+20
+],
+[
+2023,
+"An Online Feedback-Based Local Method for Topology Identification and Var/Volt Control in Radial Wind Farms",
+"https://doi.org/10.1109/tii.2023.3321022",
+"IEEE Transactions on Industrial Informatics",
+7
+],
+[
+2025,
+"Robustness assessment of primal\u2013dual gradient projection-based online feedback optimization for real-time distribution grid management",
+"https://doi.org/10.1016/j.epsr.2025.111468",
+"Electric Power Systems Research",
+10
+],
+[
+2025,
+"A Topology-Aware Optimization Framework for Conveyor System Scheduling",
+"https://doi.org/10.62517/jes.202502303",
+"Journal of Engineering System",
+0
+],
+[
+2024,
+"Adversarial Network Optimization under Bandit Feedback: Maximizing Utility in Non-Stationary Multi-Hop Networks",
+"https://doi.org/10.1145/3700413",
+"Proceedings of the ACM on Measurement and Analysis of Computing Systems",
+7
+],
+[
+2025,
+"Adversarial Network Optimization under Bandit Feedback: Maximizing Utility in Non-Stationary Multi-Hop Networks",
+"https://doi.org/10.1145/3744970.3727270",
+"ACM SIGMETRICS Performance Evaluation Review",
+1
+]
+],
+"ax": [
+[
+"http://arxiv.org/abs/2510.04074v2",
+"Feedback Matters: Augmenting Autonomous Dissection with Visual and Topological Feedback"
+],
+[
+"http://arxiv.org/abs/2609.32685v1",
+"PINNMorph: Evolving Online Adaptation Policies for Physics-Informed Neural Networks"
+],
+[
+"http://arxiv.org/abs/2504.06588v2",
+"Synchrophasors and Synchrowaveforms for the Distribution Grid: The SoCal 28-Bus Dataset"
+],
+[
+"http://arxiv.org/abs/2608.25301v1",
+"Security-Aware Pinching-Antenna Systems (PASS): Physical-Layer Security Transmission"
+]
+],
+"s2": [],
+"err": [
+null,
+"ERR retries"
+]
+},
+{
+"cand": "C-AC",
+"q": "feedback optimization meta-learning",
+"oa_n": 694,
+"cr_n": 4498475,
+"ax_n": 138,
+"s2_n": 35026,
+"oa": [
+[
+2025,
+"Meta-Learning Empowered Feedback-Driven Recommender System for Personalized Nutrition Optimization",
+"https://doi.org/10.1007/978-981-96-7214-1_7",
+"Lecture notes in electrical engineering",
+0
+],
+[
+2026,
+"Reinforcement Learning for Retrieval Path Optimization in RAG: Tackling Sparse Feedback and Distributional Shift via Dynamic State Encoding and Meta-Policy Adaptation",
+"https://doi.org/10.1109/ijcnn69854.2026.11728968",
+"International Joint Conference on Neural Networks (IJCNN)",
+0
+],
+[
+2026,
+"Few-shot sports action recognition based on reptile meta-learning optimized lightweight CNN and its real-time feedback model for classroom teaching",
+"https://doi.org/10.1016/j.rineng.2026.113961",
+"Results in Engineering",
+0
+],
+[
+2019,
+"Supporting learning from text: A meta-analysis on the timing and content of effective feedback",
+"https://doi.org/10.1016/j.edurev.2019.100296",
+"Educational Research Review",
+92
+],
+[
+2017,
+"Teaching-Learning-Feedback-Based Optimization",
+"https://doi.org/10.1007/978-3-319-61824-1_8",
+"Lecture notes in computer science",
+4
+],
+[
+2022,
+"A Feedback Semi-Supervised Learning With Meta-Gradient for Intrusion Detection",
+"https://doi.org/10.1109/jsyst.2022.3197447",
+"IEEE Systems Journal",
+23
+],
+[
+2025,
+"AdaptFlow: Adaptive Workflow Optimization via Meta-Learning",
+"https://doi.org/10.48550/arxiv.2508.08053",
+"arXiv",
+30
+],
+[
+2023,
+"Optimization of the model predictive control meta-parameters through reinforcement learning",
+"https://doi.org/10.1016/j.engappai.2023.106211",
+"Engineering Applications of Artificial Intelligence",
+61
+]
+],
+"ax": [
+[
+"http://arxiv.org/abs/2605.19080v1",
+"MANGO: Meta-Adaptive Network Gradient Optimization for Online Continual Learning"
+],
+[
+"http://arxiv.org/abs/2512.09366v2",
+"Meta-learning three-factor plasticity rules for structured credit assignment with sparse feedback"
+],
+[
+"http://arxiv.org/abs/2607.26094v1",
+"Meta-Learned Reward Shaping for Reinforcement Learning from Human Feedback"
+],
+[
+"http://arxiv.org/abs/2104.01021v1",
+"Learning Online from Corrective Feedback: A Meta-Algorithm for Robotics"
+],
+[
+"http://arxiv.org/abs/2307.02295v2",
+"Meta-Learning Adversarial Bandit Algorithms"
+]
+],
+"s2": [
+[
+2025,
+"AdaptFlow: Adaptive Workflow Optimization via Meta-Learning",
+"10.48550/arXiv.2508.08053",
+"Conference on Empirical Methods in Natural Language Processing"
+],
+[
+2025,
+"Adaptive Pinching Antenna Optimization via Meta-Learning for Physical-Layer Security in Dynamic Wireless Networks",
+null,
+""
+],
+[
+2025,
+"Optimization of Meta-Learning Algorithms Based on Adversarial Training in Vehicular and Mobile Communications",
+"10.1109/TVT.2025.3573915",
+"IEEE Transactions on Vehicular Technology"
+],
+[
+2025,
+"Learning to Coordinate: Distributed Meta-Trajectory Optimization Via Differentiable ADMM-DDP",
+"10.48550/arXiv.2509.01630",
+"arXiv.org"
+],
+[
+2026,
+"Reinforcement Learning for Retrieval Path Optimization in RAG: Tackling Sparse Feedback and Distributional Shift via Dynamic State Encoding and Meta-Policy Adaptation",
+"10.1109/IJCNN69854.2026.11728968",
+"IEEE International Joint Conference on Neural Network"
+],
+[
+2026,
+"Meta-learning-based hyperparameter optimization in neural networks: addressing the self-referential dilemma of meta-hyperparameters",
+"10.1117/12.3106067",
+"International Conference on Big Data, Computational Intelligence and Applications"
+],
+[
+2026,
+"MetaKE: Meta-learning Aligned Knowledge Editing via Bi-level Optimization",
+"10.48550/arXiv.2603.12677",
+"arXiv.org"
+],
+[
+2026,
+"A meta-learning and self-supervised framework for fast convergence in large-scale data optimization",
+"10.1117/12.3126539",
+"International Conference on Optics, Electronics, and Communication Engineering"
+]
+],
+"err": [
+null,
+null
+]
+},
+{
+"cand": "C-AC",
+"q": "multiple model adaptive voltage control distribution",
+"oa_n": 285,
+"cr_n": 8249880,
+"ax_n": 5,
+"s2_n": null,
+"oa": [
+[
+2010,
+"Multiple Models adaptive voltage control in distribution networks",
+null,
+"International Universities Power Engineering Conference (UPEC)",
+0
+],
+[
+2019,
+"Distributed Adaptive Robust Voltage/VAR Control With Network Partition in Active Distribution Networks",
+"https://doi.org/10.1109/tsg.2019.2950120",
+"IEEE Transactions on Smart Grid",
+211
+],
+[
+2019,
+"Adaptive Droop Based Virtual Slack Control of Multiple DGs in Practical DC Distribution System to Improve Voltage Profile",
+"https://doi.org/10.3390/en12081541",
+"Energies",
+2
+],
+[
+2021,
+"Cooperative Dynamic Voltage Control of Multiple Distributed Generators in Active Distribution Network",
+"https://doi.org/10.1109/ispec53008.2021.9735682",
+"IEEE Sustainable Power and Energy Conference (iSPEC)",
+1
+],
+[
+2021,
+"A Novel Adaptive Droop Control Strategy for DC Voltage in AC/DC Hybrid Distribution Network",
+"https://doi.org/10.1109/ecce-asia49820.2021.9479003",
+"IEEE ECCE Asia Downunder",
+2
+],
+[
+2024,
+"Adaptive Power Coordination Control Strategy for Flexible Interconnection of Low Voltage Distribution Stations",
+"https://doi.org/10.1109/hvdc62448.2024.10722941",
+"International Conference on HVDC (HVDC)",
+1
+],
+[
+2022,
+"Distributed Adaptive Control Framework for Enhanced Voltage and Frequency Regulation in Inverter Interfaced Autonomous Distribution Network",
+"https://doi.org/10.1109/jsyst.2022.3215760",
+"IEEE Systems Journal",
+9
+],
+[
+2025,
+"Spatio-Temporal Adaptive Voltage Coordination Control Strategy for Distribution Networks with High Photovoltaic Penetration",
+"https://doi.org/10.3390/en18082093",
+"Energies",
+5
+]
+],
+"ax": [
+[
+"http://arxiv.org/abs/2408.02765v1",
+"Learning with Adaptive Conservativeness for Distributionally Robust Optimization: Incentive Design for Voltage Regulation"
+],
+[
+"http://arxiv.org/abs/2304.12478v1",
+"Adaptive Primal-Dual Control for Distributed Energy Resource Management"
+],
+[
+"http://arxiv.org/abs/2206.03721v1",
+"Stabilizing Voltage in Power Distribution Networks via Multi-Agent Reinforcement Learning with Transformer"
+],
+[
+"http://arxiv.org/abs/2402.17268v1",
+"Reinforcement Learning Based Robust Volt/Var Control in Active Distribution Networks With Imprecisely Known Delay"
+],
+[
+"http://arxiv.org/abs/2503.15966v1",
+"Privacy-Preserving Utilization of Distribution System Flexibility for Enhanced TSO-DSO Interoperability: A Novel Machine Learning-Based Optimal Power Flow Approach"
+]
+],
+"s2": [],
+"err": [
+null,
+"ERR retries"
+]
+},
+{
+"cand": "C-AC",
+"q": "interacting multiple model voltage sensitivity",
+"oa_n": 118,
+"cr_n": 4617548,
+"ax_n": 9,
+"s2_n": null,
+"oa": [
+[
+2022,
+"Author response: Interacting rhythms enhance sensitivity of target detection in a fronto-parietal computational model of visual attention",
+"https://doi.org/10.7554/elife.67684.sa2",
+"eLife",
+0
+],
+[
+2021,
+"Decision letter: Interacting rhythms enhance sensitivity of target detection in a fronto-parietal computational model of visual attention",
+"https://doi.org/10.7554/elife.67684.sa1",
+"eLife",
+0
+],
+[
+2021,
+"Editor's evaluation: Interacting rhythms enhance sensitivity of target detection in a fronto-parietal computational model of visual attention",
+"https://doi.org/10.7554/elife.67684.sa0",
+"eLife",
+0
+],
+[
+2004,
+"Distributed Generation as Voltage Support for Single Wire Earth Return Systems",
+"https://doi.org/10.1109/tpwrd.2003.822977",
+"IEEE Transactions on Power Delivery",
+116
+],
+[
+2023,
+"Editor's evaluation: Differential interaction patterns of opioid analgesics with \u00b5 opioid receptors correlate with ligand-specific voltage sensitivity",
+"https://doi.org/10.7554/elife.91291.sa0",
+"eLife",
+0
+],
+[
+2023,
+"Author response: Differential interaction patterns of opioid analgesics with \u00b5 opioid receptors correlate with ligand-specific voltage sensitivity",
+"https://doi.org/10.7554/elife.91291.sa2",
+"eLife",
+0
+],
+[
+2023,
+"Decision letter: Differential interaction patterns of opioid analgesics with \u00b5 opioid receptors correlate with ligand-specific voltage sensitivity",
+"https://doi.org/10.7554/elife.91291.sa1",
+"eLife",
+0
+],
+[
+2025,
+"Sensitivity of Observable Temperature and Voltage Changes for Detection of Internal Short-Circuit in Parallel Connected Cells",
+"https://doi.org/10.1149/ma2025-021155mtgabs",
+"ECS Meeting Abstracts",
+0
+]
+],
+"ax": [
+[
+"http://arxiv.org/abs/1204.5006v1",
+"RKKY Interactions in Graphene: Dependence on Disorder and Gate Voltage"
+],
+[
+"http://arxiv.org/abs/2512.12803v1",
+"Distributed Reinforcement Learning using Local Smart Meter Data for Voltage Regulation in Distribution Networks"
+],
+[
+"http://arxiv.org/abs/1805.07528v1",
+"Cellular function given parametric variation: excitability in the Hodgkin-Huxley model"
+],
+[
+"http://arxiv.org/abs/1611.05792v1",
+"Low Energy Background Spectrum in CDMSlite"
+],
+[
+"http://arxiv.org/abs/2004.06984v3",
+"Broadband Electrical Action Sensing Techniques with conducting wires for low-mass dark matter axion detection"
+]
+],
+"s2": [],
+"err": [
+null,
+"ERR retries"
+]
+},
+{
+"cand": "C-AC",
+"q": "volt/var control multiple models switching",
+"oa_n": 10,
+"cr_n": 5098620,
+"ax_n": 0,
+"s2_n": 11926,
+"oa": [
+[
+2016,
+"Photovoltaic Impact Assessment of Smart Inverter Volt-VAR Control on Distribution System Conservation Voltage Reduction and Power Quality",
+"https://doi.org/10.2172/1337541",
+"OSTI OAI (U.S. Department of Energy Office of Scientific and Technical Information)",
+72
+],
+[
+2022,
+"Kriging surrogate model enabled heuristic algorithm for coordinated Volt/Var management in active distribution networks",
+"https://doi.org/10.1016/j.epsr.2022.108089",
+"Electric Power Systems Research",
+14
+],
+[
+2026,
+"Multi-agent reinforcement learning method for dual-timescale volt-var control considering dynamic partitioning and multi-stakeholder coordination",
+"https://doi.org/10.1016/j.apenergy.2026.128162",
+"Applied Energy",
+3
+],
+[
+2015,
+"Model Predictive Control Techniques with Application to Photovoltaic, DC Microgrid, and a Multi-Sourced Hybrid Energy System",
+null,
+"OakTrust (Texas A&M University Libraries)",
+7
+],
+[
+2020,
+"Hierarchical Approaches for Coordinating Distribution-Level Control With Smart Inverters and Microgrids.",
+null,
+"NCSU Libraries Repository (North Carolina State University Libraries)",
+3
+],
+[
+2014,
+"Dynamic ramp rate control for voltage regulation in distribution systems with high penetration photovoltaic power generations",
+"https://doi.org/10.1109/pesgm.2014.6939208",
+"IEEE Power Engineering Society General Meeting",
+16
+],
+[
+2026,
+"Coordinated multi-layer voltage control with predictive tap scheduling for active distribution networks",
+"https://doi.org/10.54899/dcs.v23i94.6832",
+"Derecho y cambio social",
+2
+],
+[
+2015,
+"Predictive Congestion and Distributed Energy Resources Management",
+null,
+"Tampere University Institutional Repository (Tampere University)",
+1
+]
+],
+"ax": [],
+"s2": [
+[
+2025,
+"Multi-Objective and Multi-Agent Deep Reinforcement Learning for Real-Time Decentralized Volt/VAR Control of Distribution Networks Considering PV Inverter Lifetime",
+"10.1109/TPWRS.2024.3452154",
+"IEEE Transactions on Power Systems"
+],
+[
+2025,
+"Simultaneous distributed generation and electric vehicles hosting capacity enhancement through a synergetic hierarchical bi-level optimization approach based on demand response and Volt/VAR control",
+"10.1038/s41598-025-88635-8",
+"Scientific Reports"
+],
+[
+2024,
+"Three-Timescale Hierarchical Multi-Objective Volt/Var Control in Active Distribution Network With Inverters Droop Control",
+"10.1109/ACCESS.2024.3519358",
+"IEEE Access"
+],
+[
+2024,
+"Reinforcement Learning Based Robust Volt/Var Control in Active Distribution Networks With Imprecisely Known Delay",
+"10.48550/arXiv.2402.17268",
+"IEEE Transactions on Computational Social Systems"
+],
+[
+2024,
+"Detection and Mitigation of Cyberattacks on Volt-Var Control",
+"10.48550/arXiv.2404.02374",
+"arXiv.org"
+],
+[
+2026,
+"Coordinated Volt/VAR control of distribution networks based on mixed-integer intelligent optimization",
+"10.1117/12.3129867",
+"International Conference on Intelligent Transportation Systems and Automation Control"
+],
+[
+2026,
+"Optimizing and implementing Volt-Var control in battery storage systems for voltage regulation in remote distribution networks",
+"10.1007/s42452-025-08069-9",
+"Discover Applied Sciences"
+],
+[
+2024,
+"Augmented Lagrangian-Based Safe Reinforcement Learning Approach for Distribution System Volt/VAR Control",
+"10.48550/arXiv.2410.15188",
+"arXiv.org"
+]
+],
+"err": [
+null,
+null
+]
+},
+{
+"cand": "C-AC",
+"q": "regime-dependent voltage sensitivity estimation",
+"oa_n": 4,
+"cr_n": 1868043,
+"ax_n": 5,
+"s2_n": null,
+"oa": [
+[
+2026,
+"A Stochastic Hybrid Automaton for Smartphone Battery Dynamics: Electro-Thermal Coupling and First-Passage Time-to-Empty Estimation",
+"https://doi.org/10.48550/arxiv.2605.09367",
+"arXiv",
+0
+],
+[
+2018,
+"Electrically modulated magnetoelectric AlN/FeCoSiB film composites for DC magnetic field sensing",
+"https://doi.org/10.1088/1361-6463/aad456",
+"Journal of Physics D Applied Physics",
+56
+],
+[
+2014,
+"A new Mathematical Framework to Understand Single Neuron Computations",
+"https://doi.org/10.5075/epfl-thesis-6242",
+"Infoscience (Ecole Polytechnique F\u00e9d\u00e9rale de Lausanne)",
+3
+],
+[
+2008,
+"Design of Variation-Tolerant Circuits for Nanometer CMOS Technology: Circuits and Architecture Co-Design",
+null,
+"UWSpace (University of Waterloo)",
+7
+]
+],
+"ax": [
+[
+"http://arxiv.org/abs/2605.09367v1",
+"A Stochastic Hybrid Automaton for Smartphone Battery Dynamics: Electro-Thermal Coupling and First-Passage Time-to-Empty Estimation"
+],
+[
+"http://arxiv.org/abs/1612.08017v2",
+"Theoretical evaluation of [V$^{IV}$(\u03b1-C$_3$S$_5$)]${^2-}$ as nuclear-spin sensitive single-molecule spin transistor"
+],
+[
+"http://arxiv.org/abs/2611.19004v1",
+"Tunable Multi-Frequency-Band Generator and Detector of AC Signals Based on a Spin Hall Device with Two Antiferromagnetic Layers"
+],
+[
+"http://arxiv.org/abs/cond-mat/0307450v1",
+"Probing quasiparticle dynamics in Bi2Sr2CaCu2O(8+delta) with a driven Josephson vortex lattice"
+],
+[
+"http://arxiv.org/abs/2512.22229v1",
+"Bell-Inequality Violation for Continuous, Non-Projective Measurements"
+]
+],
+"s2": [],
+"err": [
+null,
+"ERR retries"
+]
+},
+{
+"cand": "C-AC",
+"q": "voltage sensitivity library topology recurring",
+"oa_n": 0,
+"cr_n": 1040461,
+"ax_n": 0,
+"s2_n": 10,
+"oa": [],
+"ax": [],
+"s2": [
+[
+2026,
+"Impact of DC Connection Location Differences on Regional Voltage Support Capability Based on a Dynamic Interactive Framework",
+"10.1109/ICDCM67837.2026.11594559",
+"IEEE International Conference on DC Microgrids"
+],
+[
+2017,
+"Hybrid, Multi-Megawatt HVDC Transformer Topology Comparison for Future Offshore Wind Farms",
+"10.3390/EN10070851",
+""
+],
+[
+2020,
+"PyDSAL - Python Distribution System Analysis Library",
+"10.1109/POWERCON48463.2020.9230554",
+"IEEE International Conference on Power System Technology"
+],
+[
+2026,
+"A Comprehensive Survey of Crystal Structural Prototypes: Construction, Classification, and Applications",
+null,
+""
+],
+[
+2014,
+"Design and characterization of fully integrated low frequency, low voltage 0.25\u03bcm CMOS clock generator circuit",
+"10.1109/TENCON.2014.7022282",
+"IEEE Region 10 Conference"
+],
+[
+2026,
+"Source-Grid-Load Profile Analysis for New-Type Distribution Networks Under Various Operational Scenarios",
+"10.1109/ITNEC67763.2026.11750893",
+"2026 IEEE 8th Information Technology, Networking, Electronic and Automation Control Conference (ITNEC)"
+],
+[
+2012,
+"Synthesis Based Design Techniques for Ultra Low Voltage Energy Efficient SoCs",
+null,
+""
+],
+[
+null,
+"High-Temperature Electronics Pose Design and Reliability Challenges",
+null,
+""
+]
+],
+"err": [
+null,
+null
+]
+},
+{
+"cand": "C-AC",
+"q": "meta-learning voltage sensitivity estimation",
+"oa_n": 1,
+"cr_n": 4450566,
+"ax_n": 1,
+"s2_n": null,
+"oa": [
+[
+2024,
+"Parameter Identification of Photovoltaic Models Using Enhanced Crayfish Optimization Algorithm with Opposition-Based Learning Strategies",
+"https://doi.org/10.34248/bsengineering.1490859",
+"Black Sea Journal of Engineering and Science",
+4
+]
+],
+"ax": [
+[
+"http://arxiv.org/abs/2101.03457v1",
+"Deep Ensemble Learning-based Approach to Real-time Power System State Estimation"
+]
+],
+"s2": [],
+"err": [
+null,
+"ERR retries"
+]
+},
+{
+"cand": "C-AC",
+"q": "continual learning sensitivity estimation power system",
+"oa_n": 2,
+"cr_n": 8861277,
+"ax_n": 6,
+"s2_n": null,
+"oa": [
+[
+2026,
+"Adaptive power-aware differentiable clustering (APDC) for non-stationary wireless channels with deep learning-based estimation",
+"https://doi.org/10.1007/s42452-026-09045-7",
+"Discover Applied Sciences",
+0
+],
+[
+2013,
+"Management Insights",
+"https://doi.org/10.1287/mnsc.2013.1726",
+"Management Science",
+0
+]
+],
+"ax": [
+[
+"http://arxiv.org/abs/2211.00060v2",
+"Adaptive power method for estimating large deviations in Markov chains"
+],
+[
+"http://arxiv.org/abs/1811.09384v3",
+"Online Learning for Network Constrained Demand Response Pricing in Distribution Systems"
+],
+[
+"http://arxiv.org/abs/2306.06862v3",
+"Saltation Matrices: The Essential Tool for Linearizing Hybrid Dynamical Systems"
+],
+[
+"http://arxiv.org/abs/2310.04704v1",
+"EdgeFD: An Edge-Friendly Drift-Aware Fault Diagnosis System for Industrial IoT"
+],
+[
+"http://arxiv.org/abs/2512.24773v1",
+"Throughput Optimization in UAV-Mounted RIS under Jittering and Imperfect CSI via DRL"
+]
+],
+"s2": [],
+"err": [
+null,
+"ERR retries"
+]
+},
+{
+"cand": "C-AC",
+"q": "memory-based voltage sensitivity estimation",
+"oa_n": 52,
+"cr_n": 8347533,
+"ax_n": 2,
+"s2_n": null,
+"oa": [
+[
+2020,
+"Machine-Learning-Based Read Reference Voltage Estimation for NAND Flash Memory Systems Without Knowledge of Retention Time",
+"https://doi.org/10.1109/access.2020.3026232",
+"IEEE Access",
+23
+],
+[
+2024,
+"Measurement - Based/Model-Less Estimation of Voltage Sensitivity Coefficients by Feedforward and LSTM Neural Networks in Power Distribution Grids",
+"https://doi.org/10.1109/tpec60005.2024.10472179",
+"IEEE Texas Power and Energy Conference (TPEC)",
+9
+],
+[
+2023,
+"Learn Dynamic Hosting Capacity Based on Voltage Sensitivity Analysis",
+"https://doi.org/10.1109/pesgm52003.2023.10252543",
+"IEEE Power Engineering Society General Meeting",
+6
+],
+[
+2021,
+"Performance analysis and yield estimation for a negative capacitance field effect transistor-based eight-transistor static random access memory",
+"https://doi.org/10.1088/1361-6641/ac0d99",
+"Semiconductor Science and Technology",
+2
+],
+[
+2020,
+"Power System Sensitivity Matrix Estimation by Multivariable Least Squares Considering Mitigating Data Saturation",
+"https://doi.org/10.36227/techrxiv.12318386",
+"TechRxiv",
+0
+],
+[
+2020,
+"Power System Sensitivity Matrix Estimation by Multivariable Least Squares Considering Mitigating Data Saturation",
+"https://doi.org/10.36227/techrxiv.12318386.v1",
+"TechRxiv",
+0
+],
+[
+2021,
+"A Novel Relaying Scheme Using Long Short Term Memory for Bipolar High Voltage Direct Current Transmission Lines",
+"https://doi.org/10.1109/access.2021.3107478",
+"IEEE Access",
+23
+],
+[
+2026,
+"Robust state of health estimation of sodium-ion batteries combining feature selection and long short-term memory networks",
+"https://doi.org/10.1016/j.est.2026.123435",
+"Journal of Energy Storage",
+0
+]
+],
+"ax": [
+[
+"http://arxiv.org/abs/2312.09377v1",
+"Measurement-based/Model-less Estimation of Voltage Sensitivity Coefficients by Feedforward and LSTM Neural Networks in Power Distribution Grids"
+],
+[
+"http://arxiv.org/abs/2511.21796v3",
+"Sneak Path Current Modeling in Memristor Crossbar Arrays for Analog In-Memory Computing"
+]
+],
+"s2": [],
+"err": [
+null,
+"ERR retries"
+]
+},
+{
+"cand": "C-AC",
+"q": "gaussian process voltage sensitivity online",
+"oa_n": 8,
+"cr_n": 3639538,
+"ax_n": 1,
+"s2_n": null,
+"oa": [
+[
+2024,
+"Linear Quadratic Gaussian Integral Control for Secondary Voltage Regulation",
+"https://doi.org/10.3390/en18010004",
+"Energies",
+1
+],
+[
+2024,
+"An Online Junction Temperature Estimating Method for SiC MOSFETs Based on Steady-State Features and GPR",
+"https://doi.org/10.1109/tie.2024.3349585",
+"IEEE Transactions on Industrial Electronics",
+12
+],
+[
+2022,
+"An Online Fade Capacity Estimation of Lithium-Ion Battery Using a New Health Indicator Based Only on a Short Period of the Charging Voltage Profile",
+"https://doi.org/10.1109/access.2022.3143107",
+"IEEE Access",
+23
+],
+[
+2021,
+"Safe Data-Driven Secondary Control of Distributed Energy Resources",
+"https://doi.org/10.1109/tpwrs.2021.3084440",
+"IEEE Transactions on Power Systems",
+19
+],
+[
+2026,
+"MARS: Feature-guided physics-informed deep learning for real-time battery health and lifetime prediction",
+"https://doi.org/10.1109/tte.2026.3734031",
+"IEEE Transactions on Transportation Electrification",
+0
+],
+[
+2011,
+"Single Voxel Proton Spectroscopy for Neurofeedback at 7 Tesla",
+"https://doi.org/10.3390/ma4091548",
+"Materials",
+14
+],
+[
+2023,
+"Data-driven stability assessment and control of modern power systems",
+"https://doi.org/10.32657/10356/168325",
+"DR-NTU (Nanyang Technological University)",
+0
+],
+[
+2026,
+"An adaptive lifelong incremental learning framework for power quality disturbance detection under concept drift",
+"https://doi.org/10.1016/j.asoc.2026.116330",
+"Applied Soft Computing",
+0
+]
+],
+"ax": [
+[
+"http://arxiv.org/abs/2611.22455v1",
+"MARS: Feature-guided physics-informed deep learning for real-time battery health and lifetime prediction"
+]
+],
+"s2": [],
+"err": [
+null,
+"ERR retries"
+]
+},
+{
+"cand": "C-AC",
+"q": "volt/var control recursive least squares sensitivity",
+"oa_n": 2,
+"cr_n": 3371876,
+"ax_n": 1,
+"s2_n": null,
+"oa": [
+[
+2026,
+"Centralized Hybrid Voltage Control of Active Distribution Network Using Recursive Least Squares Method for Sensitivity Estimation",
+"https://doi.org/10.1109/access.2026.3680035",
+"IEEE Access",
+2
+],
+[
+2026,
+"Integration of DERs Volt-Var Dynamic Constraint into Time-Coupled Optimal Power Flow for System Stability",
+null,
+"Open PRAIRIE (South Dakota State University)",
+1
+]
+],
+"ax": [
+[
+"http://arxiv.org/abs/2604.07064v1",
+"TSO-DSO Coordinated Reactive Power Dispatch for Smart Inverters with Multiple Control Modes Real-Time Implementation"
+]
+],
+"s2": [],
+"err": [
+null,
+"ERR retries"
+]
+},
+{
+"cand": "C-AC",
+"q": "volt/var control sensitivity estimation dither probing",
+"oa_n": 0,
+"cr_n": 3916986,
+"ax_n": 0,
+"s2_n": null,
+"oa": [],
+"ax": [],
+"s2": [],
+"err": [
+null,
+"ERR retries"
+]
+},
+{
+"cand": "C-AC",
+"q": "instrumental variable sensitivity estimation closed-loop voltage",
+"oa_n": 0,
+"cr_n": 1690811,
+"ax_n": 0,
+"s2_n": null,
+"oa": [],
+"ax": [],
+"s2": [],
+"err": [
+null,
+"ERR retries"
+]
+},
+{
+"cand": "C-AC",
+"q": "retention recurring regimes adaptive control benchmark",
+"oa_n": 2,
+"cr_n": 3574503,
+"ax_n": 0,
+"s2_n": null,
+"oa": [
+[
+2026,
+"AU\u0160RA: Controlled Subcritical Perturbation and Adaptive State Formation within the EGIDA\u2013LASO-\u03a3\u2013KASK-Q\u2013BITE Architecture",
+"https://doi.org/10.5281/zenodo.23228203",
+"Zenodo (CERN European Organization for Nuclear Research)",
+0
+],
+[
+2026,
+"Cross-Domain Role Decomposition of Operator Geometry, ACCR, and Subtracted Chaos Across Nonlinear Dynamical Systems",
+"https://doi.org/10.5281/zenodo.24597930",
+"Zenodo (CERN European Organization for Nuclear Research)",
+0
+]
+],
+"ax": [],
+"s2": [],
+"err": [
+null,
+"ERR retries"
+]
+},
+{
+"cand": "C-AC",
+"q": "nested learning volt/var",
+"oa_n": 0,
+"cr_n": 2890988,
+"ax_n": 0,
+"s2_n": null,
+"oa": [],
+"ax": [],
+"s2": [],
+"err": [
+null,
+"ERR retries"
+]
+}
+]

@@ -1,0 +1,22 @@
+C-AC | online feedback optimization multiple model | 728 6879420 125 None
+C-AC | online feedback optimization regime switching | 8 3215616 2 None
+C-AC | online feedback optimization sensitivity learning | 114 5910049 39 None
+C-AC | feedback optimization time-varying sensitivity estimation voltage | 3 4257864 1 1847
+C-AC | online feedback optimization Gaussian process | 82 4283383 22 None
+C-AC | model-free feedback optimization voltage control | 92 8079989 7 None
+C-AC | online feedback optimization topology change | 23 4128427 4 None
+C-AC | feedback optimization meta-learning | 694 4498475 138 35026
+C-AC | multiple model adaptive voltage control distribution | 285 8249880 5 None
+C-AC | interacting multiple model voltage sensitivity | 118 4617548 9 None
+C-AC | volt/var control multiple models switching | 10 5098620 0 11926
+C-AC | regime-dependent voltage sensitivity estimation | 4 1868043 5 None
+C-AC | voltage sensitivity library topology recurring | 0 1040461 0 10
+C-AC | meta-learning voltage sensitivity estimation | 1 4450566 1 None
+C-AC | continual learning sensitivity estimation power system | 2 8861277 6 None
+C-AC | memory-based voltage sensitivity estimation | 52 8347533 2 None
+C-AC | gaussian process voltage sensitivity online | 8 3639538 1 None
+C-AC | volt/var control recursive least squares sensitivity | 2 3371876 1 None
+C-AC | volt/var control sensitivity estimation dither probing | 0 3916986 0 None
+C-AC | instrumental variable sensitivity estimation closed-loop voltage | 0 1690811 0 None
+C-AC | retention recurring regimes adaptive control benchmark | 2 3574503 0 None
+C-AC | nested learning volt/var | 0 2890988 0 None

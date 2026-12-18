@@ -1,0 +1,477 @@
+[
+{
+"cand": "C-AC",
+"q": "catastrophic forgetting voltage control",
+"oa_n": 5,
+"cr_n": 3161481,
+"ax_n": 0,
+"s2_n": null,
+"oa": [
+[
+2024,
+"Voltage Control Strategy for Distribution Network Based on Incremental Learning and Knowledge Fusion",
+"https://doi.org/10.1109/icsmartgrid61824.2024.10578128",
+null,
+0
+],
+[
+2026,
+"Multi-Agent Deep Reinforcement Learning for Voltage Control in Regional Power Grid with Grid-Forming Energy Storage Stations",
+"https://doi.org/10.6084/m9.figshare.31263046",
+"Figshare",
+0
+],
+[
+2025,
+"Controlling ReRAM\u2019s Switching Characteristics with Shadow Memory for Continual Learning",
+"https://doi.org/10.1109/imw61990.2025.11026884",
+"IEEE International Memory Workshop (IMW)",
+2
+],
+[
+2026,
+"Adversarial Self\u2010Improvement for Resilient Smart Grid Dispatch Control Under Extreme N\u20102 Contingencies",
+"https://doi.org/10.1049/stg2.70090",
+"IET Smart Grid",
+0
+],
+[
+2008,
+"New books",
+"https://doi.org/10.1063/1.2963016",
+"Physics Today",
+0
+]
+],
+"ax": [],
+"s2": [],
+"err": [
+null,
+"ERR retries"
+]
+},
+{
+"cand": "C-AC",
+"q": "incremental learning voltage control topology",
+"oa_n": 11,
+"cr_n": 6003739,
+"ax_n": 2,
+"s2_n": null,
+"oa": [
+[
+2024,
+"Voltage Control Strategy for Distribution Network Based on Incremental Learning and Knowledge Fusion",
+"https://doi.org/10.1109/icsmartgrid61824.2024.10578128",
+null,
+0
+],
+[
+2023,
+"BLDC Motors Sensorless Control Based on MLP Topology Neural Network",
+"https://doi.org/10.3390/en16104027",
+"Energies",
+22
+],
+[
+2023,
+"Voltage Control of a Quasi Z-Source Converter Under Constant Power Load Condition Using Reinforcement Learning",
+"https://doi.org/10.1016/j.conengprac.2023.105499",
+"Control Engineering Practice",
+24
+],
+[
+2026,
+"Robust Voltage Regulation of PV-Rich Distribution System Based on Two-Layer Learning Framework",
+"https://doi.org/10.1109/jsyst.2026.3676865",
+"IEEE Systems Journal",
+0
+],
+[
+2019,
+"Integration of Solar PV With Low-Voltage Weak Grid System: Using Normalized Laplacian Kernel Adaptive Kalman Filter and Learning Based InC Algorithm",
+"https://doi.org/10.1109/tpel.2019.2898319",
+"IEEE Transactions on Power Electronics",
+81
+],
+[
+2019,
+"Leaky-Least-Logarithmic-Absolute-Difference-Based Control Algorithm and Learning-Based InC MPPT Technique for Grid-Integrated PV System",
+"https://doi.org/10.1109/tie.2018.2890497",
+"IEEE Transactions on Industrial Electronics",
+116
+],
+[
+2026,
+"Dynamic State Estimation in Smart Grids Using Spatio-Temporal Graph Transformers With Adaptive Topology Encoding",
+"https://doi.org/10.1109/qpain69676.2026.11545618",
+"IEEE International Conference on Quantum Photonics, Artificial Intelligence & Networking (QPAIN)",
+0
+],
+[
+2024,
+"Floating/grounded charged controlled memristor emulator using DVCCTA",
+"https://doi.org/10.1007/s10825-024-02176-3",
+"Journal of Computational Electronics",
+11
+]
+],
+"ax": [
+[
+"http://arxiv.org/abs/2402.03534v1",
+"ANN-based position and speed sensorless estimation for BLDC motors"
+],
+[
+"http://arxiv.org/abs/2502.19912v1",
+"Model-Free Privacy Preserving Power Flow Analysis in Distribution Networks"
+]
+],
+"s2": [],
+"err": [
+null,
+"ERR retries"
+]
+},
+{
+"cand": "C-AC",
+"q": "continual learning voltage regulation",
+"oa_n": 4,
+"cr_n": 3711363,
+"ax_n": 8,
+"s2_n": null,
+"oa": [
+[
+2026,
+"Lifelong Reinforcement Learning for Health-Aware Fast Charging of Lithium-Ion Batteries: A Comprehensive Review",
+"https://doi.org/10.56975/ijcrt.v14i7.309891",
+"INTERNATIONAL JOURNAL OF CREATIVE RESEARCH THOUGHTS",
+0
+],
+[
+2026,
+"Self\u2010Healing AI\u2010Based Protection and Service Restoration Using Multiagent Reinforcement Learning",
+"https://doi.org/10.1155/jece/1017506",
+"Journal of Electrical and Computer Engineering",
+1
+],
+[
+2026,
+"Deep Actor\u2013Critic Reinforcement Learning (DA-CRL) based multi-objective optimal control of solar PV integrated UPQC for power quality enhancement in smart distribution networks",
+"https://doi.org/10.1038/s41598-026-58017-9",
+"Scientific Reports",
+1
+],
+[
+2026,
+"Rewiring diversity, physiology, and practice: integrating the next decade of wheat science",
+"https://doi.org/10.1093/jxb/erag143",
+"Journal of Experimental Botany",
+2
+]
+],
+"ax": [
+[
+"http://arxiv.org/abs/2006.13992v1",
+"Model-Free Voltage Regulation of Unbalanced Distribution Network Based on Surrogate Model and Deep Reinforcement Learning"
+],
+[
+"http://arxiv.org/abs/2005.11142v1",
+"Two-stage Deep Reinforcement Learning for Inverter-based Volt-VAR Control in Active Distribution Networks"
+],
+[
+"http://arxiv.org/abs/2008.01231v3",
+"Fully Decentralized Reinforcement Learning-based Control of Photovoltaics in Distribution Grids for Joint Provision of Real and Reactive Power"
+],
+[
+"http://arxiv.org/abs/2609.00580v3",
+"Lead-free piezoelectric perovskites for arterial-pulse e-skin: from configurational complexity to equivariant machine-learning potentials"
+],
+[
+"http://arxiv.org/abs/2505.22399v2",
+"Learning to Pursue AC Optimal Power Flow Solutions with Feasibility Guarantees"
+]
+],
+"s2": [],
+"err": [
+null,
+"ERR retries"
+]
+},
+{
+"cand": "C-AC",
+"q": "non-stationary voltage control adaptation regime",
+"oa_n": 1,
+"cr_n": 5287698,
+"ax_n": 0,
+"s2_n": null,
+"oa": [
+[
+2026,
+"Falsifying Single-Mode Quantum Computation in Neural Hardware: A Hierarchy of Operational Tests, In-Silico Benchmarks, and Electrosensory Experimental Protocols",
+"https://doi.org/10.5281/zenodo.24993654",
+"Zenodo (CERN European Organization for Nuclear Research)",
+0
+]
+],
+"ax": [],
+"s2": [],
+"err": [
+null,
+"ERR retries"
+]
+},
+{
+"cand": "C-AC",
+"q": "safe online learning voltage control stability guarantee",
+"oa_n": 2,
+"cr_n": 8210838,
+"ax_n": 2,
+"s2_n": null,
+"oa": [
+[
+2023,
+"Safe and Stable Secondary Voltage Control of Microgrids Based on Explicit Neural Networks",
+"https://doi.org/10.1109/tsg.2023.3239548",
+"IEEE Transactions on Smart Grid",
+47
+],
+[
+2024,
+"Online Learning for Robust Voltage Control Under Uncertain Grid Topology",
+"https://doi.org/10.1109/tsg.2024.3383804",
+"IEEE Transactions on Smart Grid",
+21
+]
+],
+"ax": [
+[
+"http://arxiv.org/abs/2306.16674v4",
+"Online learning for robust voltage control under uncertain grid topology"
+],
+[
+"http://arxiv.org/abs/2206.14369v1",
+"Robust Online Voltage Control with an Unknown Grid Topology"
+]
+],
+"s2": [],
+"err": [
+null,
+"ERR retries"
+]
+},
+{
+"cand": "C-AC",
+"q": "in-context learning voltage control",
+"oa_n": 424,
+"cr_n": 6346583,
+"ax_n": 26,
+"s2_n": null,
+"oa": [
+[
+2019,
+"Two-Timescale Voltage Control in Distribution Grids Using Deep Reinforcement Learning",
+"https://doi.org/10.1109/tsg.2019.2951769",
+"IEEE Transactions on Smart Grid",
+359
+],
+[
+2020,
+"Deep Reinforcement Learning-Based Voltage Control to Deal with Model Uncertainties in Distribution Networks",
+"https://doi.org/10.3390/en13153928",
+"Energies",
+46
+],
+[
+2023,
+"Meta-learning based voltage control strategy for emergency faults of active distribution networks",
+"https://doi.org/10.1016/j.apenergy.2023.121399",
+"Applied Energy",
+31
+],
+[
+2026,
+"XRL-LLM: Explainable Reinforcement Learning Framework for Voltage Control",
+"https://doi.org/10.3390/en19071789",
+"Energies",
+3
+],
+[
+2024,
+"Voltage control of distribution grid with district cooling systems based on scenario-classified reinforcement learning",
+"https://doi.org/10.1016/j.apenergy.2024.124415",
+"Applied Energy",
+28
+],
+[
+2024,
+"Low-Voltage Grid Control Based On Data-Driven State Estimation and Reinforcement Learning",
+"https://doi.org/10.1109/pesgm51994.2024.10689213",
+"IEEE Power Engineering Society General Meeting",
+4
+],
+[
+2021,
+"Detection of Cyber Attacks on Voltage Regulation in Distribution Systems Using Machine Learning",
+"https://doi.org/10.1109/access.2021.3064689",
+"IEEE Access",
+65
+],
+[
+2021,
+"A novel deep reinforcement learning enabled agent for pumped storage hydro\u2010wind\u2010solar systems voltage control",
+"https://doi.org/10.1049/rpg2.12311",
+"IET Renewable Power Generation",
+22
+]
+],
+"ax": [
+[
+"http://arxiv.org/abs/1904.09374v2",
+"Two-Timescale Voltage Control in Distribution Grids Using Deep Reinforcement Learning"
+],
+[
+"http://arxiv.org/abs/2410.19880v1",
+"Implementing Deep Reinforcement Learning-Based Grid Voltage Control in Real-World Power Systems: Challenges and Insights"
+],
+[
+"http://arxiv.org/abs/1903.03763v1",
+"A tractable ellipsoidal approximation for voltage regulation problems"
+],
+[
+"http://arxiv.org/abs/2011.05598v1",
+"Voltage Estimation in Low-Voltage Distribution Grids with Distributed Energy Resources"
+],
+[
+"http://arxiv.org/abs/2407.12261v2",
+"Voltage-Controlled Magnetoelectric Devices for Neuromorphic Diffusion Process"
+]
+],
+"s2": [],
+"err": [
+null,
+"ERR retries"
+]
+},
+{
+"cand": "C-AC",
+"q": "multiple model adaptive control voltage regulation",
+"oa_n": 251,
+"cr_n": 8034908,
+"ax_n": 8,
+"s2_n": null,
+"oa": [
+[
+2026,
+"Toward adaptive control power sharing and bus voltage regulation for DC microgrids",
+"https://doi.org/10.1038/s41598-026-47219-w",
+"Scientific Reports",
+6
+],
+[
+2026,
+"Adaptive control for output voltage regulation of the EV dynamic wireless charging systems",
+"https://doi.org/10.1016/j.conengprac.2026.107245",
+"Control Engineering Practice",
+0
+],
+[
+2024,
+"Learning with Adaptive Conservativeness for Distributionally Robust Optimization: Incentive Design for Voltage Regulation",
+"https://doi.org/10.1109/cdc56724.2024.10886163",
+"IEEE Conference on Decision and Control (CDC)",
+5
+],
+[
+2025,
+"Optimal Voltage Regulation in Standalone Photovoltaic Systems Using Model Predictive Control and MOGA",
+"https://doi.org/10.38124/ijisrt/25may251",
+null,
+0
+],
+[
+2022,
+"Adaptive droop control based power flow regulation and optimization in multi-terminal high voltage DC system",
+"https://doi.org/10.14288/1.0396967",
+"cIRcle (University of British Columbia)",
+0
+],
+[
+2024,
+"Advanced Control Strategies for Resilient Voltage and Frequency Regulation in Smart Grids",
+"https://doi.org/10.36548/jeea.2024.1.001",
+"Journal of Electrical Engineering and Automation",
+5
+],
+[
+2015,
+"Model Predictive Control and Generalized Adaptative PID for Load Sharing In Systems of Multiple Sources of Energy",
+"https://doi.org/10.17148/ijarcce.2015.41066",
+"IJARCCE",
+3
+],
+[
+2024,
+"Learning with Adaptive Conservativeness for Distributionally Robust Optimization: Incentive Design for Voltage Regulation: Preprint",
+null,
+"OSTI OAI (U.S. Department of Energy Office of Scientific and Technical Information)",
+0
+]
+],
+"ax": [
+[
+"http://arxiv.org/abs/2408.02765v1",
+"Learning with Adaptive Conservativeness for Distributionally Robust Optimization: Incentive Design for Voltage Regulation"
+],
+[
+"http://arxiv.org/abs/2304.12478v1",
+"Adaptive Primal-Dual Control for Distributed Energy Resource Management"
+],
+[
+"http://arxiv.org/abs/2508.08578v2",
+"A Data-Driven Optimal Control Architecture for Grid-Connected Power Converters"
+],
+[
+"http://arxiv.org/abs/2203.00970v1",
+"Modeling and Control of Smart Standalone Microgrids within Cyber Physical System Frameworks"
+],
+[
+"http://arxiv.org/abs/2402.17268v1",
+"Reinforcement Learning Based Robust Volt/Var Control in Active Distribution Networks With Imprecisely Known Delay"
+]
+],
+"s2": [],
+"err": [
+null,
+"ERR retries"
+]
+},
+{
+"cand": "C-AC",
+"q": "recurring topology voltage control memory",
+"oa_n": 2,
+"cr_n": 3769387,
+"ax_n": 0,
+"s2_n": null,
+"oa": [
+[
+2026,
+"A Comprehensive Review of Energy Optimization Strategies for Sustainable Green Computing",
+"https://doi.org/10.47392/10.47392/irjaeh.2026.0635",
+"International Research Journal on Advanced Engineering Hub (IRJAEH)",
+0
+],
+[
+2026,
+"Energy Optimization Techniques for Green Computing for Maximizing Environmental Sustainability: A Literature Review",
+"https://doi.org/10.55041/ijsrem63840",
+"INTERANTIONAL JOURNAL OF SCIENTIFIC RESEARCH IN ENGINEERING AND MANAGEMENT",
+0
+]
+],
+"ax": [],
+"s2": [],
+"err": [
+null,
+"ERR retries"
+]
+}
+]
