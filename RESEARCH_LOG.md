@@ -15,3 +15,4 @@
 - A8 software feasibility complete: torch 2.15 (PyPI, CPU), pandapower, ANDES, PyPSA+HiGHS, gymnasium, SB3, JAX run in the container. sm_120 (RTX 5080) support present in torch wheels from 2.8.0 (Linux).
 - A7 experimental feasibility complete. Package caches cleared (disk free 35 GB). Round 2 launched: A1 theme mapping (D4), A4 research opportunities (D6).
 - 2026-12-17: Gate 0 wave 1 (A10, A9, A5, A6, A7, A8) stopped by the 5-hour API usage limit before writing reviews; resumed at 17:50 UTC after reset.
+- 2026-12-18: Gate 0 PASS (Final Researcher). Phase 0 complete. Phase 1 awaits user inputs U1–U7 for direction selection.

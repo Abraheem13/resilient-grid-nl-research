@@ -2,7 +2,7 @@
 
 | Gate | Phase | Status | Decision record |
 |---|---|---|---|
-| Gate 0 | Special Issue & reference paper analysis | PENDING | — |
+| Gate 0 | Special Issue & reference paper analysis | **PASS** (2026-12-18, Final Researcher) | AGENT_REPORTS/phase0/FR_gate0_decision.md — errata register binding; Phase 1 entry conditions §7; does not approve direction, title, novelty or venue quartile |
 | Gate 1 | Research direction | NOT STARTED | — |
 | Gate 2 | Title | NOT STARTED | — |
 | Gate 3 | Methodology | NOT STARTED | — |
@@ -26,3 +26,4 @@
 | A1 | PASS WITH ERRATA | AGENT_REPORTS/phase0/gate0/A1_gate0_review.md | Accepts corrected guard η‖k‖² ≤ (1+α)/2 (or implicit update). GFM insertion failure was own setup error; REGF1/REGF2/REGCV1 initialise on IEEE-14. Package correct after errata but items needed before Gate 1 (not Gate 0): Xplore search + competitor full texts, TSG venue sheet, evidence of regime recurrence, O5 identifiability pilot, validated GFM case. I-013 evidence tabulated, undecided. |
 | R&D Director | PASS WITH ERRATA | AGENT_REPORTS/phase0/gate0/RD_gate0_recommendations.md | Accepts all criticisms (errata E-RD-1..9): stability requires strict contraction (ρ̄ < 1) or implicit update; edge-compute claim withdrawn; D2 novelty sentence withdrawn; terminology: update period τ_ℓ, chunk length C_ℓ, step size η_ℓ. Recommends Phase 1 may start, but no direction choice until A10 preconditions (JCR, Xplore search, C4-17/N4-03 full texts, merged bibliography). D2 demoted to conditional backup. New candidate option: model-layer keyed multi-rate adaptation (NL learner in an estimator feeding a fixed certifiable controller); novelty vs classical estimation/adaptive control not yet searched. |
 | A3 | PASS WITH ERRATA | AGENT_REPORTS/phase0/gate0/A3_gate0_review.md | Gap statements corrected (G2 withdrawn as stated — forgetting in frequency control already addressed; G3/G4/G6 narrowed by C4-17 and A4's six works; G12 withdrawn). Remaining open gap: retention across recurring regimes with safety during adaptation. Addendum A3_literature_addendum.csv: 134 rows (130 unique works), all re-verified; NL citation corrected to NeurIPS DOI 10.52202/085713-1565 (orchestrator confirmed via Crossref, plus 4 random addendum rows matched). IEEE Xplore search refused by session permissions; C4-17, N4-03, N-03 paywalled. |
+| **Final Researcher** | **PASS** | AGENT_REPORTS/phase0/FR_gate0_decision.md | Independent spot checks: 12 references verified (Crossref/arXiv), equation errors in Eqs. 7–8, 27–28, 31 and Table 1 TTT average confirmed on PDF pages; stability bound and Newton–Schulz equivalence confirmed numerically. Added errata FR-E1 (stability guard is convention-specific; use strict inequality) and FR-E2 (quote C^(ℓ) definition as printed). |
