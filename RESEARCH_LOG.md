@@ -17,3 +17,4 @@
 - 2026-12-17: Gate 0 wave 1 (A10, A9, A5, A6, A7, A8) stopped by the 5-hour API usage limit before writing reviews; resumed at 17:50 UTC after reset.
 - 2026-12-18: Gate 0 PASS (Final Researcher). Phase 0 complete. Phase 1 awaits user inputs U1–U7 for direction selection.
 - 2026-12-18: Phase 1 started on branch phase-1 (waiver D-006). Wave 1 launched: A4 hypotheses/novelty, A7 recurrence data, A8 GFM case + IEEE-39 diagnosis, A5 identifiability/stability.
+- 2026-12-18: Phase 1 wave 1 complete (A4, A5, A7, A8). A1 assembling Gate 1 packet.
