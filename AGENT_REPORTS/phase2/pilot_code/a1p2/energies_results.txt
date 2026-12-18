@@ -1,0 +1,12 @@
+query Volt/VAR total 32
+[2026, 9, 6]|10.3390/en19174218|w=18|c=162|colon=True|Phase-Selective Volt/VAR Placement and Sizing of Distributed Generation in Unbalanced Medium-Voltage Feeders: A Constructive Method Under Local-Demand Constraints
+[2026, 6, 29]|10.3390/en19133071|w=14|c=114|colon=False|Volt/Var Control for Three-Phase Unbalanced Distribution Network Based on Trust Region Safe Reinforcement Learning
+[2025, 7, 31]|10.3390/en18154061|w=10|c=86|colon=False|Model-Free Cooperative Control for Volt-Var Optimization in Power Distribution Systems
+[2025, 4, 24]|10.3390/en18092185|w=10|c=86|colon=False|Volt/Var Control of Electronic Distribution Network Based on Hierarchical Coordination
+[2025, 1, 14]|10.3390/en18020333|w=14|c=118|colon=False|Coordinated Volt/VAR Control in Distribution Networks Considering Demand Response via Safe Deep Reinforcement Learning
+[2024, 12, 20]|10.3390/en17246442|w=9|c=88|colon=False|Coordinated Volt-Var Control of Reconfigurable Microgrids with Power-to-Hydrogen Systems
+[2024, 11, 7]|10.3390/en17225561|w=15|c=107|colon=False|Analysis of the Impact of Volt/VAR Control on Harmonics Content and Alternative Harmonic Mitigation Methods
+[2023, 10, 11]|10.3390/en16207045|w=13|c=99|colon=False|Day-Ahead Operational Planning for DisCos Based on Demand Response Flexibility and Volt/Var Control
+[2023, 6, 28]|10.3390/en16135004|w=15|c=114|colon=False|Optimal Reactive Power Dispatch in Electric Transmission Systems Using the Multi-Agent Model with Volt-VAR Control
+[2023, 2, 11]|10.3390/en16041812|w=10|c=113|colon=False|Probabilistic Security-Constrained Preventive Control under Forecast Uncertainties Including Volt/Var Constraints
+median words 13.5 min 9 max 18 mean 12.8

@@ -1,0 +1,3 @@
+Benchmarking Adaptive Sensitivity Estimation for Stability-Certified Volt/VAR Control in PV-Rich Distribution Networks under Recurring Regimes
+Benchmarking Adaptive Sensitivity Estimation for Stability-Certified Volt/VAR Control in PV-Rich Distribution Networks under Recurring Regimes and Post-Event Reconfiguration
+Stability-Certified Adaptive Voltage Regulation in PV-Rich Distribution Feeders: A Matched-Budget Benchmark of Sensitivity Estimators under Recurring Regimes

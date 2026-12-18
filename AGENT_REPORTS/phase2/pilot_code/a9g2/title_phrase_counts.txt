@@ -1,0 +1,30 @@
+inverter-dominated distribution|8
+inverter-based distribution|13
+PV-rich distribution|57
+DER-rich distribution|19
+high PV penetration distribution|11
+volt/var control|450
+voltage regulation distribution|1
+sensitivity estimation|141
+voltage sensitivity|203
+online feedback optimization|48
+feedback optimization voltage|0
+continual learning voltage|0
+recurring regimes|1
+operating regimes|270
+network reconfiguration|1447
+service restoration|434
+post-fault reconfiguration|3
+post-event reconfiguration|0
+benchmark volt/var|0
+safe reinforcement learning voltage|0
+inverter-dominated|230
+DER-rich|49
+PV-rich|126
+volt-var|858
+volt/var|858
+matched-budget|46
+certified|13363
+regimes|97257
+post-event|600
+post-fault|272

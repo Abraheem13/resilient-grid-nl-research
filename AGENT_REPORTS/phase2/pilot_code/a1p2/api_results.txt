@@ -1,0 +1,77 @@
+## T1 [full-title] q='Benchmarking Adaptive Sensitivity Estimation for Certified Volt/VAR Control in Inverter-Dominated Distribution Networks under Recurring Regimes'
+ OpenAlex count=11
+   OA 0.26 | Reactive Power Support Without Battery Cycling: A Critical Review of Volt-VAR Services from EV Chargers and Battery Energy Storage Converters | 2026 | https://doi.org/10.3390/batteries12120538
+   OA 0.31 | Power distribution system blackstart restoration using renewable energy | 2026 | https://doi.org/10.1038/s41467-026-76692-0
+   OA 0.32 | Control-Barrier-Function Shielded Conservative Distributional Reinforcement Learning for Anti-Misoperation AGC of Thermal Power Units | 2027 | https://doi.org/10.32604/ee.2026.087017
+   OA 0.30 | Artificial intelligence applications for optimization, control, and decision-making in photovoltaic systems | 2026 | https://doi.org/10.1016/j.nxener.2026.101190
+   OA 0.32 | Grid-Forming Electric Vehicles: A Critical Review of Bidirectional Charging, AI-Enabled Control, and Grid-Support Services | 2026 | https://doi.org/10.3390/vehicles8120322
+ Crossref total=27565
+   CR 0.50 | Data-driven inverter-based Volt/VAr control for partially observable distribution networks | CSEE Journal of Power and Energy Systems | 10.17775/cseejpes.2020.05920
+   CR 0.55 | Data Driven Model for Combined Volt-Var and Volt-Watt Control in Smart Inverter Enriched Distribution Network |  | 10.2139/ssrn.4266658
+   CR 0.43 | Volt/Var control in distribution networks with high penetration of PV considering inverter utilization | 2017 IEEE Power &amp; Energy Society General Meeting | 10.1109/pesgm.2017.8273823
+   CR 0.49 | Robust deep reinforcement learning for inverter-based volt-var control in partially observable distribution networks | Applied Energy | 10.1016/j.apenergy.2025.126445
+   CR 0.54 | Optimizing Voltage Profiles through Smart Inverter Volt/VAR Control in PV-Enriched Distribution Networks | Jordan Journal of Electrical Engineering | 10.5455/jjee.204-1750995874
+## T1-R [full-title] q='Benchmarking Adaptive Sensitivity Estimation for Certified Volt/VAR Control in Inverter-Dominated Distribution Networks under Recurring Regimes and Post-Event Reconfiguration'
+ OpenAlex count=4
+   OA 0.31 | Power distribution system blackstart restoration using renewable energy | 2026 | https://doi.org/10.1038/s41467-026-76692-0
+   OA 0.20 | Deep Reinforcement Learning in multi-energy systems: A review | 2026 | https://doi.org/10.1016/j.ecmx.2026.102184
+   OA 0.27 | TSO‐DSO Coordination in the Energy Transition: A Comparative EU‐US Review | 2026 | https://doi.org/10.1049/gtd2.70447
+   OA 0.19 | Technical Report on Resilient and Secure Large-Scale Energy Internet Systems | 2026 | https://doi.org/10.48550/arxiv.2608.12916
+ Crossref total=36508
+   CR 0.44 | Data-driven inverter-based Volt/VAr control for partially observable distribution networks | CSEE Journal of Power and Energy Systems | 10.17775/cseejpes.2020.05920
+   CR 0.49 | Data Driven Model for Combined Volt-Var and Volt-Watt Control in Smart Inverter Enriched Distribution Network |  | 10.2139/ssrn.4266658
+   CR 0.48 | Deep-Predictive Adaptive Event-Triggered Volt/VAR Control for Renewable-Rich Distribution Networks: Attention-Enhanced Prediction, Uncertainty-Aware Triggering, and Physics-Informed Optimization | 2026 3rd International Conference on Advanced Control Systems and Automation Technology (ACSAT) | 10.1109/acsat72458.2026.11834928
+   CR 0.41 | Volt/Var control in distribution networks with high penetration of PV considering inverter utilization | 2017 IEEE Power &amp; Energy Society General Meeting | 10.1109/pesgm.2017.8273823
+   CR 0.44 | Robust deep reinforcement learning for inverter-based volt-var control in partially observable distribution networks | Applied Energy | 10.1016/j.apenergy.2025.126445
+## T3 [full-title] q='Safe Adaptive Voltage Regulation in Inverter-Dominated Distribution Feeders: A Matched-Budget Benchmark of Sensitivity Estimators under Recurring Regimes'
+ OpenAlex count=9
+   OA 0.33 | Adaptive Fault Detection and Classification for Microgrids under Grid-Following-to-Grid-Forming Transition | 2026 | None
+   OA 0.28 | Grid-connected hybrid solar PV–wind–battery system with AI-augmented energy management and robust inverter control for enhanced power quality: a simulation-based study | 2026 | https://doi.org/10.1007/s43937-026-00183-y
+   OA 0.22 | AI-BASED PORTABLE SUBSTATIONS AND TRANSFORMER DESIGN FOR FAST EV CHARGING: A CRITICAL REVIEW OF INNOVATIONS AND CHALLENGES | 2025 | https://doi.org/10.63125/kkjgve78
+   OA 0.26 | MACHINE LEARNING APPLICATIONS IN RENEWABLE ENERGY: PREDICTIVE ANALYTICS FOR SOLAR CELL PERFORMANCE OPTIMIZATION AND ENERGY YIELD FORECASTING | 2025 | https://doi.org/10.63125/asxzy065
+   OA 0.25 | The Cognitive Power Mini-Grid with Distributed AI, Semantic Control and Agentic Autonomy: Concepts, Applications, Challenges and Future Directions | 2026 | https://doi.org/10.3390/en19184444
+ Crossref total=4895
+   CR 0.38 | Sensitivity-Based Voltage Constraints for Optimal Power Flow in Low-Voltage Distribution Feeders |  | 10.2139/ssrn.5069015
+   CR 0.46 | Adaptive Data-Driven Model Predictive Control for Multibus Voltage Regulation in Inverter-Based Distribution Networks |  | 10.2139/ssrn.7610876
+   CR 0.29 | Developing benchmark models for low-voltage distribution feeders | 2009 IEEE Power &amp; Energy Society General Meeting | 10.1109/pes.2009.5260227
+   CR 0.46 | Adaptive and Distributed Voltage Regulation and Reactive Power Sharing in Islanded Inverter-Based Distribution Networks | IEEE Access | 10.1109/access.2026.3736825
+   CR 0.43 | Micro-PMU-based Voltage Drop Assessment for Improving Voltage Regulation in Primary Radial Distribution Feeders | 2021 IEEE Power &amp; Energy Society Innovative Smart Grid Technologies Conference (ISGT) | 10.1109/isgt49243.2021.9372245
+## T1 [phrase] q='adaptive sensitivity estimation Volt/VAR benchmark'
+ OpenAlex count=1074
+   OA 0.10 | Conservation Voltage Reduction and Volt-VAR Optimization: Measurement and Verification Benchmarking | 2020 | https://doi.org/10.1109/access.2020.2979242
+   OA 0.30 | Data-Driven Affinely Adjustable Robust Volt/VAr Control | 2023 | https://doi.org/10.1109/tsg.2023.3270112
+   OA 0.46 | Data-Driven Volt/VAR Optimization for Modern Distribution Networks: A Review | 2024 | https://doi.org/10.1109/access.2024.3403035
+   OA 0.41 | Adaptive Virtual Impedance‐Based Volt‐Var Control in Standalone AC Microgrids: An Overview | 2026 | https://doi.org/10.1155/etep/8388934
+   OA 0.45 | Attention Enabled Multi-Agent DRL for Decentralized Volt-VAR Control of Active Distribution System Using PV Inverters and SVCs | 2021 | https://doi.org/10.1109/tste.2021.3057090
+ Crossref total=1571065
+   CR 0.43 | Adaptive Volt-VAR Control Using Real-Time Grid Sensitivity Estimation for Grid-Connected PV Inverters | 2026 13th International Conference on Electrical Engineering, Computer Science and Informatics (EECSI) | 10.1109/eecsi71504.2026.11801480
+   CR 0.34 | Evaluation of Adaptive Volt-VAR to Mitigate PV Impacts [Slides] |  | 10.2172/1869505
+   CR 0.35 | An Adaptive Heuristic Approach for Volt-Var Optimization in Distributed Generation Integrated System |  | 10.2139/ssrn.4593115
+   CR 0.46 | Probabilistic EV hosting capacity enhancement using smart charging and distributed adaptive Volt/VAR support in PV-integrated distribution networks |  | 10.2139/ssrn.7396802
+   CR 0.39 | Adaptive Conformal Constraint Tightening for Distribution-Shift-Resilient Volt--VAR Optimization in PV-Rich Distribution Networks |  | 10.2139/ssrn.7585068
+## T1-R [phrase] q='Volt/VAR sensitivity estimation reconfiguration restoration benchmark'
+ OpenAlex count=167
+   OA 0.38 | Comparative Review of Reactive Power Estimation Techniques for Voltage Restoration | 2026 | https://doi.org/10.3390/en19030826
+   OA 0.47 | A Coordinated Day-Ahead and Intra-Day Volt/Var Control Method for Distribution Networks Considering Voltage Distribution Uniformity | 2026 | https://doi.org/10.1088/2631-8695/aecfe0
+   OA 0.44 | Multi-Agent Volt/Var Control in PV-Rich Active Distribution Networks: A Deployment-Oriented Review of Architectures, Safety, and Readiness | 2026 | https://doi.org/10.1016/j.ecmx.2026.101998
+   OA 0.14 | Fault Reconfiguration of Shipboard MVDC Power Systems Based on Multi-Agent Reinforcement Learning | 2026 | https://doi.org/10.3390/jmse14030278
+   OA 0.27 | Integrated data-driven topology reconstruction and risk-aware reconfiguration for resilient power distribution systems under incomplete observability | 2025 | https://doi.org/10.1038/s41598-025-15440-8
+ Crossref total=1185814
+   CR 0.47 | Distributionally Robust Decentralized Volt-Var Control with Network Reconfiguration |  | 10.36227/techrxiv.23823660
+   CR 0.47 | Distributionally Robust Decentralized Volt-Var Control with Network Reconfiguration |  | 10.36227/techrxiv.23823660.v1
+   CR 0.39 | Adaptive Volt-VAR Control Using Real-Time Grid Sensitivity Estimation for Grid-Connected PV Inverters | 2026 13th International Conference on Electrical Engineering, Computer Science and Informatics (EECSI) | 10.1109/eecsi71504.2026.11801480
+   CR 0.47 | Distributionally Robust Decentralized Volt-Var Control With Network Reconfiguration | IEEE Transactions on Smart Grid | 10.1109/tsg.2024.3377910
+   CR 0.36 | Combined Reconfiguration and Capacitor Placement for Distribution System Volt/Var Control through Opposition based Differential Evolution Algorithm | Automatika | 10.7305/automatika.2015.07.611
+## T3 [phrase] q='safe adaptive voltage regulation sensitivity estimators benchmark recurring'
+ OpenAlex count=217
+   OA 0.24 | A Benchmark-Based Review of Direct Power Control Under Non-Ideal Grid Conditions for Grid-Connected Converters | 2026 | https://doi.org/10.1109/access.2026.3758182
+   OA 0.40 | Dynamic Reconfiguration in Low-Voltage Distribution Networks: Phase Balancing at Customer Level | 2026 | https://doi.org/10.48550/arxiv.2612.05641
+   OA 0.34 | Novel Adaptive AI Control Strategies for Optimal Performance of Resilient Renewable Microgrids: AI Applications in Microgrids: Adaptive Control, Power Sharing, and Stability | 2026 | None
+   OA 0.21 | NeuronCtrl: Geometry-Aware Safe Closed-Loop Generative Control for Neuronal Microenvironment Dynamics | 2026 | None
+   OA 0.22 | From voltage to vulnerability: A comprehensive survey of dynamic security risk assessment techniques in smart grids | 2025 | https://doi.org/10.1007/s10207-025-01173-2
+ Crossref total=1970661
+   CR 0.40 | Voltage Sensitivity Matrix Based P-V Droop Control for Adaptive Voltage Regulation in Rural Distribution | 2021 IEEE/IAS Industrial and Commercial Power System Asia (I&amp;CPS Asia) | 10.1109/icpsasia52756.2021.9621656
+   CR 0.40 | Foresight-enhanced Adaptive Safe Hierarchical Reinforcement Learning for Real-Time Voltage Regulation in Active Distribution Networks | IEEE Transactions on Smart Grid | 10.1109/tsg.2026.3740287
+   CR 0.00 |  |  | 10.55776/p30402
+   CR 0.48 | Safe Decentralized Voltage Regulation in Active Distribution Networks Using Multi-Agent Reinforcement Learning |  | 10.2139/ssrn.5371728
+   CR 0.25 | Standard Practice for Determining Safe-Life, Inspection Threshold and Recurring Inspection  Intervals |  | 10.1520/f3651_f3651m

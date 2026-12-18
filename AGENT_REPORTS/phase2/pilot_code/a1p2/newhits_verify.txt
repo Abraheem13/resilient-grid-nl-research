@@ -1,0 +1,5 @@
+10.1109/eecsi71504.2026.11801480 | Adaptive Volt-VAR Control Using Real-Time Grid Sensitivity Estimation for Grid-Connected PV Inverters | 2026 13th International Conference on Electrical Engineering, Computer Science and Informatics (EECSI) | [2026, 9] | Tharaka; Navodya; K.A.S; Eranga
+10.2139/ssrn.7585068 | Adaptive Conformal Constraint Tightening for Distribution-Shift-Resilient Volt--VAR Optimization in PV-Rich Distribution Networks | - | [2026] | Tekumalla; Pullaguram
+10.1109/tsg.2024.3377910 | Distributionally Robust Decentralized Volt-Var Control With Network Reconfiguration | IEEE Transactions on Smart Grid | [2024, 9] | Byeon; Kim
+10.3390/en19030826 | Comparative Review of Reactive Power Estimation Techniques for Voltage Restoration | Energies | [2026, 2, 4] | Faleiro; Monteiro; Fonseca; Negrete
+10.1016/j.ecmx.2026.101998 | Multi-Agent Volt/Var Control in PV-Rich Active Distribution Networks: A Deployment-Oriented Review of Architectures, Safety, and Readiness | Energy Conversion and Management: X | [2026, 9] | Kovari

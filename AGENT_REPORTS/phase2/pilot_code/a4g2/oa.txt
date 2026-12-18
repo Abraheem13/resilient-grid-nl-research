@@ -1,0 +1,40 @@
+== comparison of voltage sensitivity estimation methods distribution network
+count 123737
+ - 2014 IEEE Transactions on Power Systems | A Sensitivity Approach to Model Local Voltage Controllers in Distribution Networks | https://doi.org/10.1109/tpwrs.2013.2290813
+ - 2023 IET Generation Transmission & Distribution | Network partitioning and hierarchical voltage regulation for distribution networks using holomorphic embedding method‐based sensitivity | https://doi.org/10.1049/gtd2.12745
+ - 2014 North American Power Symposium (NAPS) | Estimation of lost voltage measurements in distribution networks | https://doi.org/10.1109/naps.2014.6965363
+ - 2013 IEEE Transactions on Smart Grid | Efficient Computation of Sensitivity Coefficients of Node Voltages and Line Currents in Unbalanced Radial Electrical Distribution Networks | https://doi.org/10.1109/tsg.2012.2221751
+ - 2026 arXiv | Voltage Sensitivity-Based Fair Allocation of Operating Envelopes in Distribution Networks | https://doi.org/10.48550/arxiv.2606.29351
+ - 2021 North American Power Symposium (NAPS) | Probabilistic Voltage Sensitivity based Preemptive Voltage Monitoring in Unbalanced Distribution Networks | https://doi.org/10.1109/naps50074.2021.9449792
+== benchmark voltage sensitivity estimation distribution grid
+count 26899
+ - 2024 IEEE Texas Power and Energy Conference (TPEC) | Measurement - Based/Model-Less Estimation of Voltage Sensitivity Coefficients by Feedforward and LSTM Neural Networks in Power Distribution Grids | https://doi.org/10.1109/tpec60005.2024.10472179
+ - 2021 IEEE Transactions on Instrumentation and Measurement | Compound Admittance Matrix Estimation of Three-Phase Untransposed Power Distribution Grids Using Synchrophasor Measurements | https://doi.org/10.1109/tim.2021.3092063
+ - 2018 IEEE Transactions on Power Electronics | Lifetime Estimation of DC-Link Capacitors in Adjustable Speed Drives Under Grid Voltage Unbalances | https://doi.org/10.1109/tpel.2018.2863701
+ - 2020 Electric Power Systems Research | Hierarchical demand forecasting benchmark for the distribution grid | https://doi.org/10.1016/j.epsr.2020.106755
+ - 2026 Applied Energy | Integration of linear and metaheuristic optimization for state estimation in low voltage distribution grids | https://doi.org/10.1016/j.apenergy.2026.128935
+ - 2021 tub.dok (Hamburg University of Technology) | A Modified Branch-Current Based Algorithm for Fast Low Voltage Distribution Grid State Estimation using Smart Meter Data | None
+== benchmark Volt/VAR control learning distribution network
+count 2013
+ - 2021 IEEE Transactions on Smart Grid | Consensus Multi-Agent Reinforcement Learning for Volt-VAR Control in Power Distribution Networks | https://doi.org/10.1109/tsg.2021.3058996
+ - 2022 Applied Energy | Model-augmented safe reinforcement learning for Volt-VAR control in power distribution networks | https://doi.org/10.1016/j.apenergy.2022.118762
+ - 2022 Learning for Dynamics and Control | PowerGym: A Reinforcement Learning Environment for Volt-Var Control in Power Distribution Systems | https://doi.org/10.48550/arxiv.2109.03970
+ - 2020 IEEE Transactions on Smart Grid | Two-Stage Deep Reinforcement Learning for Inverter-Based Volt-VAR Control in Active Distribution Networks | https://doi.org/10.1109/tsg.2020.3041620
+ - 2023 IEEE Transactions on Smart Grid | Real-Time Coordination of Dynamic Network Reconfiguration and Volt-VAR Control in Active Distribution Network: A Graph-Aware Deep Reinforcement Learning Approach | https://doi.org/10.1109/tsg.2023.3324474
+ - 2023 IEEE Transactions on Power Systems | Learning Provably Stable Local Volt/Var Controllers for Efficient Network Operation | https://doi.org/10.1109/tpwrs.2023.3268684
+== certified Volt/VAR control
+count 1201
+ - 2021 Sustainability | Adaptive Volt-Var Control Algorithm to Grid Strength and PV Inverter Characteristics | https://doi.org/10.3390/su13084459
+ - 2026 arXiv | Power Flow Solvability with Volt-Var Controlled Inverter-Based Resources | https://doi.org/10.48550/arxiv.2604.17205
+ - 2023 IEEE Transactions on Power Systems | Learning Provably Stable Local Volt/Var Controllers for Efficient Network Operation | https://doi.org/10.1109/tpwrs.2023.3268684
+ - 2024 Energies | Analysis of the Impact of Volt/VAR Control on Harmonics Content and Alternative Harmonic Mitigation Methods | https://doi.org/10.3390/en17225561
+ - 2026 IEEE Access | Connection-Consistent Planning and Volt/VAR Control of D-STATCOMs in Unbalanced Delta Feeders | https://doi.org/10.1109/access.2026.3751651
+ - 2026 Energies | Volt/Var Control for Three-Phase Unbalanced Distribution Network Based on Trust Region Safe Reinforcement Learning | https://doi.org/10.3390/en19133071
+== PV-rich distribution network voltage sensitivity estimation
+count 6110
+ - 2025 IEEE Transactions on Smart Grid | Probabilistic Estimation of PV Hosting Capacity in DER-Rich Feeders Using Smart Meter Data | https://doi.org/10.1109/tsg.2025.3579930
+ - 2020 Energies | Review on the PV Hosting Capacity in Distribution Networks | https://doi.org/10.3390/en13184756
+ - 2015 IEEE Transactions on Power Systems | Voltage Control of PV-Rich LV Networks: OLTC-Fitted Transformer and Capacitor Banks | https://doi.org/10.1109/tpwrs.2015.2494627
+ - 2020 Electric Power Systems Research | Adaptive coordination of sequential droop control for PV inverters to mitigate voltage rise in PV-Rich LV distribution networks | https://doi.org/10.1016/j.epsr.2020.106931
+ - 2022 Electric Power Systems Research | Model-less robust voltage control in active distribution networks using sensitivity coefficients estimated from measurements | https://doi.org/10.1016/j.epsr.2022.108547
+ - 2023 Applied Sciences | Multi-Stage Operation Optimization of PV-Rich Low-Voltage Distribution Networks | https://doi.org/10.3390/app14010050

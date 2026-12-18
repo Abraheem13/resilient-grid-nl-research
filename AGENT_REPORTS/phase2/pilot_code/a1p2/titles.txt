@@ -1,0 +1,12 @@
+T1|a||Benchmarking Adaptive Sensitivity Estimation for Certified Volt/VAR Control in Inverter-Dominated Distribution Networks under Recurring Regimes
+T2|a||An Evaluation Protocol for Continual Sensitivity Learning in Safe Volt/VAR Control of DER-Rich Distribution Networks with Recurring Operating Regimes
+T3|a||Safe Adaptive Voltage Regulation in Inverter-Dominated Distribution Feeders: A Matched-Budget Benchmark of Sensitivity Estimators under Recurring Regimes
+T4|a||Does Remembering Recurring Regimes Help Certified Volt/VAR Control? Benchmarking Adaptive Sensitivity Estimation in Inverter-Dominated Distribution Networks
+T5|a||Hybrid Physics-Data Sensitivity Estimation for Certified Volt/VAR Feedback Optimization in Inverter-Dominated Distribution Networks: An Evaluation under Recurring Regimes
+T6|a||Online Feedback Optimization with Learned Voltage Sensitivities: A Safety-Constrained Volt/VAR Benchmark for DER-Rich Distribution Feeders under Recurring Regimes
+T7|a||Continual Learning of Voltage Sensitivities under a Learner-Independent Safety Certificate: A Volt/VAR Benchmark for Inverter-Dominated Distribution Networks with Recurring Regimes
+T1-R|b|T1|Benchmarking Adaptive Sensitivity Estimation for Certified Volt/VAR Control in Inverter-Dominated Distribution Networks under Recurring Regimes and Post-Event Reconfiguration
+T2-R|b|T2|A Resilience-Oriented Evaluation Protocol for Continual Sensitivity Learning in Safe Volt/VAR Control of DER-Rich Distribution Networks under Recurring and Reconfiguration Regimes
+T3-R|b|T3|Safe Adaptive Voltage Regulation in Inverter-Dominated Distribution Feeders after Reconfiguration and Restoration: A Matched-Budget Benchmark under Recurring Regimes
+T4-R|b|T4|Does Remembering Recurring Regimes Help Certified Volt/VAR Control after Network Reconfiguration? Benchmarking Adaptive Sensitivity Estimation in Inverter-Dominated Distribution Networks
+T6-R|b|T6|Online Feedback Optimization with Learned Voltage Sensitivities: A Safety-Constrained Volt/VAR Benchmark for DER-Rich Distribution Feeders under Recurring and Restoration Regimes

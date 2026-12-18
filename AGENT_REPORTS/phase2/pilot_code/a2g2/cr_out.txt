@@ -1,0 +1,69 @@
+[S1] recent Energies sample: 1000 titles (from 2026-09-01, newest 1000; total since date 2094)
+  words median 15.0, mean 15.2, p90 21, max 36; share >18 words 19%; share >20 10%
+  colon subtitle share 38%; question-mark 1.4%
+  leading gerund ('-ing' first word) 7%
+[S2] benchmark: 16 titles in top-300 relevance results (2024+)
+     2026-9-25 10.3390/en19194543 | Techno-Economic Capacity Screening of Battery–Flywheel Storage at a Metro Traction Substation with a Perfect-Information Linear Programming-Based Model Predictive Control (LP-MPC) Benchmark
+     2026-9-15 10.3390/en19184365 | Nuclear Energy in Transition: Are NUC Index Returns More Strongly Associated with AI-Related Equities than with an Energy Commodity Benchmark?
+     2026-8-11 10.3390/en19163776 | Determining the Maximum Cooling Distance of a District Cooling System Relative to a Decentralized Benchmark: A Supply-Side Energy-Equivalent Approach
+[S2] inverter-dominated: 4 titles in top-300 relevance results (2024+)
+     2026-8-26 10.3390/en19174002 | Constraint-Aware Framework for Inertia–Security Boundary Extraction in Grid-Forming Inverter-Dominated Power Systems
+     2026-12-2 10.3390/en19235860 | Assessment of Rate of Change of Frequency in Inverter-Dominated Power Systems
+     2026-11-18 10.3390/en19225569 | Voltage-Supervised Inverse-Time Overcurrent Protection Coordination with Scenario-Based Setting Groups for Inverter-Dominated Microgrids
+[S2] DER-rich: 0 titles in top-300 relevance results (2024+)
+[S2] PV-rich: 2 titles in top-300 relevance results (2024+)
+     2026-12-7 10.3390/en19235961 | Single-Phase Storage as a Grid Asset: Multi-Objective Phase-Selective Placement for Voltage Unbalance Mitigation in PV-Rich Low-Voltage Distribution Networks
+     2026-12-10 10.3390/en19246038 | Optimal Operation of Storage-Free Flexibility Resources in PV-Rich Distribution Networks from the Perspectives of VPP and DSO
+[S2] high PV penetration: 44 titles in top-300 relevance results (2024+)
+     2026-9-8 10.3390/en19184236 | Frequency Control Strategy for High-Penetration Renewable Power Systems with Voltage-Sensitive Flexible Load Clusters
+     2026-9-23 10.3390/en19194523 | A Spatiotemporal-Awareness MARL Voltage Regulation Method for Distribution Networks with High Penetration Ratios
+     2026-8-7 10.3390/en19163715 | Bi-Level Optimal Configuration of Shared Energy Storage Considering Frequency Regulation Revenue and Degradation Cost Under High-Penetration Renewable Energy
+[S2] certified: 4 titles in top-300 relevance results (2024+)
+     2026-12-3 10.3390/en19235877 | When Does a Metaheuristic Outer Search Pay off in Planning Integrated Energy Systems? Certified Benchmarks of GWO– and PSO–MILP Against Exact Bounds
+     2026-10-12 10.3390/en19204826 | Physics-Informed Knowledge Distillation of a Certified Algebraic Oracle for Selective Harmonic Elimination in Nine-Level Inverters
+     2025-8-5 10.3390/en18154155 | Thermal Analysis of Energy Efficiency Performance and Indoor Comfort in a LEED-Certified Campus Building in the United Arab Emirates
+[S2] safe/safety: 24 titles in top-300 relevance results (2024+)
+     2026-9-24 10.3390/en19194527 | Transient Temperature Modeling and Safe Logging Window Optimization for Ultra-Deep Buried-Hill Wells
+     2026-8-24 10.3390/en19173975 | Current-Stress-Aware Fuzzy Logic Control for Safe Fast Charging of Lithium-Ion Battery Packs
+     2026-7-24 10.3390/en19153492 | Safety-Constrained Deep Reinforcement Learning for Source–Load–Storage Coordinated Operation of Green Low-Carbon Data Centers
+[S2] continual: 0 titles in top-300 relevance results (2024+)
+[S2] sensitivity estimation: 23 titles in top-300 relevance results (2024+)
+     2026-5-16 10.3390/en19102393 | Anchor-LS-Aided Voltage-Sensitivity Estimation and Voltage-Constrained Droop Allocation for VPP-Based Frequency Regulation
+     2026-4-17 10.3390/en19081951 | Robustness of Energy Delivery and Economic Sensitivity in Onshore and Offshore Wind Power
+     2026-3-30 10.3390/en19071681 | Laboratory Investigation on Stress-Permeability of Different Rank Coals and Its Sensitivity Evaluation
+[S2] online feedback optimization: 0 titles in top-300 relevance results (2024+)
+[S2] reconfiguration: 48 titles in top-300 relevance results (2024+)
+     2026-9-19 10.3390/en19184439 | Fault Recovery and Reconfiguration of Distribution Networks Based on Membrane Computing Multi-Objective Optimization Algorithm
+     2026-7-3 10.3390/en19133167 | Power Path Dynamic Reconfiguration Method for Integrated Energy Storage-Soft Open Point
+     2026-7-1 10.3390/en19133126 | Multi-Objective Reconfiguration of Electrical Distribution Networks Considering Energy Not Supplied and Geospatial Constraints
+[S2] restoration: 27 titles in top-300 relevance results (2024+)
+     2026-8-22 10.3390/en19173943 | AC-Screened Robust Restoration of Weather-Stressed PV–Storage–EV Distribution Networks via Graph Learning and Multi-Agent Control
+     2026-8-18 10.3390/en19163875 | Coordinated Operation and Stability Limits of Grid-Forming and Grid-Following Inverters in Power System Restoration
+     2026-8-14 10.3390/en19163825 | Optimal Black-Start Restoration Sequencing of Hybrid Wind Farms Considering Dynamic Wake Effects and Wind Energy Variability
+[S2] evaluation protocol: 8 titles in top-300 relevance results (2024+)
+     2026-5-25 10.3390/en19112540 | Computational Fluid Dynamics Investigation of Filling Fuel Cell Electric Vehicle Hydrogen Storage Tanks According to Refueling Protocol Focused on Maximum Temperature Rise
+     2026-12-4 10.3390/en19235922 | Benchmarking Physics-Guided Learning Against Explicit Control for Fuel Cell Hybrid Vehicle Energy Management: A Vehicle-Level Evaluation Protocol at Moderate Ambient Temperature
+     2026-11-30 10.3390/en19235798 | Digital-Twin-Enabled Intelligent Operation and Maintenance Framework for Urban Rail Transit Power Supply Systems: A Multi-Protocol Data Fusion Approach
+[S2] recurring: 0 titles in top-300 relevance results (2024+)
+[S1] recent Energies sample: 1 titles (from 2026-09-01, newest 1000; total since date 0)
+  words median 2, mean 2.0, p90 2, max 2; share >18 words 0%; share >20 0%
+  colon subtitle share 0%; question-mark 0.0%
+  leading gerund ('-ing' first word) 0%
+[S2] recurring: 0 titles in top-300 relevance results (2024+)
+[S2] regime: 20 titles in top-300 relevance results (2024+)
+     2026-9-25 10.3390/en19194562 | Residential PV Self-Consumption and the Value of Community Aggregation: A Low-Membership Case Study Under the Application of Alternative Pricing Regimes
+     2026-9-22 10.3390/en19194499 | Engineering Analysis of Half-Hourly Hydropower Plant Records: Operating-Regime Reconstruction, Energy Estimation, and State-Aware Data-Quality Assessment
+     2026-9-11 10.3390/en19184309 | Identification of Cyclone Exposure Regimes in the Southwestern Caribbean Offshore Using Self-Organizing Maps: Implications for Risk-Informed Offshore Wind Planning
+[S2] meta-learning: 7 titles in top-300 relevance results (2024+)
+     2026-5-20 10.3390/en19102449 | DHFF: A Dynamic Meta-Learning Framework for Few-Shot Feeder-Level Air-Conditioning Load Forecasting
+     2026-12-9 10.3390/en19246006 | Cross-Park Meta-Learning and Distributionally Robust Co-Optimization of Energy and Maintenance Services in Heterogeneous Zero-Carbon Parks
+     2025-8-20 10.3390/en18164437 | Fault Diagnosis of Wind Turbine Pitch Bearings Based on Online Soft-Label Meta-Learning and Gaussian Prototype Network
+[S2] physics-informed: 53 titles in top-300 relevance results (2024+)
+     2026-9-6 10.3390/en19174209 | Physics-Informed Decoupled Machine Learning for Context-Aware EV Range Optimization and Multi-Objective Driver Advisory
+     2026-9-13 10.3390/en19184332 | ACID Twin: A Physics-Informed Reduced-Complexity Digital Twin Prototype for Candidate Screening and HCl Concentration Evaluation in Carbonate Matrix Acidizing
+     2026-8-6 10.3390/en19153701 | A Physics-Informed Neural Network for PMSM Temperature Estimation Under Sparse Sampling Conditions
+[S2] voltage regulation: 23 titles in top-300 relevance results (2024+)
+     2026-9-23 10.3390/en19194523 | A Spatiotemporal-Awareness MARL Voltage Regulation Method for Distribution Networks with High Penetration Ratios
+     2026-8-5 10.3390/en19153679 | Improving ADRC Strategy for DC-Link Voltage Regulation in PV Grid-Tied Four-Leg Inverters Using an Adaptive Nonlinear High-Gain Observer
+     2026-8-29 10.3390/en19174062 | Cooperative DC-Link Voltage Regulation and Neutral-Point Balancing for an Energy-Storage-Based SOP with a Three-Level Buck–Boost Interface
+[S3] Volt/VAR spellings in Energies titles (all years): {'Volt/var': 3, 'Volt-VAr': 1, 'Volt-Var': 7, 'Volt/Var': 7, 'Volt–Var': 4, 'Volt–VAR': 2, 'Volt-VAR': 1, 'Volt/VAR': 3}

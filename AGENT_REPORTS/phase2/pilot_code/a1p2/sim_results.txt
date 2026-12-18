@@ -1,0 +1,13 @@
+n_lit 340
+T1|a|w=15|c=143|forbidden=[]|maxJacc=0.25|maxSeq=0.53|nearest=T-03:Two-Stage Volt/Var Control in Active Distribution Networks With Multi-Agent Deep Reinforce
+T2|a|w=19|c=149|forbidden=[]|maxJacc=0.29|maxSeq=0.54|nearest=C3-05:Multi-Agent Reinforcement Learning for Active Voltage Control on Power Distribution Networ
+T3|a|w=17|c=153|forbidden=[]|maxJacc=0.17|maxSeq=0.47|nearest=G1-049:Data-Driven Voltage Regulation in Radial Power Distribution Systems
+T4|a|w=16|c=156|forbidden=[]|maxJacc=0.24|maxSeq=0.49|nearest=G1-037:Deep Reinforcement Learning-Based Voltage Control to Deal with Model Uncertainties in Dist
+T5|a|w=18|c=170|forbidden=[]|maxJacc=0.21|maxSeq=0.49|nearest=G1-027:Distributed Online Feedback Optimization With Real-Time Sensitivity Estimation for Coordin
+T6|a|w=18|c=162|forbidden=[]|maxJacc=0.24|maxSeq=0.59|nearest=G1-027:Distributed Online Feedback Optimization With Real-Time Sensitivity Estimation for Coordin
+T7|a|w=20|c=180|forbidden=[]|maxJacc=0.19|maxSeq=0.44|nearest=G1-029:Meta-Learning Based Voltage Control for Renewable Energy Integrated Active Distribution Ne
+T1-R|b|w=18|c=174|forbidden=[]|maxJacc=0.21|maxSeq=0.53|nearest=G0-122:Coordinated Volt/VAR Control in Distribution Networks Considering Demand Response via Safe
+T2-R|b|w=21|c=179|forbidden=[]|maxJacc=0.26|maxSeq=0.49|nearest=G0-122:Coordinated Volt/VAR Control in Distribution Networks Considering Demand Response via Safe
+T3-R|b|w=18|c=165|forbidden=[]|maxJacc=0.17|maxSeq=0.47|nearest=G0-018:Autonomous Voltage Regulation for Smart Distribution Network With High-Proportion PVs:A Gr
+T4-R|b|w=19|c=186|forbidden=[]|maxJacc=0.21|maxSeq=0.49|nearest=G1-027:Distributed Online Feedback Optimization With Real-Time Sensitivity Estimation for Coordin
+T6-R|b|w=20|c=178|forbidden=[]|maxJacc=0.23|maxSeq=0.56|nearest=G1-027:Distributed Online Feedback Optimization With Real-Time Sensitivity Estimation for Coordin
