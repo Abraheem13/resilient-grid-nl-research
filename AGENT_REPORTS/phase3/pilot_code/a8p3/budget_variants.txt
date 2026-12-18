@@ -1,0 +1,2 @@
+full set in all 7 cells (MV-rural 3 separate): 310 CPU-h (+tuning)
+proposed sets but MV-rural as 3 separate cells: 178 CPU-h (+tuning)

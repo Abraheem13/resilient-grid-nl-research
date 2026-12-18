@@ -1,0 +1,21 @@
+id  feeder    cell (1-yr episodes, 1-min ticks, 10 seeds x 3 draws)                                              n_m  runs  CPU-h
+C1  case33bw  (iii) post-fault restoration, lambda_ev = 12/yr, D_r = 2 h [OPTIONAL pending FR KR-1 ruling]        20   600   31.3
+C2  case33bw  (ii) declared tie-switch topologies T1-T5                                                           18   540   29.5
+C3  case33bw  (i) recurring load/PV, base topology [predicted null]                                               10   300   13.2
+C4  case33bw  (iv) continuous/mixture [predicted null, FR X3; definition pending A1/A6]                           10   300   13.2
+C5  mvrural   MV-rural x2, one combined year: (i) background + (ii) switches + (iii) events [predicted null]      10   300   32.6
+T1  tuning case33bw: 13 tunable arms x 30 trials x 3 tuning draws x 30 d (event-dense) (disjoint draws): 12.0 CPU-h
+T2  tuning MV-rural: 6 tunable arms x 30 trials x 3 tuning draws x 30 d (event-dense): 7.6 CPU-h
+V   AC validation suite + determinism/golden-hash tests: 0.1 CPU-h
+CORE TOTAL: 139.6 CPU-h; 2040 one-year method-runs + 1710 tuning runs
+CORE without C1 (FR drops family (iii) under KR-1): 108.4 CPU-h
+--- secondary items (run only in this order while the total stays <= 150 CPU-h) ---
+S1  no-dither probe-cost run (B0,B5,B6,U1,U2) in C1 and C2 (A1 A8.3)                                + 11.2 -> cumulative  150.8 (exceeds 150)
+S2  a_d = 0.20 secondary, C1, reduced set R (A1 A4.3)                                               + 13.2 -> cumulative  164.1 (exceeds 150)
+S3  lambda_ev in {4, 24}/yr, C1, reduced set R, 10 seeds x 1 draw                                   +  8.8 -> cumulative  172.9 (exceeds 150)
+S4  D_r = 24 h, C1, reduced set R, 10 seeds x 1 draw                                                +  4.4 -> cumulative  177.3 (exceeds 150)
+S5  escalation contingency: one predicted-null cell rerun with the full set (pre-registered trigger) + 16.3 -> cumulative  193.6 (exceeds 150)
+S6  MV-rural x3 sensitivity row, reduced set R, 10 seeds x 1 draw                                   + 10.9 -> cumulative  204.5 (exceeds 150)
+S7  five evaluation draws instead of three, C1+C2 only                                              + 40.5 -> cumulative  245.0 (exceeds 150)
+per one-year method-run: case33bw plant 1.7 / bank 2.4 / learner 3.3 / heavy 5.2 / true-X 3.0 CPU-min
+per one-year method-run: MV-rural plant 2.2 / bank 4.0 / learner 9.1 / heavy 10.9 / true-X 19.1 CPU-min
