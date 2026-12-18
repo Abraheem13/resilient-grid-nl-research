@@ -4,7 +4,7 @@
 |---|---|
 | Project | Novel research paper for *Energies* Special Issue "AI-Enabled Resilient Power Grids: Intelligent Control, Grid-Forming Technologies, and Coordinated Energy Management" |
 | Reference paper | Behrouz et al., "Nested Learning: The Illusion of Deep Learning Architectures", NeurIPS 2025 |
-| Target venue | **Energies (MDPI) Special Issue "AI-Enabled Resilient Power Grids: Intelligent Control, Grid-Forming Technologies, and Coordinated Energy Management"** (D-007, supersedes D-004); deadline 15 July 2027; Energies is JCR Q3 / Scopus CiteScore Q1 per MDPI (conflicts with D-003 JCR Q1 requirement — flagged to user) |
+| Target venue | **Energies (MDPI) Special Issue "AI-Enabled Resilient Power Grids: Intelligent Control, Grid-Forming Technologies, and Coordinated Energy Management"** (D-007, supersedes D-004); deadline 15 July 2027; Energies is JCR Q3 / Scopus CiteScore Q1 per MDPI; user accepts Scopus Q1 (D-008) |
 | Topical scope reference | Energies SI themes (deadline 15 July 2027 no longer binding) |
 | Current phase | Phase 0 COMPLETE (Gate 0 PASS, 2026-12-18). Phase 1 — Research discovery (IN PROGRESS; U1–U3 waived by user, D-006) |
 | Approved title | NONE (title work is not allowed before Gate 1 passes) |
