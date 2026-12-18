@@ -15,3 +15,4 @@ Required for MDPI AI-use disclosure (A2 Gate 1 condition S3; I-003). Every AI-ge
 | 2026-12-18 | A5, A7, A4, A8, A1 | Phase 1 pilots and Gate 1 packet | AGENT_REPORTS/phase1/*.md, pilot_code/ | Orchestrator spot checks; user waiver D-006 |
 | 2026-12-18 | A10, R&D, A5, A4, A7 (wave 1); A2, A3, A6, A8, A9 (wave 2) | Gate 1 reviews per AGENT_REPORTS/phase1/gate1/GATE1_INSTRUCTIONS.md | AGENT_REPORTS/phase1/gate1/*.md | Orchestrator Crossref checks of new DOIs; user decisions D-007, D-008 |
 | 2026-12-18 | Final Researcher | Gate 1 direction decision (full prompt: AGENT_REPORTS/_prompts/2026-12-18_FR_gate1.md) | AGENT_REPORTS/phase1/FR_gate1_decision.md | Orchestrator Crossref check (Xu 2020 author list) |
+| 2026-12-18 | A1 | Phase 2 title candidates (full prompt: AGENT_REPORTS/_prompts/2026-12-18_A1_phase2_titles.md) | AGENT_REPORTS/phase2/A1_title_candidates.md (pending) | Pending |
