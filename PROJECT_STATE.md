@@ -6,7 +6,7 @@
 | Reference paper | Behrouz et al., "Nested Learning: The Illusion of Deep Learning Architectures", NeurIPS 2025 |
 | Target venue | **Energies (MDPI) Special Issue "AI-Enabled Resilient Power Grids: Intelligent Control, Grid-Forming Technologies, and Coordinated Energy Management"** (D-007, supersedes D-004); deadline 15 July 2027; Energies is JCR Q3 / Scopus CiteScore Q1 per MDPI; user accepts Scopus Q1 (D-008) |
 | Topical scope reference | Energies SI scope — binding (D-007); deadline 15 July 2027 binding |
-| Current phase | Phase 1 COMPLETE (Gate 1 PASS WITH CONDITIONS, 2026-12-18, D-009). Phase 2 COMPLETE (Gate 2 PASS WITH CONDITIONS, D-010). Phase 3 — Proposal & methodology (NEXT; includes G1/G2 gates and pre-registration) |
+| Current phase | Phase 1 COMPLETE (Gate 1 PASS WITH CONDITIONS, 2026-12-18, D-009). Phase 2 COMPLETE (Gate 2 PASS WITH CONDITIONS, D-010). Phase 3 — Proposal & methodology (IN PROGRESS; wave 1: G1 regime gate, G2 value gate, bibliography) |
 | Research direction | **C-O2R**: outcome-neutral certified continual-adaptation benchmark for Volt/VAR under recurring and reconfiguration regimes; NL memory is one tested design point (AGENT_REPORTS/phase1/FR_gate1_decision.md) |
 | Key dates (KR-6) | G1/G2 gates 2027-02-12; pre-registration 2027-02-26; core matrix 2027-04-30; draft 2027-05-31; audit/QA/FR 2027-06-25; SI deadline 2027-07-15 |
 | Approved title | Shortlist approved (D-010). Working title FR-A: "Benchmarking Adaptive Sensitivity Learning for Stability-Certified Volt/VAR Control in PV-Rich Distribution Networks under Recurring Operating Regimes" — user may choose another shortlisted title; final title fixed after G1 (by 2027-02-12) |
@@ -20,7 +20,7 @@
 | 0 Special Issue & reference paper analysis | COMPLETE — Gate 0 PASS (AGENT_REPORTS/phase0/FR_gate0_decision.md) |
 | 1 Research discovery & novelty | COMPLETE — Gate 1 PASS WITH CONDITIONS (D-009; U1–U3 waived, D-006) |
 | 2 Title discovery & approval | COMPLETE — Gate 2 PASS WITH CONDITIONS (D-010); final title after G1 |
-| 3 Proposal & methodology | NEXT |
+| 3 Proposal & methodology | IN PROGRESS (docs/PHASE3_BRIEF.md) |
 | 4 Implementation & repository | NOT STARTED |
 | 5 Experiments | NOT STARTED |
 | 6 Manuscript | NOT STARTED |
@@ -61,3 +61,14 @@
 | P1-T05 | A1 | Gate 1 packet integration + research gap matrix | T01–T04 | P0 | COMPLETE — reviewed at Gate 1 | AGENT_REPORTS/phase1/A1_gate1_packet.md | Directive Phase 1 gap-matrix items 1–7 | FR |
 | P1-T06 | All + RD | Gate 1 review | T05 | P0 | COMPLETE (10 × APPROVE WITH CONDITIONS) | APPROVAL_GATES.md | Each agent PASS/FAIL with reasons | FR |
 | P1-T07 | FR | Gate 1 decision (direction) | T06 | P0 | COMPLETE — PASS WITH CONDITIONS, C-O2R | AGENT_REPORTS/phase1/FR_gate1_decision.md | Independent inspection | — |
+
+## Task register (Phase 3)
+| ID | Owner | Task | Depends | Priority | Status | Output | Acceptance | Reviewer |
+|---|---|---|---|---|---|---|---|---|
+| P3-T01 | A7 | G1 regime gate (families i–iii; restoration first; label-latency source) | Gate 1/2 | P0 | IN PROGRESS | AGENT_REPORTS/phase3/A7_G1_regime_gate.md | FR1-5, KR-1 | A5, A10, FR |
+| P3-T02 | A5 | G2 value gate ceilings; Prop. CERT wording after Chan 2025 / Colombino 2019 full read; Δ_K2 + floor | Gate 1/2 | P0 | IN PROGRESS | AGENT_REPORTS/phase3/A5_G2_value_gate_and_CERT.md | FR1-3, FR1-6, KR-2 | A7, A10, FR |
+| P3-T03 | A3 | Master bibliography; Lopez-Paz & Ranzato protocol metrics; positioning table | Gate 1/2 | P0 | IN PROGRESS | AGENT_REPORTS/phase3/A3_bibliography_and_protocol.md + CSV | FR1-2, FR1-3 | A4, A10 |
+| P3-T04 | A6 | Method specification: all estimators incl. NL design point (M1, M2) and Tier-1 twins; matched-budget accounting | T01–T02 | P0 | NOT STARTED | AGENT_REPORTS/phase3/ | FR1-4, FR1-7 | A5, A10 |
+| P3-T05 | A8 | Software architecture, repo layout, AC solver validation plan, run-matrix ≤ 150 CPU-h | T01–T02 | P0 | NOT STARTED | AGENT_REPORTS/phase3/ | FR1-8 | A7, A10 |
+| P3-T06 | A1 | Pre-registration document (frozen items FR1-4); A5 + A7 ratify; SHA-256 | T01–T05 | P0 | NOT STARTED | AGENT_REPORTS/phase3/ | FR1-4 | All |
+| P3-T07 | All + FR | Gate 3 review and decision | T06 | P0 | NOT STARTED | APPROVAL_GATES.md | — | FR |

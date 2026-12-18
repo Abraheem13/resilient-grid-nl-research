@@ -18,3 +18,4 @@ Required for MDPI AI-use disclosure (A2 Gate 1 condition S3; I-003). Every AI-ge
 | 2026-12-18 | A1 | Phase 2 title candidates (full prompt: AGENT_REPORTS/_prompts/2026-12-18_A1_phase2_titles.md) | AGENT_REPORTS/phase2/A1_title_candidates.md | Orchestrator Crossref/OpenAlex check of flagged competitor |
 | 2026-12-18 | A2, A4, A9, A10 | Gate 2 title reviews (full prompt: AGENT_REPORTS/_prompts/2026-12-18_gate2_reviews.md) | AGENT_REPORTS/phase2/*_gate2_review.md | Orchestrator recorded verdicts |
 | 2026-12-18 | Final Researcher | Gate 2 title decision (full prompt: AGENT_REPORTS/_prompts/2026-12-18_FR_gate2.md) | AGENT_REPORTS/phase2/FR_gate2_decision.md | Orchestrator recorded; user to choose title |
+| 2026-12-18 | A7, A5, A3 | Phase 3 wave 1: G1 regime gate; G2 value gate + Prop. CERT reading; bibliography merge (full prompt: AGENT_REPORTS/_prompts/2026-12-18_phase3_wave1.md) | AGENT_REPORTS/phase3/ (pending) | Pending |
