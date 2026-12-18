@@ -52,7 +52,7 @@
 ## Task register (Phase 1)
 | ID | Agent | Description | Depends on | Priority | Status | Deliverable | Acceptance criteria | Reviewer |
 |---|---|---|---|---|---|---|---|---|
-| P1-T01 | A4 | Falsifiable NL-specific hypothesis + K0/K2/K3 + baselines + recorded novelty searches per candidate (C-A, C-B, C-C) | Gate 0 | P0 | IN PROGRESS | AGENT_REPORTS/phase1/A4_gate1_hypotheses_novelty.md | FR §7 conditions 1, 4, 5 | A10, FR |
+| P1-T01 | A4 | Falsifiable NL-specific hypothesis + K0/K2/K3 + baselines + recorded novelty searches per candidate (C-A, C-B, C-C) | Gate 0 | P0 | COMPLETE (pending review) | AGENT_REPORTS/phase1/A4_gate1_hypotheses_novelty.md | FR §7 conditions 1, 4, 5 | A10, FR |
 | P1-T02 | A7 | Real recurring-regime data: sources, licences, quantified recurrence | Gate 0 | P0 | COMPLETE (pending review) | AGENT_REPORTS/phase1/A7_recurrence_data.md | FR §7 condition 5 (dataset) | A10, FR |
 | P1-T03 | A8 | IEEE-39 AndesEnv crash diagnosis; one validated GFM case | Gate 0 | P0 | IN PROGRESS | AGENT_REPORTS/phase1/A8_gfm_case_ieee39.md | FR §7 condition 6 | A7, A10, FR |
 | P1-T04 | A5 | K0 identifiability (incl. numerical pilot) and K3 stability certificates per candidate | Gate 0 | P0 | COMPLETE (pending review) | AGENT_REPORTS/phase1/A5_identifiability_stability.md | FR §7 condition 7 | A10, FR |
