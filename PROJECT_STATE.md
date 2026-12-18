@@ -9,7 +9,7 @@
 | Current phase | Phase 1 COMPLETE (Gate 1 PASS WITH CONDITIONS, 2026-12-18, D-009). Phase 2 COMPLETE (Gate 2 PASS WITH CONDITIONS, D-010). Phase 3 — Proposal & methodology (IN PROGRESS; wave 1: G1 regime gate, G2 value gate, bibliography) |
 | Research direction | **C-O2R**: outcome-neutral certified continual-adaptation benchmark for Volt/VAR under recurring and reconfiguration regimes; NL memory is one tested design point (AGENT_REPORTS/phase1/FR_gate1_decision.md) |
 | Key dates (KR-6) | G1/G2 gates 2027-02-12; pre-registration 2027-02-26; core matrix 2027-04-30; draft 2027-05-31; audit/QA/FR 2027-06-25; SI deadline 2027-07-15 |
-| Approved title | Shortlist approved (D-010). Working title FR-A: "Benchmarking Adaptive Sensitivity Learning for Stability-Certified Volt/VAR Control in PV-Rich Distribution Networks under Recurring Operating Regimes" — user may choose another shortlisted title; final title fixed after G1 (by 2027-02-12) |
+| Approved title | Shortlist approved (D-010). Working title FR-A confirmed by user (D-011): "Benchmarking Adaptive Sensitivity Learning for Stability-Certified Volt/VAR Control in PV-Rich Distribution Networks under Recurring Operating Regimes" — final title fixed after G1 (by 2027-02-12) |
 | HOD status | PENDING HOD APPROVAL (nothing submitted yet) |
 | Compute | Dev: cloud container, 4 CPU, 15 GB RAM, no GPU. C-O2R is CPU-only (A8 Gate 1); core matrix capped ≤ 150 CPU-h. RTX 5080 workstation optional (CPU cores) |
 | Repository | https://github.com/Abraheem13/resilient-grid-nl-research (private) |
