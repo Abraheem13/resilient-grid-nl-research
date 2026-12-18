@@ -1,0 +1,36 @@
+15:48:30 family (iii) enumeration case33bw
+fault line 0: 32 buses out, DER lost [8, 13, 17, 24, 29, 32]; ties topologically able 0, feasible 0
+fault line 1: 27 buses out, DER lost [8, 13, 17, 24, 29, 32]; ties topologically able 2, feasible 0
+fault line 2: 23 buses out, DER lost [8, 13, 17, 29, 32]; ties topologically able 3, feasible 0
+fault line 3: 22 buses out, DER lost [8, 13, 17, 29, 32]; ties topologically able 3, feasible 0
+fault line 4: 21 buses out, DER lost [8, 13, 17, 29, 32]; ties topologically able 3, feasible 0
+fault line 5: 12 buses out, DER lost [8, 13, 17]; ties topologically able 3, feasible 2
+fault line 6: 11 buses out, DER lost [8, 13, 17]; ties topologically able 3, feasible 2
+fault line 7: 10 buses out, DER lost [8, 13, 17]; ties topologically able 2, feasible 1
+fault line 8: 9 buses out, DER lost [13, 17]; ties topologically able 3, feasible 2
+fault line 9: 8 buses out, DER lost [13, 17]; ties topologically able 3, feasible 2
+fault line 10: 7 buses out, DER lost [13, 17]; ties topologically able 3, feasible 2
+fault line 11: 6 buses out, DER lost [13, 17]; ties topologically able 2, feasible 1
+fault line 12: 5 buses out, DER lost [13, 17]; ties topologically able 2, feasible 1
+fault line 13: 4 buses out, DER lost [17]; ties topologically able 2, feasible 2
+fault line 14: 3 buses out, DER lost [17]; ties topologically able 1, feasible 1
+fault line 15: 2 buses out, DER lost [17]; ties topologically able 1, feasible 1
+fault line 16: 1 buses out, DER lost [17]; ties topologically able 1, feasible 1
+fault line 17: 4 buses out, DER lost []; ties topologically able 2, feasible 1
+fault line 18: 3 buses out, DER lost []; ties topologically able 2, feasible 1
+fault line 19: 2 buses out, DER lost []; ties topologically able 2, feasible 2
+fault line 20: 1 buses out, DER lost []; ties topologically able 1, feasible 1
+fault line 21: 3 buses out, DER lost [24]; ties topologically able 1, feasible 0
+fault line 22: 2 buses out, DER lost [24]; ties topologically able 1, feasible 0
+fault line 23: 1 buses out, DER lost [24]; ties topologically able 1, feasible 0
+fault line 24: 8 buses out, DER lost [29, 32]; ties topologically able 2, feasible 1
+fault line 25: 7 buses out, DER lost [29, 32]; ties topologically able 2, feasible 1
+fault line 26: 6 buses out, DER lost [29, 32]; ties topologically able 2, feasible 1
+fault line 27: 5 buses out, DER lost [29, 32]; ties topologically able 2, feasible 1
+fault line 28: 4 buses out, DER lost [29, 32]; ties topologically able 1, feasible 0
+fault line 29: 3 buses out, DER lost [32]; ties topologically able 1, feasible 0
+fault line 30: 2 buses out, DER lost [32]; ties topologically able 1, feasible 0
+fault line 31: 1 buses out, DER lost [32]; ties topologically able 1, feasible 1
+feasible restoration configs: 28; max solver-vs-pandapower |dV| over all configs x ops: 5.8e-11
+faults with outage 32; fully restorable by one tie 21; unrestorable 11
+15:48:41 done

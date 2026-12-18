@@ -36,4 +36,4 @@
 ## 2026-12-18 — Phase 3 wave 1
 - Usage limit stopped A7, A5, A3; resumed after reset. User confirmed working title FR-A (D-011).
 - A3: master bibliography 342 rows (341 verified, 1 partial) after merging 340 rows (5 duplicates) + 7 new; all 273 DOIs re-checked via Crossref, 60 arXiv ids via arXiv. GEM read in full; ACC/BWT/FWT mapped to J_rev/J_mix/T_ε/post-event cost. 14 Energies/MDPI works proposed. Picallo 2022 does state a convergence certificate (erratum L8). Forssell–Ljung 1999 abstract unreadable (ScienceDirect refused). Orchestrator check: 3 random master rows match Crossref titles; report scanned for injected instructions (none).
-
+- A7 G1 regime gate: family (iii) marginal PASS on case33bw only, FAIL on MV-rural; family (ii) PASS case33bw / FAIL MV-rural; family (i) FAIL both (predicted). No label-latency source → A7 recommends KR-1 triggered (I-033). Scripts/logs preserved in AGENT_REPORTS/phase3/pilot_code/a7p3/ (pickles not kept; regenerate with scripts).

@@ -65,7 +65,7 @@
 ## Task register (Phase 3)
 | ID | Owner | Task | Depends | Priority | Status | Output | Acceptance | Reviewer |
 |---|---|---|---|---|---|---|---|---|
-| P3-T01 | A7 | G1 regime gate (families i–iii; restoration first; label-latency source) | Gate 1/2 | P0 | IN PROGRESS | AGENT_REPORTS/phase3/A7_G1_regime_gate.md | FR1-5, KR-1 | A5, A10, FR |
+| P3-T01 | A7 | G1 regime gate (families i–iii; restoration first; label-latency source) | Gate 1/2 | P0 | COMPLETE (pending FR KR-1 ruling, I-033) | AGENT_REPORTS/phase3/A7_G1_regime_gate.md | FR1-5, KR-1 | A5, A10, FR |
 | P3-T02 | A5 | G2 value gate ceilings; Prop. CERT wording after Chan 2025 / Colombino 2019 full read; Δ_K2 + floor | Gate 1/2 | P0 | IN PROGRESS | AGENT_REPORTS/phase3/A5_G2_value_gate_and_CERT.md | FR1-3, FR1-6, KR-2 | A7, A10, FR |
 | P3-T03 | A3 | Master bibliography; Lopez-Paz & Ranzato protocol metrics; positioning table | Gate 1/2 | P0 | COMPLETE (pending Gate 3 review) | AGENT_REPORTS/phase3/A3_bibliography_and_protocol.md + CSV | FR1-2, FR1-3 | A4, A10 |
 | P3-T04 | A6 | Method specification: all estimators incl. NL design point (M1, M2) and Tier-1 twins; matched-budget accounting | T01–T02 | P0 | NOT STARTED | AGENT_REPORTS/phase3/ | FR1-4, FR1-7 | A5, A10 |

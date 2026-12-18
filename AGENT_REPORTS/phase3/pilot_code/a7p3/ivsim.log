@@ -1,0 +1,5 @@
+case33bw representative restoration config ["('line', 35)", '15'] dir-res 0.372
+mvrural_x2 representative restoration config ["('switch', 193)", '3'] dir-res 0.200
+mvrural_x3 representative restoration config ["('switch', 193)", '4'] dir-res 0.199
+105 jobs 15:53:55
+done 15:56:43

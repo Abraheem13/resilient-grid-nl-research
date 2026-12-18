@@ -1,0 +1,7 @@
+import pandapower.networks as pn, simbench as sb, numpy as np, warnings; warnings.filterwarnings('ignore')
+n=pn.case33bw(); print(n.sn_mva, len(n.bus), len(n.line)); print(n.line[['from_bus','to_bus','in_service','max_i_ka']].iloc[30:].to_string())
+print(n.load.p_mw.sum(), n.load.q_mvar.sum(), n.ext_grid.vm_pu.values)
+m=sb.get_simbench_net('1-MV-rural--0-sw'); print('MV', m.sn_mva, len(m.bus), len(m.line), len(m.trafo), len(m.switch), m.switch.et.value_counts().to_dict(), m.switch.closed.value_counts().to_dict())
+print(m.ext_grid[['bus','vm_pu']]); print(m.trafo[['hv_bus','lv_bus','sn_mva','vn_hv_kv','vn_lv_kv','tap_pos']])
+print(m.switch[~m.switch.closed].to_string()); print(m.line.max_i_ka.describe()); print(m.load.profile.value_counts().head(10)); print(m.sgen.groupby('type').sn_mva.sum())
+print(m.line.c_nf_per_km.describe())

@@ -1,0 +1,23 @@
+15:51:52 families (i),(ii) mvrural_x3
+regime {'k': 0, 'hours': 1120, 'visits': 377, 'dwell_med_h': 2.0, 'gap_med_h': 15.0, 'load': 4.3077756, 'pv': 7.542513517290002}
+regime {'k': 1, 'hours': 1081, 'visits': 194, 'dwell_med_h': 6.0, 'gap_med_h': 17.0, 'load': 2.148504064, 'pv': 0.0}
+regime {'k': 2, 'hours': 1656, 'visits': 408, 'dwell_med_h': 3.0, 'gap_med_h': 9.0, 'load': 4.25157496, 'pv': 0.9936129711600008}
+regime {'k': 3, 'hours': 776, 'visits': 164, 'dwell_med_h': 3.0, 'gap_med_h': 11.0, 'load': 4.562057499, 'pv': 2.2340751374699988}
+regime {'k': 4, 'hours': 2103, 'visits': 324, 'dwell_med_h': 7.0, 'gap_med_h': 16.0, 'load': 2.3656287770000004, 'pv': 0.0}
+regime {'k': 5, 'hours': 386, 'visits': 84, 'dwell_med_h': 5.0, 'gap_med_h': 41.0, 'load': 4.320329597, 'pv': 11.948725768844996}
+regime {'k': 6, 'hours': 1138, 'visits': 343, 'dwell_med_h': 2.0, 'gap_med_h': 10.0, 'load': 3.1777061150000003, 'pv': 0.8679117851250002}
+regime {'k': 7, 'hours': 524, 'visits': 126, 'dwell_med_h': 4.0, 'gap_med_h': 21.0, 'load': 4.430085446, 'pv': 14.705649973724995}
+ring 193 best open line [40] loss 0.0400 MW
+ring 195 best open line [55] loss 0.0345 MW
+ring 197 best open line [70] loss 0.0396 MW
+ring 199 best open line [90] loss 0.0366 MW
+ring 201 best open line [7] loss 0.0403 MW
+ring 203 best open line [62] loss 0.0411 MW
+ring193 V range by op [(1.007, 1.024), (1.027, 1.064), (1.025, 1.037)]
+ring195 V range by op [(1.008, 1.026), (1.027, 1.065), (1.026, 1.037)]
+ring197 V range by op [(1.007, 1.027), (1.027, 1.065), (1.026, 1.037)]
+ring199 V range by op [(1.007, 1.027), (1.027, 1.062), (1.027, 1.037)]
+ring201 V range by op [(1.007, 1.027), (1.027, 1.065), (1.026, 1.037)]
+ring203 V range by op [(1.007, 1.027), (1.027, 1.065), (1.026, 1.037)]
+combined V range by op [(1.013, 1.024), (1.027, 1.056), (1.026, 1.04)]
+15:52:03 done

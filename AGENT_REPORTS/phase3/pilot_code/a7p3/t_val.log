@@ -1,0 +1,10 @@
+case33bw der [8, 13, 17, 24, 29, 32] qmax [0.315 0.315 0.315 0.315 0.315 0.315] t_peak 2056 t_maxrev 14063 peakPV/peakL 1.05
+  op mean: solver-vs-pp max|dV| 6.1e-13; Vmin 0.973 Vmax 0.999; ||X||2 0.1064 pu/MVAr; Jac vs FD rel 9.4e-05
+  op peak_nopv: solver-vs-pp max|dV| 5.4e-14; Vmin 0.913 Vmax 0.997; ||X||2 0.1172 pu/MVAr; Jac vs FD rel 1.1e-04
+  op 14063: solver-vs-pp max|dV| 6.9e-15; Vmin 0.999 Vmax 1.070; ||X||2 0.0983 pu/MVAr; Jac vs FD rel 7.8e-05
+  fixed-point solve time 246 us
+mvrural der [28, 17, 80, 12, 74, 82] qmax [0.344 0.184 0.184 0.184 0.184 0.184] t_peak 2056 t_maxrev 14064 peakPV/peakL 1.92
+  op mean: solver-vs-pp max|dV| 4.2e-14; Vmin 1.024 Vmax 1.037; ||X||2 0.01786 pu/MVAr; Jac vs FD rel 1.2e-05
+  op peak_nopv: solver-vs-pp max|dV| 4.0e-14; Vmin 1.007 Vmax 1.027; ||X||2 0.01804 pu/MVAr; Jac vs FD rel 1.3e-05
+  op 14064: solver-vs-pp max|dV| 8.1e-14; Vmin 1.027 Vmax 1.050; ||X||2 0.01775 pu/MVAr; Jac vs FD rel 1.2e-05
+  fixed-point solve time 16644 us
