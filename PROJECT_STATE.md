@@ -6,7 +6,7 @@
 | Reference paper | Behrouz et al., "Nested Learning: The Illusion of Deep Learning Architectures", NeurIPS 2025 |
 | Target venue | IEEE Transactions on Smart Grid, regular paper (D-004); JCR quartile not verified from this session |
 | Topical scope reference | Energies SI themes (deadline 15 July 2027 no longer binding) |
-| Current phase | Phase 0 COMPLETE (Gate 0 PASS, 2026-12-18). Phase 1 — Research discovery: entry conditions pending user inputs U1–U7 |
+| Current phase | Phase 0 COMPLETE (Gate 0 PASS, 2026-12-18). Phase 1 — Research discovery (IN PROGRESS; U1–U3 waived by user, D-006) |
 | Approved title | NONE (title work is not allowed before Gate 1 passes) |
 | HOD status | PENDING HOD APPROVAL (nothing submitted yet) |
 | Compute | Dev: cloud container, 4 CPU, 15 GB RAM, no GPU. Heavy runs: user's RTX 5080 (16 GB) via GitHub clone |
@@ -16,7 +16,7 @@
 | Phase | Status |
 |---|---|
 | 0 Special Issue & reference paper analysis | COMPLETE — Gate 0 PASS (AGENT_REPORTS/phase0/FR_gate0_decision.md) |
-| 1 Research discovery & novelty | READY — blocked on user inputs U1–U3 for any direction choice |
+| 1 Research discovery & novelty | IN PROGRESS (U1–U3 waived, D-006) |
 | 2 Title discovery & approval | NOT STARTED |
 | 3 Proposal & methodology | NOT STARTED |
 | 4 Implementation & repository | NOT STARTED |
