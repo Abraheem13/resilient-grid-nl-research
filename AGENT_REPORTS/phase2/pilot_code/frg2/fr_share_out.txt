@@ -1,0 +1,24 @@
+simbench 1.6.3
+             n   p_mw     sn
+type                        
+Biomass_MV   3   0.94   0.94
+Hydro_MV     1   0.38   0.38
+PV_MV        2   0.32   0.32
+Wind_MV      6  11.40  11.40
+lv_RES      90  12.52  12.52
+lv_RES profiles: {'lv_rural2': 37, 'lv_rural1': 36, 'lv_semiurb4': 10, 'lv_rural3': 7}
+PV_MV profiles: {'PV3': 1, 'PV7': 1}
+Wind profiles: {'WP4': 3, 'WP7': 3}
+steps 35136; peak load 7.51 MW; load energy 31207 MWh
+unscaled energy/load: PV_MV 0.007, lv_RES 0.260, wind 1.006, sync 0.108
+PVx1 [wind=IBR    ] peakPV/peakLoad=0.96 peakIBR/peakLoad=2.44 IBR share of local gen energy=0.92 IBR energy/load=1.27 %steps IBR>load=52 %steps PV>load=6 %steps reverse flow (all gen>load)=56
+PVx1 [wind=non-IBR] peakPV/peakLoad=0.96 peakIBR/peakLoad=0.96 IBR share of local gen energy=0.19 IBR energy/load=0.27 %steps IBR>load=6 %steps PV>load=6 %steps reverse flow (all gen>load)=56
+   PV_MV-only x1: peakPV/peakLoad=0.96
+PVx2 [wind=IBR    ] peakPV/peakLoad=1.92 peakIBR/peakLoad=3.38 IBR share of local gen energy=0.93 IBR energy/load=1.54 %steps IBR>load=60 %steps PV>load=19 %steps reverse flow (all gen>load)=64
+PVx2 [wind=non-IBR] peakPV/peakLoad=1.92 peakIBR/peakLoad=1.92 IBR share of local gen energy=0.32 IBR energy/load=0.53 %steps IBR>load=19 %steps PV>load=19 %steps reverse flow (all gen>load)=64
+   PV_MV-only x2: peakPV/peakLoad=0.98
+PVx3 [wind=IBR    ] peakPV/peakLoad=2.88 peakIBR/peakLoad=4.33 IBR share of local gen energy=0.94 IBR energy/load=1.81 %steps IBR>load=64 %steps PV>load=26 %steps reverse flow (all gen>load)=68
+PVx3 [wind=non-IBR] peakPV/peakLoad=2.88 peakIBR/peakLoad=2.88 IBR share of local gen energy=0.42 IBR energy/load=0.80 %steps IBR>load=26 %steps PV>load=26 %steps reverse flow (all gen>load)=68
+   PV_MV-only x3: peakPV/peakLoad=1.01
+case33bw: sgen rows 0; peak load 3.715 MW; A5 pilot PV 6x0.6=0.97 x peak load; 6 x P for >=1.0: P>=0.619 MW
+lv_RES energy share produced 22:00-04:00: 0.0000; max night output / peak: 0.000

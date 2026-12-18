@@ -1,0 +1,13 @@
+n_lit 340
+FR-A|base|w=16|c=150|forbidden=[]|maxJacc=0.33|maxSeq=0.57|nearest=C3-05:Multi-Agent Reinforcement Learning for Active Voltage Control on Power Distribution Networ
+FR-A-R|G1|w=18|c=171|forbidden=[]|maxJacc=0.30|maxSeq=0.53|nearest=G0-122:Coordinated Volt/VAR Control in Distribution Networks Considering Demand Response via Safe
+FR-A-Rr|G1-restoration-only|w=18|c=167|forbidden=[]|maxJacc=0.30|maxSeq=0.53|nearest=C3-05:Multi-Agent Reinforcement Learning for Active Voltage Control on Power Distribution Networ
+FR-B|alt|w=16|c=152|forbidden=[]|maxJacc=0.26|maxSeq=0.52|nearest=G1-013:Residual-triggered active sensitivity estimation for topology-change detection and voltage
+FR-C|alt-colon|w=17|c=149|forbidden=[]|maxJacc=0.33|maxSeq=0.52|nearest=C3-05:Multi-Agent Reinforcement Learning for Active Voltage Control on Power Distribution Networ
+FR-C-R|G1|w=19|c=170|forbidden=[]|maxJacc=0.30|maxSeq=0.51|nearest=G0-122:Coordinated Volt/VAR Control in Distribution Networks Considering Demand Response via Safe
+FR-A 16 19 150 False False False
+FR-A-R 18 22 171 False False False
+FR-A-Rr 18 22 167 False False False
+FR-B 16 19 152 False False False
+FR-C 17 20 149 False False False
+FR-C-R 19 23 170 False False False

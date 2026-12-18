@@ -1,0 +1,6 @@
+FR-A|base|-|Benchmarking Adaptive Sensitivity Learning for Stability-Certified Volt/VAR Control in PV-Rich Distribution Networks under Recurring Operating Regimes
+FR-A-R|G1|FR-A|Benchmarking Adaptive Sensitivity Learning for Stability-Certified Volt/VAR Control in PV-Rich Distribution Networks under Recurring and Post-Fault Reconfiguration Regimes
+FR-A-Rr|G1-restoration-only|FR-A|Benchmarking Adaptive Sensitivity Learning for Stability-Certified Volt/VAR Control in PV-Rich Distribution Networks under Recurring and Post-Fault Restoration Regimes
+FR-B|alt|-|Benchmarking Adaptive Sensitivity Estimation for Stability-Certified Volt/VAR Control in PV-Rich Distribution Networks under Recurring Operating Regimes
+FR-C|alt-colon|-|Adaptive Sensitivity Learning in Stability-Certified Volt/VAR Control of PV-Rich Distribution Networks: A Benchmark under Recurring Operating Regimes
+FR-C-R|G1|FR-C|Adaptive Sensitivity Learning in Stability-Certified Volt/VAR Control of PV-Rich Distribution Networks: A Benchmark under Recurring and Post-Fault Reconfiguration Regimes

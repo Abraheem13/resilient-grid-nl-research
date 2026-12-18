@@ -1,0 +1,12 @@
+Crossref Energies newest 500: median words 15.0, >18 words 19%, colon 38%, gerund-first 7%
+OpenAlex title "sensitivity learning" (2018+): 11
+OpenAlex title "learning voltage sensitivities" (2018+): 0
+OpenAlex title "sensitivity estimation" (2018+): 141
+OpenAlex title "recurring operating regimes" (2018+): 0
+OpenAlex title "operating regimes" (2018+): 270
+OpenAlex title "post-fault reconfiguration" (2018+): 3
+OpenAlex title "post-fault" (2018+): 272
+OpenAlex title "PV-rich distribution" (2018+): 57
+OpenAlex title "inverter-dominated distribution" (2018+): 8
+OpenAlex title "stability-certified" (2018+): 22
+OpenAlex title "certified volt" (2018+): 0

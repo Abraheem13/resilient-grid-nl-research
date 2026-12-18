@@ -6,10 +6,10 @@
 | Reference paper | Behrouz et al., "Nested Learning: The Illusion of Deep Learning Architectures", NeurIPS 2025 |
 | Target venue | **Energies (MDPI) Special Issue "AI-Enabled Resilient Power Grids: Intelligent Control, Grid-Forming Technologies, and Coordinated Energy Management"** (D-007, supersedes D-004); deadline 15 July 2027; Energies is JCR Q3 / Scopus CiteScore Q1 per MDPI; user accepts Scopus Q1 (D-008) |
 | Topical scope reference | Energies SI scope — binding (D-007); deadline 15 July 2027 binding |
-| Current phase | Phase 1 COMPLETE (Gate 1 PASS WITH CONDITIONS, 2026-12-18, D-009). Phase 2 — Title discovery (IN PROGRESS) |
+| Current phase | Phase 1 COMPLETE (Gate 1 PASS WITH CONDITIONS, 2026-12-18, D-009). Phase 2 COMPLETE (Gate 2 PASS WITH CONDITIONS, D-010). Phase 3 — Proposal & methodology (NEXT; includes G1/G2 gates and pre-registration) |
 | Research direction | **C-O2R**: outcome-neutral certified continual-adaptation benchmark for Volt/VAR under recurring and reconfiguration regimes; NL memory is one tested design point (AGENT_REPORTS/phase1/FR_gate1_decision.md) |
 | Key dates (KR-6) | G1/G2 gates 2027-02-12; pre-registration 2027-02-26; core matrix 2027-04-30; draft 2027-05-31; audit/QA/FR 2027-06-25; SI deadline 2027-07-15 |
-| Approved title | NONE (Phase 2: outcome-neutral shortlist allowed now; final title fixed after G1, FR_gate1_decision.md §6.3) |
+| Approved title | Shortlist approved (D-010). Working title FR-A: "Benchmarking Adaptive Sensitivity Learning for Stability-Certified Volt/VAR Control in PV-Rich Distribution Networks under Recurring Operating Regimes" — user may choose another shortlisted title; final title fixed after G1 (by 2027-02-12) |
 | HOD status | PENDING HOD APPROVAL (nothing submitted yet) |
 | Compute | Dev: cloud container, 4 CPU, 15 GB RAM, no GPU. C-O2R is CPU-only (A8 Gate 1); core matrix capped ≤ 150 CPU-h. RTX 5080 workstation optional (CPU cores) |
 | Repository | https://github.com/Abraheem13/resilient-grid-nl-research (private) |
@@ -19,8 +19,8 @@
 |---|---|
 | 0 Special Issue & reference paper analysis | COMPLETE — Gate 0 PASS (AGENT_REPORTS/phase0/FR_gate0_decision.md) |
 | 1 Research discovery & novelty | COMPLETE — Gate 1 PASS WITH CONDITIONS (D-009; U1–U3 waived, D-006) |
-| 2 Title discovery & approval | IN PROGRESS (A1 candidates → A2/A4/A9/A10 review → FR Gate 2 shortlist; final title after G1) |
-| 3 Proposal & methodology | NOT STARTED |
+| 2 Title discovery & approval | COMPLETE — Gate 2 PASS WITH CONDITIONS (D-010); final title after G1 |
+| 3 Proposal & methodology | NEXT |
 | 4 Implementation & repository | NOT STARTED |
 | 5 Experiments | NOT STARTED |
 | 6 Manuscript | NOT STARTED |
