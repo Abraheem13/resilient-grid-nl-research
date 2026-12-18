@@ -1,0 +1,20 @@
+
+=== family (i), window post, 24 windows; Jnc mean 2.8465; no-control VM/window mean 101.7; unstable runs: 0
+  nocontrol     J/Jnc mean 100.000 p90 100.000 max 100.000  VM/window mean  101.67  VI mean 1.8297
+  nominal_LDF   J/Jnc mean  15.745 p90  17.238 max  18.583  VM/window mean    0.00  VI mean 0.0000
+  nominal_AC    J/Jnc mean  15.697 p90  17.227 max  18.555  VM/window mean    0.00  VI mean 0.0000
+  cheb_centre   J/Jnc mean  15.707 p90  17.228 max  18.561  VM/window mean    0.00  VI mean 0.0000
+  lib_ML        J/Jnc mean  15.720 p90  17.230 max  18.569  VM/window mean    0.00  VI mean 0.0000
+  IMM           J/Jnc mean  15.720 p90  17.230 max  18.569  VM/window mean    0.00  VI mean 0.0000
+  oracle_bank   J/Jnc mean  15.720 p90  17.230 max  18.569  VM/window mean    0.00  VI mean 0.0000
+  delayed_bank  J/Jnc mean  15.720 p90  17.230 max  18.569  VM/window mean    0.00  VI mean 0.0000
+  true_X        J/Jnc mean  15.738 p90  17.238 max  18.584  VM/window mean    0.00  VI mean 0.0000
+  best no-learning baseline (by mean J): nominal_AC
+  STEP1 ceiling best-NL minus true_X: dJ (% of Jnc) mean  -0.041 p90  -0.006 max  -0.000; dVM/window mean 0.00 p90 0.0 max 0; frac windows dJ>=0.5%: 0.00; frac dVM>=1: 0.00
+  STEP1 ceiling best-NL minus oracle_bank: dJ (% of Jnc) mean  -0.023 p90  -0.001 max   0.002; dVM/window mean 0.00 p90 0.0 max 0; frac windows dJ>=0.5%: 0.00; frac dVM>=1: 0.00
+  STEP2 nominal_LDF minus lib_ML: dJ mean   0.025 p90   0.056 max   0.066; dVM mean 0.00 p90 0.0
+  STEP2 nominal_LDF minus IMM: dJ mean   0.025 p90   0.056 max   0.066; dVM mean 0.00 p90 0.0
+  STEP2 nominal_LDF minus oracle_bank: dJ mean   0.025 p90   0.056 max   0.066; dVM mean 0.00 p90 0.0
+  STEP2 nominal_AC minus lib_ML: dJ mean  -0.023 p90  -0.001 max   0.002; dVM mean 0.00 p90 0.0
+  STEP2 nominal_AC minus IMM: dJ mean  -0.023 p90  -0.001 max   0.002; dVM mean 0.00 p90 0.0
+  STEP2 nominal_AC minus oracle_bank: dJ mean  -0.023 p90  -0.001 max   0.002; dVM mean 0.00 p90 0.0

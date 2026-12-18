@@ -1,0 +1,8 @@
+union (ii)+(iii, Vmin>=0.90): 34 configs x 4 loads 0.3-1.0: min lambda_min(sym) = -0.0682
+  rho=0.07: eps=0.05: 1.00006, eps=0.1: 1.00046, eps=0.15: 1.00123, eps=0.2: 1.00263, eps=0.3: 1.00773; X0_LDF vs union: 0.99743
+  rho=0.08: eps=0.05: 0.99956, eps=0.1: 0.99946, eps=0.15: 0.99973, eps=0.2: 1.00064, eps=0.3: 1.00477; X0_LDF vs union: 0.99643
+  rho=0.1: eps=0.05: 0.99856, eps=0.1: 0.99746, eps=0.15: 0.99674, eps=0.2: 0.99666, eps=0.3: 0.99884; X0_LDF vs union: 0.99443
+union (ii)+(iii, Vmin>=0.90): 34 configs x 11 loads 0.2-1.2: min lambda_min(sym) = -0.0720
+  rho=0.07: fails
+  rho=0.08: eps=0.05: 0.99977, eps=0.1: 0.99991, eps=0.15: 1.00066, eps=0.2: 1.00211, eps=0.3: 1.00769; X0_LDF vs union: 0.99652
+  rho=0.1: eps=0.05: 0.99877, eps=0.1: 0.99791, eps=0.15: 0.99767, eps=0.2: 0.99813, eps=0.3: 1.00178; X0_LDF vs union: 0.99452

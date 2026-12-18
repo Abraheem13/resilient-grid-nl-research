@@ -1,0 +1,56 @@
+
+family (ii) W=2h ceiling [IMM - oracle_bank] mean 0.314% of Jnc, cluster-bootstrap 95% CI [0.029, 0.640]; absolute ceiling mean 0.00032 (cost units)
+  relative to best-NL excess over no-control... best-NL J/Jnc mean 23.68%; ceiling as share of best-NL cost: mean 0.95%
+  per config (sorted by spectral distance of S_k from base at alpha=1, rel ||X0_AC||): dist, mean, p90, frac>=0.5%
+   T4 c33 o13       d=0.224 mean -0.032 p90  0.007 frac 0.00
+   T3 c36 o26       d=0.292 mean  0.442 p90  0.727 frac 0.38
+   T1 c34 o10       d=0.343 mean  0.259 p90  0.483 frac 0.04
+   T2 c35 o15       d=0.495 mean -0.028 p90 -0.014 frac 0.00
+   T5 BaranWu-opt   d=0.766 mean  0.930 p90  2.060 frac 0.62
+  subset d>=0.3   n=  72: ceiling mean 0.387 p90 1.165; latency-30min value mean 1.413; Jnc mean 0.1775
+  subset d<0.3    n=  48: ceiling mean 0.205 p90 0.633; latency-30min value mean 0.209; Jnc mean 0.2096
+  subset hour 06  n= 120: ceiling mean 0.314 p90 0.718; latency-30min value mean 0.932; Jnc mean 0.1904
+  subset Nov-Feb  n=  40: ceiling mean 0.211 p90 0.520; latency-30min value mean 0.343; Jnc mean 0.2353
+  subset May-Aug  n=  40: ceiling mean 0.427 p90 1.300; latency-30min value mean 1.605; Jnc mean 0.1219
+  candidate pre-registrable sub-cell (d>=0.3): n=72, ceiling mean 0.387 p90 1.165
+
+family (iii) W=2h ceiling [lib_ML - oracle_bank] mean 0.161% of Jnc, cluster-bootstrap 95% CI [0.124, 0.200]; absolute ceiling mean 0.00025 (cost units)
+  relative to best-NL excess over no-control... best-NL J/Jnc mean 18.47%; ceiling as share of best-NL cost: mean 0.81%
+  per config (sorted by spectral distance of S_k from base at alpha=1, rel ||X0_AC||): dist, mean, p90, frac>=0.5%
+   R f20 c34        d=0.008 mean  0.109 p90  0.238 frac 0.04
+   R f19 c32        d=0.008 mean  0.101 p90  0.356 frac 0.00
+   R f18 c32        d=0.012 mean  0.085 p90  0.231 frac 0.08
+   R f19 c34        d=0.016 mean  0.107 p90  0.466 frac 0.12
+   R f17 c32        d=0.017 mean  0.076 p90  0.232 frac 0.08
+   R f8 c33         d=0.110 mean  0.160 p90  0.400 frac 0.08
+   R f9 c33         d=0.112 mean  0.167 p90  0.646 frac 0.17
+   R f10 c33        d=0.114 mean  0.156 p90  0.461 frac 0.08
+   R f11 c33        d=0.116 mean  0.138 p90  0.362 frac 0.04
+   R f12 c33        d=0.119 mean  0.123 p90  0.477 frac 0.12
+   R f13 c33        d=0.224 mean  0.081 p90  0.283 frac 0.08
+   R f24 c36        d=0.292 mean  0.089 p90  0.376 frac 0.04
+   R f25 c36        d=0.292 mean  0.141 p90  0.526 frac 0.12
+   R f26 c36        d=0.292 mean  0.236 p90  0.740 frac 0.21
+   R f27 c36        d=0.292 mean  0.324 p90  0.752 frac 0.29
+   R f10 c34        d=0.343 mean  0.047 p90  0.161 frac 0.00
+   R f9 c34         d=0.345 mean  0.067 p90  0.402 frac 0.00
+   R f8 c34         d=0.347 mean  0.111 p90  0.437 frac 0.08
+   R f7 c34         d=0.384 mean  0.044 p90  0.111 frac 0.00
+   R f6 c34         d=0.399 mean  0.053 p90  0.118 frac 0.00
+   R f6 c32         d=0.409 mean  0.087 p90  0.142 frac 0.08
+   R f5 c34         d=0.416 mean  0.139 p90  0.375 frac 0.08
+   R f5 c32         d=0.421 mean  0.087 p90  0.188 frac 0.04
+   R f16 c35        d=0.495 mean  0.328 p90  0.844 frac 0.17
+   R f15 c35        d=0.495 mean  0.360 p90  0.985 frac 0.21
+   R f14 c35        d=0.496 mean  0.365 p90  0.768 frac 0.21
+   R f13 c35        d=0.496 mean  0.367 p90  0.712 frac 0.21
+   R f31 c35        d=0.707 mean  0.348 p90  0.902 frac 0.21
+  subset d>=0.3   n= 312: ceiling mean 0.185 p90 0.494; latency-30min value mean 0.236; Jnc mean 0.2689
+  subset d<0.3    n= 360: ceiling mean 0.140 p90 0.504; latency-30min value mean 0.081; Jnc mean 0.3204
+  subset hour 08  n= 168: ceiling mean 0.293 p90 0.753; latency-30min value mean 0.253; Jnc mean 0.1254
+  subset hour 12  n= 168: ceiling mean 0.215 p90 0.621; latency-30min value mean 0.128; Jnc mean 0.2765
+  subset hour 17  n= 168: ceiling mean 0.075 p90 0.215; latency-30min value mean 0.066; Jnc mean 0.4152
+  subset hour 20  n= 168: ceiling mean 0.059 p90 0.176; latency-30min value mean 0.165; Jnc mean 0.3689
+  subset Nov-Feb  n= 224: ceiling mean 0.089 p90 0.306; latency-30min value mean 0.112; Jnc mean 0.4303
+  subset May-Aug  n= 224: ceiling mean 0.182 p90 0.464; latency-30min value mean 0.144; Jnc mean 0.2315
+  candidate pre-registrable sub-cell (d>=0.3 & evening (17/20 h)): n=156, ceiling mean 0.046 p90 0.141

@@ -1,0 +1,13 @@
+family (ii): 6 topologies x 4 loads: 24 vertices; min vertex-pair lambda_min(sym) = -0.0519 -> hull certificate needs rho > 0.0519; pairs failing at rho=0.06: 0, at rho=0.1: 0
+   rho=0.06: best eps on grid 0.1 -> max vertex-pair ||I-eps H||_2 = 0.99956; at eps=0.5: 1.01074
+   rho=0.1: best eps on grid 0.4 -> max vertex-pair ||I-eps H||_2 = 0.98887; at eps=0.5: 0.99131
+   nominal X0_LDF vs all vertices: min lambda_min(sym) = -0.0411
+family (iii): base + 59 restoration configs x 4 loads: 240 vertices; min vertex-pair lambda_min(sym) = -44.6886 -> hull certificate needs rho > 44.6886; pairs failing at rho=0.06: 9660, at rho=0.1: 4408
+   rho=0.06: no contracting eps exists (vertex pair with lambda_min(sym)+rho<=0)
+   rho=0.1: no contracting eps exists (vertex pair with lambda_min(sym)+rho<=0)
+   nominal X0_LDF vs all vertices: min lambda_min(sym) = -10.7046
+(ii)+(iii) union: 260 vertices; min vertex-pair lambda_min(sym) = -44.6886 -> hull certificate needs rho > 44.6886; pairs failing at rho=0.06: 10678, at rho=0.1: 4884
+   rho=0.06: no contracting eps exists (vertex pair with lambda_min(sym)+rho<=0)
+   rho=0.1: no contracting eps exists (vertex pair with lambda_min(sym)+rho<=0)
+   nominal X0_LDF vs all vertices: min lambda_min(sym) = -10.7046
+no-control Vmin at alpha=1.0: base 0.913; restoration configs min 0.454 median 0.898; #configs with Vmin<0.85: 18

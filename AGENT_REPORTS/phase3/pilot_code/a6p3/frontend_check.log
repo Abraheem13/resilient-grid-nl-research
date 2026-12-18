@@ -1,0 +1,5 @@
+seed 0: AC loop 0.4 s for 2 d {120: (np.float64(0.484), np.float64(0.588), 23), 1440: (np.float64(0.112), np.float64(0.134), 1)}
+seed 1: AC loop 0.3 s for 2 d {120: (np.float64(0.489), np.float64(0.572), 23), 1440: (np.float64(0.152), np.float64(0.131), 1)}
+seed 2: AC loop 0.2 s for 2 d {120: (np.float64(0.496), np.float64(0.591), 23), 1440: (np.float64(0.164), np.float64(0.18), 1)}
+N=120 min: mean over seeds  A7-diff-IV 0.490   F_d-LS 0.584
+N=1440 min: mean over seeds  A7-diff-IV 0.143   F_d-LS 0.148

@@ -1,0 +1,44 @@
+
+=== case33bw, N_b = 110 declared AC configurations; m=6, n=12; front-end S=390, feature pipeline S=466
+NL-DP knobs: K=90; k_w by C2: {10: 31, 15: 48, 20: 64}; GP K=9, chunk=20; META d_a=11
+method                                                      S floats  S/S_NL  U writes/h  U/U_NL    O   T  flags
+NOM  nominal X0 OFO                                               36   0.004           0   0.000    1   0  S:L U:L
+DRP  tuned 1547-type droop                                        11   0.001           0   0.000    0  32  S:L U:L
+IVR  IV-RLS (A7 regression)                                      240   0.028       12960   0.631    1  32  S:L U:L
+AMU  Amuda-style RLS                                             180   0.021        9000   0.438    1  32  S:L U:L
+MFF  two-rate RLS (M0 twin)                                      691   0.080       18636   0.907  110  32  S:L U:L
+XU   Xu-style library id.                                       8532   0.994         696   0.034  110  32  S:ok U:L
+IMM  IMM over AC bank                                           8641   1.007       20436   0.995  110  32  S:ok U:ok
+LBC  labelled bank, comms                                       8532   0.994         696   0.034  110  32  S:ok U:L
+LBD  labelled bank, delay<=120                                  8652   1.008         696   0.034  110  32  S:ok U:L
+GP   sparse GP (M1 twin), K=9, C=20                             8314   0.969       20178   0.982  110  32  S:ok U:ok
+MET  meta-feat.+last layer (M2 twin), d_a=11                    8855   1.032        5196   0.253  110  32  S:ok U:L
+M0   NL arm M0 (K=1, fit, no reset)                              684   0.080        5184   0.252  110  32  S:L U:L
+M2   NL arm M0+M2 (K=1, meta, reset)                             828   0.096        5472   0.266  110  32  S:L U:L
+M1   NL arm M0+M1 (K=90, fit)                                   8440   0.983       20256   0.986  110  32  S:ok U:ok
+DP   NL design point M1+M2 (K=90, C2=15, k_w=48)                8584   1.000       20544   1.000  110  32  S:ok U:ok
+ORB  oracle-regime bank (exempt)                                8140   0.948           0   0.000  110   0  S:L U:L (exempt)
+TRX  true X (exempt)                                               0   0.000           0   0.000    0   0  S:L U:L (exempt)
+M2-arm kw check (S,U) at C2=10/20: {10: (8584, 20208), 20: (8584, 20472)}
+
+=== case33bw, N_b = 26 declared AC configurations; m=6, n=12; front-end S=390, feature pipeline S=466
+NL-DP knobs: K=12; k_w by C2: {10: 1, 15: 1, 20: 1}; GP K=3, chunk=11; META d_a=2
+method                                                      S floats  S/S_NL  U writes/h  U/U_NL    O   T  flags
+NOM  nominal X0 OFO                                               36   0.016           0   0.000    1   0  S:L U:L
+DRP  tuned 1547-type droop                                        11   0.005           0   0.000    0  32  S:L U:L
+IVR  IV-RLS (A7 regression)                                      240   0.106       12960   2.355    1  32  S:L U:H
+AMU  Amuda-style RLS                                             180   0.079        9000   1.635    1  32  S:L U:H
+MFF  two-rate RLS (M0 twin)                                      691   0.305       18636   3.386   26  32  S:L U:H
+XU   Xu-style library id.                                       2316   1.022         696   0.126   26  32  S:ok U:L
+IMM  IMM over AC bank                                           2341   1.033        5316   0.966   26  32  S:ok U:ok
+LBC  labelled bank, comms                                       2316   1.022         696   0.126   26  32  S:ok U:L
+LBD  labelled bank, delay<=120                                  2436   1.075         696   0.126   26  32  S:H U:L
+GP   sparse GP (M1 twin), K=3, C=11                             2137   0.943        5387   0.979   26  32  S:L U:ok
+MET  meta-feat.+last layer (M2 twin), d_a=2                     2303   1.016         876   0.159   26  32  S:ok U:L
+M0   NL arm M0 (K=1, fit, no reset)                              684   0.302        5184   0.942   26  32  S:L U:L
+M2   NL arm M0+M2 (K=1, meta, reset)                             828   0.365        5472   0.994   26  32  S:L U:ok
+M1   NL arm M0+M1 (K=12, fit)                                   2122   0.936        5216   0.948   26  32  S:L U:L
+DP   NL design point M1+M2 (K=12, C2=15, k_w=1)                 2266   1.000        5504   1.000   26  32  S:ok U:ok
+ORB  oracle-regime bank (exempt)                                1924   0.849           0   0.000   26   0  S:L U:L (exempt)
+TRX  true X (exempt)                                               0   0.000           0   0.000    0   0  S:L U:L (exempt)
+M2-arm kw check (S,U) at C2=10/20: {10: (2266, 5808), 20: (2266, 5352)}

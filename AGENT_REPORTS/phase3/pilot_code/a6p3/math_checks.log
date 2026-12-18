@@ -1,0 +1,16 @@
+S1 fast implicit update with retention == argmin (closed form vs normal equations)
+   max abs err 2.6645352591003757e-15
+S2 joint implicit update, L active levels (2 matrix levels + keyed memory with w), chunk statistics S, C
+   max abs err closed form vs stacked solve 2.220446049250313e-14
+   ||(I+gS)^-1||_2 = 0.276798 (<=1: sum-mode non-expansive)
+S2b A5 counterexample: 3 levels, beta=0.9, eta*||k||^2=0.94 each, same tick
+   explicit sum-mode spectral radius 1.92  joint implicit 0.9
+S3 M2 meta-gradient through the implicit fast learner (reset to 0, retention b toward 0)
+   max rel err analytic vs finite-difference meta-gradient 2.7456574533952197e-09
+   implicit meta-step closed form vs brute force 2.6645352591003757e-15 ; ||(I+eta Hm)^-1||_2 0.885648
+S4 recursive IV (lambda=1, P0 large) == batch IV
+   max abs err 2.6555820736851032e-09
+S5 sparse-GP twin (SoR form): posterior covariance shared by all m output rows
+   max |full-block - shared| 4.052314039881821e-15 ; max off-diagonal block 4.052314039881821e-15
+S6 cascade composition (A5 (ii)), homogeneous dynamics nu=0: keyed slow memory (C2=15, top-4 of 16 slots) + fast residual
+   worst peak ||state||/||state_0|| over 200 random runs x 2 days: 1.0015

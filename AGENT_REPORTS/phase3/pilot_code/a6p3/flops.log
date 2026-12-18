@@ -1,0 +1,13 @@
+NOM            ~      0 mult-adds/tick
+DRP            ~     24 mult-adds/tick
+IVR            ~    588 mult-adds/tick
+AMU            ~    540 mult-adds/tick
+MFF            ~   1270 mult-adds/tick
+XU             ~   8884 mult-adds/tick
+IMM            ~  11084 mult-adds/tick
+LBC            ~    730 mult-adds/tick
+GP(K=9,C=20)   ~  29859 mult-adds/tick
+MET(d_a=11)    ~   4236 mult-adds/tick
+NL-DP          ~   2532 mult-adds/tick
+NL-M0          ~   1247 mult-adds/tick
+shared OFO step ~ 96 ; hull projection (Wolfe, warm, numpy) measured 0.19 ms median (wolfe_check.log)

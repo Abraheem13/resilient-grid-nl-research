@@ -1,0 +1,9 @@
+eps=0.1, rho=0.06: family(ii) hull contraction 0.99956; nominal X0_LDF vs family-(ii) truths 0.99843; true-X only (diag pairs) 0.99398
+Vmin>=0.9: 28 restoration configs; ||S_k||/||X0_AC|| range 0.85-1.48; distance to base (alpha=1) median 0.292 max 0.707
+   vertex-pair min lambda_min(sym) = -0.0656 -> needs rho > 0.0656; failing pairs at rho=0.06: 18/13456, rho=0.1: 0
+   configs that can join the family-(ii) hull with rho=0.06: 25, rho=0.1: 28 (of 28)
+   true-X loop eps=0.1: max ||I-eps(X^TX+rho I)|| = 0.9940; nominal X0_LDF vs these truths: min lambda_min(sym)+rho = 0.0292
+Vmin>=0.88: 35 restoration configs; ||S_k||/||X0_AC|| range 0.85-1.54; distance to base (alpha=1) median 0.343 max 0.766
+   vertex-pair min lambda_min(sym) = -0.0697 -> needs rho > 0.0697; failing pairs at rho=0.06: 56/20736, rho=0.1: 0
+   configs that can join the family-(ii) hull with rho=0.06: 28, rho=0.1: 35 (of 35)
+   true-X loop eps=0.1: max ||I-eps(X^TX+rho I)|| = 0.9940; nominal X0_LDF vs these truths: min lambda_min(sym)+rho = 0.0270

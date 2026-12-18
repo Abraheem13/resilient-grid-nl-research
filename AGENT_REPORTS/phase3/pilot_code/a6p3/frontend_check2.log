@@ -1,0 +1,7 @@
+seed 0: AC loop 0.4 s for 2 d 
+seed 1: AC loop 0.3 s for 2 d 
+seed 2: AC loop 0.3 s for 2 d 
+seed 3: AC loop 0.3 s for 2 d 
+seed 4: AC loop 0.4 s for 2 d 
+N=120 min: mean over seeds  A7-diff-IV 0.490   F_d-LS 0.577   | day-2 windows only: A7-diff-IV 0.497  F_IV(2SLS key, causal Gamma) 0.511
+N=1440 min: mean over seeds  A7-diff-IV 0.136   F_d-LS 0.150   | day-2 windows only: A7-diff-IV nan  F_IV(2SLS key, causal Gamma) nan
