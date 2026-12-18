@@ -5,19 +5,21 @@
 | Project | Novel research paper for *Energies* Special Issue "AI-Enabled Resilient Power Grids: Intelligent Control, Grid-Forming Technologies, and Coordinated Energy Management" |
 | Reference paper | Behrouz et al., "Nested Learning: The Illusion of Deep Learning Architectures", NeurIPS 2025 |
 | Target venue | **Energies (MDPI) Special Issue "AI-Enabled Resilient Power Grids: Intelligent Control, Grid-Forming Technologies, and Coordinated Energy Management"** (D-007, supersedes D-004); deadline 15 July 2027; Energies is JCR Q3 / Scopus CiteScore Q1 per MDPI; user accepts Scopus Q1 (D-008) |
-| Topical scope reference | Energies SI themes (deadline 15 July 2027 no longer binding) |
-| Current phase | Phase 0 COMPLETE (Gate 0 PASS, 2026-12-18). Phase 1 — Research discovery (IN PROGRESS; U1–U3 waived by user, D-006) |
-| Approved title | NONE (title work is not allowed before Gate 1 passes) |
+| Topical scope reference | Energies SI scope — binding (D-007); deadline 15 July 2027 binding |
+| Current phase | Phase 1 COMPLETE (Gate 1 PASS WITH CONDITIONS, 2026-12-18, D-009). Phase 2 — Title discovery (NEXT) |
+| Research direction | **C-O2R**: outcome-neutral certified continual-adaptation benchmark for Volt/VAR under recurring and reconfiguration regimes; NL memory is one tested design point (AGENT_REPORTS/phase1/FR_gate1_decision.md) |
+| Key dates (KR-6) | G1/G2 gates 2027-02-12; pre-registration 2027-02-26; core matrix 2027-04-30; draft 2027-05-31; audit/QA/FR 2027-06-25; SI deadline 2027-07-15 |
+| Approved title | NONE (Phase 2: outcome-neutral shortlist allowed now; final title fixed after G1, FR_gate1_decision.md §6.3) |
 | HOD status | PENDING HOD APPROVAL (nothing submitted yet) |
-| Compute | Dev: cloud container, 4 CPU, 15 GB RAM, no GPU. Heavy runs: user's RTX 5080 (16 GB) via GitHub clone |
+| Compute | Dev: cloud container, 4 CPU, 15 GB RAM, no GPU. C-O2R is CPU-only (A8 Gate 1); core matrix capped ≤ 150 CPU-h. RTX 5080 workstation optional (CPU cores) |
 | Repository | https://github.com/Abraheem13/resilient-grid-nl-research (private) |
 
 ## Phase status
 | Phase | Status |
 |---|---|
 | 0 Special Issue & reference paper analysis | COMPLETE — Gate 0 PASS (AGENT_REPORTS/phase0/FR_gate0_decision.md) |
-| 1 Research discovery & novelty | IN PROGRESS (U1–U3 waived, D-006) |
-| 2 Title discovery & approval | NOT STARTED |
+| 1 Research discovery & novelty | COMPLETE — Gate 1 PASS WITH CONDITIONS (D-009; U1–U3 waived, D-006) |
+| 2 Title discovery & approval | NEXT |
 | 3 Proposal & methodology | NOT STARTED |
 | 4 Implementation & repository | NOT STARTED |
 | 5 Experiments | NOT STARTED |
@@ -52,10 +54,10 @@
 ## Task register (Phase 1)
 | ID | Agent | Description | Depends on | Priority | Status | Deliverable | Acceptance criteria | Reviewer |
 |---|---|---|---|---|---|---|---|---|
-| P1-T01 | A4 | Falsifiable NL-specific hypothesis + K0/K2/K3 + baselines + recorded novelty searches per candidate (C-A, C-B, C-C) | Gate 0 | P0 | COMPLETE (pending review) | AGENT_REPORTS/phase1/A4_gate1_hypotheses_novelty.md | FR §7 conditions 1, 4, 5 | A10, FR |
-| P1-T02 | A7 | Real recurring-regime data: sources, licences, quantified recurrence | Gate 0 | P0 | COMPLETE (pending review) | AGENT_REPORTS/phase1/A7_recurrence_data.md | FR §7 condition 5 (dataset) | A10, FR |
-| P1-T03 | A8 | IEEE-39 AndesEnv crash diagnosis; one validated GFM case | Gate 0 | P0 | COMPLETE (pending review) | AGENT_REPORTS/phase1/A8_gfm_case_ieee39.md | FR §7 condition 6 | A7, A10, FR |
-| P1-T04 | A5 | K0 identifiability (incl. numerical pilot) and K3 stability certificates per candidate | Gate 0 | P0 | COMPLETE (pending review) | AGENT_REPORTS/phase1/A5_identifiability_stability.md | FR §7 condition 7 | A10, FR |
-| P1-T05 | A1 | Gate 1 packet integration + research gap matrix | T01–T04 | P0 | COMPLETE (pending review) | AGENT_REPORTS/phase1/A1_gate1_packet.md | Directive Phase 1 gap-matrix items 1–7 | FR |
-| P1-T06 | All + RD | Gate 1 review | T05 | P0 | IN PROGRESS | APPROVAL_GATES.md | Each agent PASS/FAIL with reasons | FR |
-| P1-T07 | FR | Gate 1 decision (direction) | T06 | P0 | NOT STARTED | AGENT_REPORTS/phase1/FR_gate1_decision.md | Independent inspection | — |
+| P1-T01 | A4 | Falsifiable NL-specific hypothesis + K0/K2/K3 + baselines + recorded novelty searches per candidate (C-A, C-B, C-C) | Gate 0 | P0 | COMPLETE — reviewed at Gate 1 | AGENT_REPORTS/phase1/A4_gate1_hypotheses_novelty.md | FR §7 conditions 1, 4, 5 | A10, FR |
+| P1-T02 | A7 | Real recurring-regime data: sources, licences, quantified recurrence | Gate 0 | P0 | COMPLETE — reviewed at Gate 1 | AGENT_REPORTS/phase1/A7_recurrence_data.md | FR §7 condition 5 (dataset) | A10, FR |
+| P1-T03 | A8 | IEEE-39 AndesEnv crash diagnosis; one validated GFM case | Gate 0 | P0 | COMPLETE — reviewed at Gate 1 | AGENT_REPORTS/phase1/A8_gfm_case_ieee39.md | FR §7 condition 6 | A7, A10, FR |
+| P1-T04 | A5 | K0 identifiability (incl. numerical pilot) and K3 stability certificates per candidate | Gate 0 | P0 | COMPLETE — reviewed at Gate 1 | AGENT_REPORTS/phase1/A5_identifiability_stability.md | FR §7 condition 7 | A10, FR |
+| P1-T05 | A1 | Gate 1 packet integration + research gap matrix | T01–T04 | P0 | COMPLETE — reviewed at Gate 1 | AGENT_REPORTS/phase1/A1_gate1_packet.md | Directive Phase 1 gap-matrix items 1–7 | FR |
+| P1-T06 | All + RD | Gate 1 review | T05 | P0 | COMPLETE (10 × APPROVE WITH CONDITIONS) | APPROVAL_GATES.md | Each agent PASS/FAIL with reasons | FR |
+| P1-T07 | FR | Gate 1 decision (direction) | T06 | P0 | COMPLETE — PASS WITH CONDITIONS, C-O2R | AGENT_REPORTS/phase1/FR_gate1_decision.md | Independent inspection | — |

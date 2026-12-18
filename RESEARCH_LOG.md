@@ -18,3 +18,12 @@
 - 2026-12-18: Gate 0 PASS (Final Researcher). Phase 0 complete. Phase 1 awaits user inputs U1–U7 for direction selection.
 - 2026-12-18: Phase 1 started on branch phase-1 (waiver D-006). Wave 1 launched: A4 hypotheses/novelty, A7 recurrence data, A8 GFM case + IEEE-39 diagnosis, A5 identifiability/stability.
 - 2026-12-18: Phase 1 wave 1 complete (A4, A5, A7, A8). A1 assembling Gate 1 packet.
+
+## 2026-12-18 — Gate 1 (research direction)
+- Wave 1 reviews (A10, R&D, A5, A4, A7) and wave 2 (A2, A3, A6, A8, A9): all APPROVE WITH CONDITIONS; most "kill-test programme only". A5 and A4 were interrupted by the 5-hour usage limit and resumed after reset.
+- User instruction mid-review: target venue back to the Energies SI (D-007); user accepts Scopus Q1 (D-008). Wave-2 reviewers re-focused on SI scope via messages.
+- Key evidence: realistic load/PV regimes move dV/dQ 1.0–3.8% (< estimator error 8–31%); topology regimes large but operator-known / pre-modellable; Xu TPWRS 2020 library identifier is the classical analogue of the keyed memory; A7 disturbance-memory redirect recovers ≤ 1.7% of achievable gain.
+- Orchestrator checks: Crossref matches for Amuda TPWRS 2026, Gude CCTA 2025, Yeh TSG 2024, Ma TSG 2021, Energies precedent 10.3390/en19235922, 4 A3 addendum rows incl. Xu TPWRS 2020; Xu 2020 author list (Sauer) confirmed and fixed in the addendum.
+- AI_PROVENANCE_LOG.md started (MDPI GenAI disclosure).
+- Final Researcher: Gate 1 PASS WITH CONDITIONS, direction C-O2R (D-009). Phase 2 may start (outcome-neutral title shortlist).
+
