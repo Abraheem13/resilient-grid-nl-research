@@ -32,3 +32,8 @@
 - A1: 12 title candidates (7 base, 5 G1-conditional), AGENT_REPORTS/phase2/A1_title_candidates.md. Top: T1 base, T1-R G1 variant, T3 alternative. No near-duplicate among 340 literature titles (max word overlap 0.29); Energies Volt/VAR titles 9–18 words (median 13.5).
 - Orchestrator check of A1-flagged possible competitor 10.1109/eecsi71504.2026.11801480 (Crossref title/venue; OpenAlex abstract read): "Adaptive Volt-VAR Control Using Real-Time Grid Sensitivity Estimation for Grid-Connected PV Inverters", EECSI 2026 — single-PCC incremental ΔV/ΔQ adaptive Volt-VAR in PSCAD vs fixed droop; no certificate, no recurring regimes, no benchmark. Related work / possible baseline family, not a title or contribution conflict. A3 to add to bibliography.
 - Gate 2 reviews A4, A10, A9, A2 (all APPROVE WITH CHANGES). Final Researcher: Gate 2 PASS WITH CONDITIONS (D-010); shortlist FR-A / FR-A-R / FR-B / FR-C; PV-Rich chosen after independent SimBench re-run.
+
+## 2026-12-18 — Phase 3 wave 1
+- Usage limit stopped A7, A5, A3; resumed after reset. User confirmed working title FR-A (D-011).
+- A3: master bibliography 342 rows (341 verified, 1 partial) after merging 340 rows (5 duplicates) + 7 new; all 273 DOIs re-checked via Crossref, 60 arXiv ids via arXiv. GEM read in full; ACC/BWT/FWT mapped to J_rev/J_mix/T_ε/post-event cost. 14 Energies/MDPI works proposed. Picallo 2022 does state a convergence certificate (erratum L8). Forssell–Ljung 1999 abstract unreadable (ScienceDirect refused). Orchestrator check: 3 random master rows match Crossref titles; report scanned for injected instructions (none).
+
