@@ -1,0 +1,11 @@
+||X0||2 = 0.10636213811723583  sigma_min(X0/n0)= 0.04538258715033747
+(iii) n_cfg 28 n_vert 84 dir max 0.636 second 0.413 median 0.242
+  n configs with dir residual > 0.553 : 1
+  n configs with dir residual > 0.274 : 13
+  n configs with dir residual > 0.135 : 18
+(iii)+(i) rho_bar_need 0.058
+(ii)+(i) rho_bar_need 0.0459
+all families: n_vert 110 rho_bar_need 0.0603 cheb 0.512
+base op peak_nopv ||X||/||X0|| = 1.1019
+base op 14063 ||X||/||X0|| = 0.9242
+base op mean ||X||/||X0|| = 1.0

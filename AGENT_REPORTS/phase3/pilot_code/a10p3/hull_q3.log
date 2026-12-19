@@ -1,0 +1,11 @@
+family (ii) keys ['T1', 'T2'] ... 5
+configs 34
+vertices: q=0 102  q=+-Qmax 136
+union incl. (i) snapshots and (ii): rho_bar_need q=0 0.0603, with q-extremes 0.0825
+rho_bar_need base+(iii), q=0 vertices: 0.0603 ; with q=+-Qmax vertices: 0.0825
+q-extreme vertices outside conv(q=0 set): max 0.1936 median 0.0213 (rel ||X0||2)
+q-vertex voltage range: min 0.913 max 1.041
+A5 units: rho=0.10 eps=0.10 -> max vertex-pair ||I - eps(Si^T Sj + rho I)||_2 = 1.00067 over 248 vertices
+A5 units: rho=0.10 eps=0.15 -> max vertex-pair ||I - eps(Si^T Sj + rho I)||_2 = 1.00224 over 248 vertices
+A5 units: rho=0.12 eps=0.10 -> max vertex-pair ||I - eps(Si^T Sj + rho I)||_2 = 0.99867 over 248 vertices
+A5 units, q=0 vertices only (A7 ops incl. PV): rho=0.1 eps=0.1 -> 0.99746 over 112 vertices

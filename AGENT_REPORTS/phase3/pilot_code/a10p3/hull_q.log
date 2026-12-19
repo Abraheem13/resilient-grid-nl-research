@@ -1,0 +1,4 @@
+family (ii) keys ['T1', 'T2'] ... 5
+vertices: q=0 87  q=+-Qmax 174
+rho_bar_need base+(iii), q=0 vertices: 0.0580 ; with q=+-Qmax vertices: 0.1122
+q-extreme vertices outside conv(q=0 set): max 0.4875 median 0.0329 (rel ||X0||2)

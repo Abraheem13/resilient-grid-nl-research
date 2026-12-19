@@ -1,0 +1,4 @@
+vertices 110 (families i+X0, ii, iii)
+FISTA vs CLARABEL: max rel spectral diff 1.07e-03; FISTA cold-start time per call median 45.42 ms
+warm-started sequence: median 24.48 ms, p95 52.24 ms per call
+AC-truth X(t) (base topology, 2 days, q=0) distance to C relative to ||X0||: max 0.0057, median 0.0011, share outside (>1e-4) 1.00

@@ -1,0 +1,5 @@
+rho=0.01: excess cost of base-X fixed point, mean 1.067 % / max 3.302 % of J_nc (configs with error>30%: mean 1.433 %); controlled cost 8.0 % of J_nc
+rho=0.03: excess cost of base-X fixed point, mean 1.068 % / max 4.150 % of J_nc (configs with error>30%: mean 1.466 %); controlled cost 13.8 % of J_nc
+rho=0.10: excess cost of base-X fixed point, mean 0.850 % / max 3.857 % of J_nc (configs with error>30%: mean 1.141 %); controlled cost 21.9 % of J_nc
+rho=0.30: excess cost of base-X fixed point, mean 0.676 % / max 2.002 % of J_nc (configs with error>30%: mean 0.843 %); controlled cost 32.2 % of J_nc
+T5 (error 0.77): ['rho 0.01: 3.302 %', 'rho 0.03: 4.150 %', 'rho 0.10: 3.857 %', 'rho 0.30: 2.002 %']

@@ -1,0 +1,5 @@
+family (ii) keys ['T1', 'T2'] ... 5
+vertices: q=0 87  q=+-Qmax 116
+rho_bar_need base+(iii), q=0 vertices: 0.0580 ; with q=+-Qmax vertices: 0.0825
+q-extreme vertices outside conv(q=0 set): max 0.1936 median 0.0213 (rel ||X0||2)
+q-vertex voltage range: min 0.913 max 1.040
