@@ -1,0 +1,10 @@
+1-MV-rural--0-sw       buses   97 lines   99 open line-switches   6 open bus-switches   0 | PV-type sgen 12.84 MW | load 17.26 MW
+1-MV-semiurb--0-sw     buses  117 lines  121 open line-switches   8 open bus-switches   0 | PV-type sgen 13.24 MW | load 31.64 MW
+1-MV-urban--0-sw       buses  144 lines  147 open line-switches  11 open bus-switches   4 | PV-type sgen 10.66 MW | load 49.71 MW
+1-MV-comm--0-sw        buses  107 lines  109 open line-switches   7 open bus-switches   1 | PV-type sgen 8.34 MW | load 34.48 MW
+1-LV-rural1--0-sw      buses   15 lines   13 open line-switches   0 open bus-switches   0 | PV-type sgen 0.16 MW | load 0.08 MW
+1-LV-rural2--0-sw      buses   97 lines   95 open line-switches   0 open bus-switches   0 | PV-type sgen 0.15 MW | load 0.20 MW
+1-LV-rural3--0-sw      buses  129 lines  127 open line-switches   0 open bus-switches   0 | PV-type sgen 0.19 MW | load 0.33 MW
+1-LV-semiurb4--0-sw    buses   44 lines   42 open line-switches   0 open bus-switches   0 | PV-type sgen 0.01 MW | load 0.24 MW
+1-LV-semiurb5--0-sw    buses  111 lines  109 open line-switches   0 open bus-switches   0 | PV-type sgen 0.14 MW | load 0.41 MW
+1-LV-urban6--0-sw      buses   59 lines   57 open line-switches   0 open bus-switches   0 | PV-type sgen 0.06 MW | load 0.44 MW

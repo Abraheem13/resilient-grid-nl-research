@@ -1,0 +1,8 @@
+33-ii  (A8 C2) active; F, B8 L=30 min                          arms 18  56.5 CPU-min per (draw,seed)  ->  47.1 CPU-h
+33-iii (A8 C1) predicted null; R + B7 + B8 L in {30 min, inf}  arms 13  29.9 CPU-min per (draw,seed)  ->  24.9 CPU-h
+33-i   (A8 C3) predicted null; R (J_mix windows inside)        arms 10  25.1 CPU-min per (draw,seed)  ->  12.6 CPU-h
+MV-mix (A8 C5) predicted null; R, U2 refreshed /15 ticks       arms 10  48.0 CPU-min per (draw,seed)  ->  24.0 CPU-h
+tuning: 32 Sobol trials x 3 tuning draws x 30 d x 1 seed: T1 9.6 + T2 6.6 CPU-h
+CORE TOTAL 124.9 CPU-h (cap 150; A8 plan 130.0)
+S1 a_d=0.20, 33-iii, R, 3 draws: +12.6 -> 137.4
+S2 no-dither probe (B0,B5,B6,U1,U2) in 33-ii and 33-iii, 5 draws: +17.5 -> 154.9

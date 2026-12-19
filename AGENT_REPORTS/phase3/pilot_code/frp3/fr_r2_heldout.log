@@ -1,0 +1,11 @@
+admissible restoration configs (V_min>=0.90 at alpha=1): 28
+R f31 c35    dist-to-hull-without-it 0.5952 | held-out static excess mean 0.680% max 0.695% | base-X excess 2.558%
+R f7 c34     dist-to-hull-without-it 0.0144 | held-out static excess mean 0.001% max 0.001% | base-X excess 0.093%
+R f6 c34     dist-to-hull-without-it 0.0001 | held-out static excess mean 0.001% max 0.001% | base-X excess 0.094%
+R f5 c34     dist-to-hull-without-it 0.0314 | held-out static excess mean 0.001% max 0.001% | base-X excess 0.095%
+R f6 c32     dist-to-hull-without-it 0.0091 | held-out static excess mean 0.001% max 0.001% | base-X excess 0.099%
+R f5 c32     dist-to-hull-without-it 0.0244 | held-out static excess mean 0.000% max 0.001% | base-X excess 0.100%
+R f19 c34    dist-to-hull-without-it 0.0035 | held-out static excess mean 0.000% max 0.000% | base-X excess 0.000%
+R f17 c32    dist-to-hull-without-it 0.0046 | held-out static excess mean 0.000% max 0.000% | base-X excess 0.000%
+ALL 28: held-out static excess mean 0.024%, median 0.000%, max 0.680%; configs >= 0.5%: 1; base-X excess mean 0.498%
+dist-to-hull-without-it: median 0.0009, max 0.5952; configs outside by >1%: 4

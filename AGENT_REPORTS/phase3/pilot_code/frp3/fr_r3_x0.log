@@ -1,0 +1,6 @@
+||X0||2 (10-MVA p.u.): AC annual-mean (A7) 1.0636 | AC alpha=1, PV=0 (A5) 1.1720 | LinDistFlow 1.0142
+relative gaps vs AC annual-mean: A5-X0 0.103, LDF 0.049
+rho=0.10 -> rho_bar = 0.0884 (annual-mean X0) | 0.0728 (A5 X0) | 0.0972 (LDF)
+rho=0.12 -> rho_bar = 0.1061 (annual-mean X0) | 0.0874 (A5 X0) | 0.1167 (LDF)
+dist(LDF X0, conv(A5 AC bank, 715 vertices)) / ||X0_mean||F-scale: 0.0150 (Frobenius, relative to ||X0_mean||2)
+dist(annual-mean X0, conv(A5 AC bank)) : 0.0015

@@ -1,0 +1,6 @@
+A7 IV err, a_d=0.10, sigma=2e-3: 2h 0.553, 24h 0.135; ratio 4.09 (1/sqrt(12)=0.29 expected 3.46x)
+residuals top5 [0.636 0.413 0.411 0.409 0.406] median 0.242
+a_d=0.10: 2h-error 0.553; configs visible within 2h 1, 4h 5, 8h 13, 24h 17 (of 28); median window needed 626 min
+a_d=0.20: 2h-error 0.277; configs visible within 2h 13, 4h 17, 8h 18, 24h 18 (of 28); median window needed 156 min
+margin of the single 2h pass at a_d=0.10: 15.0 %
+sigma_n at which the 2h pass vanishes (a_d=0.10): 2.30e-03

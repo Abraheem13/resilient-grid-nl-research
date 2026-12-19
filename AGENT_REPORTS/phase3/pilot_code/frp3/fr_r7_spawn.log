@@ -1,0 +1,3 @@
+fork pilot pattern -> [(0, 1, None), (1, 1, None)]
+spawn pilot pattern -> FAILS: PicklingError Can't pickle <function <lambda> at 0x7f1328f2b9c0>: attribute lookup <lambda> on __main__ 
+spawn, explicit initargs -> [(0, 1, '1'), (1, 1, '1')]
