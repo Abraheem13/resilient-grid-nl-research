@@ -820,3 +820,112 @@ Profiles are SimBench 1.6.3 (runtime, ODbL). A7's G-screen pickles were read onl
 - **B0 cost (% J_nc):** (ii) 43.91 → 44.11; (iii) 56.58 → 57.13.
 - **Eligibility:** no change. MV-rural has no K0-identifiable configuration (N-I), so it is ineligible whatever the ceiling. The (iii) mean falls from 0.389 to 0.365, and its upper CI (0.536 bootstrap, 0.521 t) still crosses 0.5. "Not excluded" stays as worded in §11.
 - **Hull exit in W (U2 arm):** max 0.0055 (ii) and 0.0044 (iii), against the old 0.0054 and 0.0046.
+
+### 14.4 urban-ii at (0.25, 0.15) [MEASURED, `resK2_gs5_urban_rb0.25_ab0.15_box.pkl`, `an4_box_urban.txt`]
+- **Run:** 360 windows, 179 s, no non-finite runs. **0 clip minutes; 0 box-change minutes; q_c never reaches the shrunken box (share 0.000)**. The old run had no limit minutes either (§9), so both trajectories are identical and every value is unchanged.
+
+| Cell (unit) | n | Arm | **Old mean** | **New mean** [boot CI] | New t-interval | Ratio of sums | VM ceiling |
+|---|---|---|---|---|---|---|---|
+| **urban-ii, ring 288, 5 seeds (admission unit)** | 120 | cheb_centre | −0.002 | **−0.002** [−0.220, 0.166] | [−0.213, 0.208] (24 days) | 0.141 → 0.141 | 0 |
+| urban-ii family, first seed | 264 | lib_ML | 0.031 | **0.031** [−0.006, 0.061] | [−0.010, 0.073] (11 configs) | 0.062 → 0.062 | 0 |
+
+- **Admission (ring-288 unit, shrunken box):** not admitted (−0.002 < 0.5), unchanged. Hull exit in W max 0.0019, unchanged.
+
+### 14.5 comm-ii at (0.25, 0.15) [MEASURED, `resK2_gs5_comm_rb0.25_ab0.15_box.pkl`, `an4_box_comm_33i.txt`]
+- **Run:** 264 windows, 62 s, no non-finite runs. **0 clip minutes; 0 box-change minutes.**
+
+| Cell (unit) | n | Arm | **Old mean** | **New mean** [boot CI] | New t-interval | Ratio of sums old → new | VM ceiling |
+|---|---|---|---|---|---|---|---|
+| comm-ii family, first seed (reported, non-admitting) | 168 | lib_ML | 0.122 | **0.117** [−0.058, 0.465] | [−0.307, 0.542] (7 configs) | 0.024 → 0.020 | 0 |
+| comm ring 221, 5 seeds (descriptive) | 120 | cheb_centre | 0.334 | **0.308** [0.114, 0.530] | [0.082, 0.534] (24 days) | 0.185 → 0.095 | 0 |
+
+- **Eligibility:** none. comm is N-I (no K0-identifiable configuration), so it is non-admitting by rule whatever the ceiling.
+- Hull exit in W max 0.0057 (old 0.0060).
+
+### 14.6 33-i (included: cheap) [MEASURED, `resK2_i_rb0.25_ab0.15{_box,}.pkl`]
+- **What was run.** 33-i has no K2-condition run. I ran a **proxy**: base topology, no event, 96 background windows (24 days × 4 start times, 1 seed), bank F2, the same K2 conditions (OU, dither, frozen controller). I ran it both with the box and without (53 s and 64 s).
+- **What it is not.** It is not the pre-registered 33-i cell, which covers a whole year with family-(i) scale regimes and J_mix visits. It bounds the value of knowing the load level inside one topology.
+
+| Cell | n | Arm | No box (old code) | **Box (D-018)** [boot CI] | t-interval (24 days) | Ratio of sums | VM ceiling |
+|---|---|---|---|---|---|---|---|
+| 33-i proxy | 96 | B0_X0 | −0.008 [−0.013, −0.002] | **−0.006** [−0.011, −0.001] | [−0.012, −0.000] | −0.003 → −0.002 | 0 |
+
+- **Reading.** The best non-oracle arm (B0) is no worse than the oracle bank, so the ceiling is ≤ 0. This is consistent with G2 v1 (−0.02 %) and with the predicted null (N-I).
+- **Clipping in the old code.** Without the box, this cell had the **largest dither clipping measured: 80,289 of 172,800 OFO arm-minutes (46 %) had at least one clipped input**, and the per-inverter limit share was 0.154. These are high-PV background hours with a small Q_max. With the box: 0 clip minutes, and box-change minutes 0.49 %.
+
+### 14.7 Box-change minutes, all cells (for the KR-5 log; D-020 item 5 withholds them before the freeze for all arms)
+
+| Feeder | Box-change share of OFO arm-minutes |
+|---|---|
+| `case33bw` (ii, iii) | 1.09 % |
+| `case33bw` 33-i proxy | 0.49 % |
+| MV-rural | 0 |
+| urban | 0 |
+| comm | 0 |
+
+On the three MV feeders Q_max sits at the 0.44 S cap, so the box is constant.
+
+### 14.8 Closed-loop-year δ_out: **not repeated** (justification)
+- The box changes which q is applied, but **not the range of operating points**. The applied q = q_c + d satisfies |q_i| ≤ (1 − a_d)Q_max,i + a_d Q_max,i = Q_max,i(t). This is the same set the old applied (clipped) q lived in, and the set from which the certificate's sampled envelope (20,320 truths, sign corners at ±Q_max) was built (§7.5). Exogenous load and PV are unchanged.
+- The worst sampled envelope exit (0.0649) therefore still bounds every operating point. The certified statement in §7 ("closed-loop year inside the certified region") rests on δ_out ≤ 0.0305 (the L3 margin at (0.25, 0.15)).
+- **Measured check from the re-run.** The U2-arm hull exit in G2 windows is **not larger** under the box:
+
+| Cell | Old max | Box max |
+|---|---|---|
+| 33-iii | 0.0186 | 0.0172 |
+| 33-ii | 0.0080 | 0.0080 |
+| MV-rural (ii) | 0.0054 | 0.0055 |
+| MV-rural (iii) | 0.0046 | 0.0044 |
+| urban | 0.0019 | 0.0019 |
+| comm | 0.0060 | 0.0057 |
+| 33-i proxy | 0.0078 | 0.0072 |
+
+  The B0-arm exit in 33-iii is 0.0191 → 0.0179. Every value is below the old year maximum (0.0125) or the old G2 maximum (0.0191), and all are well inside 0.0305. The one MV-rural rise (+0.0001) is far below its own margin.
+- **Caveat.** This is an argument from the operating set plus the G2-window measurement, not a re-run year. If FR wants the year itself, `yr.py` with `BOX=1` costs 22 min on 1 core.
+
+### 14.9 After D-020: three items (prompt `_prompts/2026-12-22_phase4_wave2.md`, "A5")
+
+**(c) wolfe3: RATIFIED** for the frozen vertex sets, under the §A5 unit tests [MEASURED, `g3w3/t_w3.py` → `t_w3.json`, `t_w3_mv.json`]
+- **Object.** `pilot_code/a8p3_v2/wolfe3.py`, SHA-256 `7f498a10b9986b8fedf309369adc960c024489e19a4348c57570c81cd224c6dc`. It is identical to `src/cvvbench/control/wolfe3.py`. The diff against wolfe2 v2 (`47963a60…`, same folder and `src/`) is exactly two changes:
+  1. the bordered-Gram (KKT) affine solve, with a residual check and wolfe2's SVD fallback;
+  2. lazy row norms.
+  - Conditions (a) and (b) (gap/KKT cold restart; w ≥ 0, \|Σw − 1\| ≤ 1e-12 asserted) are unchanged.
+- **Test.** This is my own test, independent of A8's suite. It runs on each frozen set in normalised units, at abst = 1e-6·‖X₀‖, warm-started as in production. The calls mix 5 kinds:
+  - drifting exterior sequences;
+  - interior Dirichlet points;
+  - exterior points at 3 scales;
+  - points 2–50 × abst outside the hull;
+  - vertices.
+  - Tight mode (abst = 0) is checked against my exact Wolfe.
+
+| Set (calls) | Exterior KKT, wolfe3 (≤ 1e-8 required) | \|dist − exact\| | Interior / vertex error (≤ 1e-6 required) | Tight vs A5 exact | Weights | Cap hits w3 / w2 | Cold restarts w3 / w2 | Median ms w2 → w3 |
+|---|---|---|---|---|---|---|---|---|
+| `case33bw` 613 (1,500) | 7.5·10⁻¹² | 4·10⁻¹⁶ | 1.0·10⁻⁶ / 8.3·10⁻⁷ | 9.5·10⁻¹⁵ | min 1.3·10⁻¹⁵, \|Σ−1\| 4·10⁻¹⁶ | 0 / 0 | 2 / 37 | 3.73 → 2.39 |
+| MV-rural ×2 874 (1,500; 46 near-duplicate pairs < 1e-6, 54 exact) | 6.4·10⁻¹² | 4·10⁻¹⁶ | 1.0·10⁻⁶ / 1.0·10⁻⁶ | 6.9·10⁻¹⁵ | valid | 0 / 0 | 1 / 48 | 2.27 → 1.74 |
+| urban 109 (1,000) | 2.1·10⁻¹¹ | 4·10⁻¹⁶ | 1.0·10⁻⁶ / 1.0·10⁻⁶ | 3.1·10⁻¹⁵ | valid | 0 / 0 | 1 / 4 | 0.78 → 0.63 |
+| comm 73 (1,000) | 4.9·10⁻¹² | 4·10⁻¹⁶ | 1.0·10⁻⁶ / 9.9·10⁻⁷ | 4.7·10⁻¹⁵ | valid | 0 / 0 | 0 / 0 | 0.75 → 0.62 |
+
+- **Agreement with wolfe2 v2 on the same calls:** ≤ 8.8·10⁻¹³.
+- **Closed-loop parity.** Linear plant, 10,080 ticks, warm start, the estimate random-walking outside 𝓗, box 0.9 Q_max, dither 0.1 Q_max: max \|Δq\| = **1.8·10⁻¹⁵ Q_max** (budget 5·10⁻¹² Q_max), max \|ΔX̃\| = 2.6·10⁻¹³, 0 cap hits and 0 restarts in both.
+- **Stress test (disclosed; not a frozen set).** I took the 613 set plus 60 near-duplicates (relative 1e-9) and 30 near-coplanar midpoints (1e-10). wolfe3 then hit the iteration cap **16 times in 1,000 calls** (wolfe2: 0). The returned points were still valid convex combinations, with KKT ≤ 6.9·10⁻¹¹ and within 4.2·10⁻¹⁰ of wolfe2. The bordered Gram squares the conditioning, and its residual check does not detect an inaccurate affine step, so wolfe3 is less robust than wolfe2 on degenerate sets.
+- **Ratification conditions (rules stated now):**
+  1. It is valid only for the four frozen vertex sets above. Any change to a 𝒱 re-runs `t_w3.py` before use.
+  2. Cap hits stay counted per run (D4/KR-5). **If the 7-day timing checkpoint logs any wolfe3 cap hit in any arm, the runner reverts to wolfe2 v2 before the freeze.**
+  3. No other change to the file. The SHA is the one above.
+
+**(a) B3 excitation and L1–L3 (D-020 item 9), the line for A1/A6:**
+"For B3, whose bounded excitation ξ_t (\|ξ_i\| ≤ a_d·Q_max,i(t)) enters at the dither's position and not the set-point recursion, L1–L3 give **input-to-state stability** with respect to ξ: ‖q_c,t − q̄_c,t‖ ≤ c^t‖q_c,0 − q̄_c,0‖ + α‖X̃ᵀX‖·sup_s‖ξ_s‖/(1 − c), where q̄_c is the ξ ≡ 0 recursion driven by the same estimate sequence X̃_t ∈ 𝓗 and c is the certified contraction factor. This holds for any bounded ξ, including a state-dependent one, because the projection is non-expansive and the L1–L3 bound is uniform over X̃ ∈ 𝓗. Because ξ_t may depend on the state, the **incremental contraction between trajectories** is not claimed for B3. For every other arm the additive input (the dither) is exogenous and common, and contraction holds as certified."
+- [ANALYSIS] The ISS gain is not small: ᾱσ_𝓗²/(1 − c) ≈ 0.15·2.1186²/(1 − 0.98451) ≈ 43 on `case33bw` (L2). The bound is therefore looser than the box itself, and B3's boundedness in practice rests on the box (|q_c| ≤ (1 − a_d)Q_max).
+- Wording: "stability-certified (ISS in the excitation)" for B3, not "contraction-certified".
+- Under D-020 uniform scaling, q never clips, so D = I and C1 does not reopen.
+
+**(b) PV-minutes above 1.1 × rating in the MV G2 (D-020 item 4)** [MEASURED, `code/pvclip.py` → `pvclip.txt`]
+- The exogenous arrays of every G2 job were regenerated from the same SeedSequence.
+
+| Feeder | Share of PV-minutes above 1.1 × rating (p > 0) | Max p / rating | Controlled-DER minutes with p > S (Q_max = 0) |
+|---|---|---|---|
+| MV-rural ×2 | **0** (0 of 2.17·10⁷) | 0.775 | 0 |
+| urban | **0** (0 of 5.9·10⁶) | 0.400 | 0 |
+| comm | **0** (0 of 2.7·10⁶) | 0.505 | 0 |
+
+- Rating = sgen sn_mva (= installed p_mw on these feeders; MV-rural annual profile peak 0.616 of rating). The upper clip never binds, so **the MV ceilings are unaffected by item 4 in fact, not only by the N-I argument.**
