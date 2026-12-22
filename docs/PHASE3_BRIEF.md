@@ -13,7 +13,7 @@ G1 regime gate + G2 value gate results by **2027-02-12**; pre-registration froze
 ## Rules for Phase 3
 - **No project code in the repo before Gate 3.** Pilots run in the scratchpad (/tmp/claude-0/s/127954732872/scratchpad/<agent>p3/); the orchestrator preserves small scripts/outputs under AGENT_REPORTS/phase3/pilot_code/ as evidence.
 - Reuse existing venvs where possible (scratchpad a7/venv_grid, a8g1/venv — simbench, pandapower, opendss engines installed). 1 BLAS thread per process (OMP_NUM_THREADS=1 etc.); record versions.
-- AC truth: fixed-point/BFS AC solver validated against pandapower (≤ 1e-8 p.u.) on every feeder × topology. LinDistFlow only as the nominal model X₀ source.
-- Norm convention (FR X2, A9 TV): spectral norm, relative to ‖X₀‖₂ of the AC nominal. Notation freeze FR1-11 (Δ_K2, a_d, w(t), N_b, s_v, "regime label observable/unobservable (to whom, with source)").
+- AC truth: fixed-point/BFS AC solver validated against pandapower (≤ 1e-8 p.u.) on every feeder × topology. **X₀ := AC voltage-magnitude sensitivity ∂|V|/∂Q at the DER buses, base topology, annual-mean snapshot, per feeder × PV scaling (FR ruling R3, D-013); it is the only norm reference, the B0 model and a vertex of the certified hull. LinDistFlow is not a core arm.**
+- Norm convention (FR X2, A9 TV): spectral norm, relative to ‖X₀‖₂ as defined above (FR R3). Notation freeze FR1-11 (Δ_K2, a_d, w(t), N_b, s_v, "regime label observable/unobservable (to whom, with source)").
 - Terminology (A9 glossary): update period τ_ℓ, chunk length C_ℓ, step size η_ℓ; never "frequency" for an update rate. Write "SIL", never "HIL". Never "Safe" for the certificate — "stability-certified". "PV-rich", not "inverter-dominated".
 - Every number: source file/script; every reference: verified (Crossref/arXiv/OpenAlex) or marked.
