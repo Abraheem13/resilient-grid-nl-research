@@ -22,7 +22,6 @@
 | 2 Title discovery & approval | COMPLETE — Gate 2 PASS WITH CONDITIONS (D-010); final title after G1 |
 | 3 Proposal & methodology | Gate 3 PASS WITH CONDITIONS (D-019); v2.3 edits, D-018 re-run and freeze pending |
 | 4 Implementation | STARTED 2026-12-22 (docs/PHASE4_BRIEF.md, branch phase-4) |
-| 4 Implementation & repository | NOT STARTED |
 | 5 Experiments | NOT STARTED |
 | 6 Manuscript | NOT STARTED |
 | 7 Independent audit | NOT STARTED |
