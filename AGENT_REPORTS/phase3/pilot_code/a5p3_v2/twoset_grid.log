@@ -1,0 +1,38 @@
+main: vertices 613 (C612 + X0), truths 16320; lambda_min -0.1169
+   rho_bar 0.15 alpha_bar 0.10: worst-case contraction 0.99849  tau     664 min  c^120 0.835
+   rho_bar 0.15 alpha_bar 0.15: worst-case contraction 0.99942  tau    1735 min  c^120 0.933
+   rho_bar 0.15 alpha_bar 0.20: worst-case contraction 1.00185  tau     inf min  c^120 1.249
+   rho_bar 0.15 alpha_bar 0.30: worst-case contraction 1.01295  tau     inf min  c^120 4.684
+   rho_bar 0.20 alpha_bar 0.10: worst-case contraction 0.99351  tau     153 min  c^120 0.458
+   rho_bar 0.20 alpha_bar 0.15: worst-case contraction 0.99196  tau     124 min  c^120 0.380
+   rho_bar 0.20 alpha_bar 0.20: worst-case contraction 0.99197  tau     124 min  c^120 0.380
+   rho_bar 0.20 alpha_bar 0.30: worst-case contraction 0.99851  tau     670 min  c^120 0.836
+   rho_bar 0.25 alpha_bar 0.10: worst-case contraction 0.98852  tau      87 min  c^120 0.250
+   rho_bar 0.25 alpha_bar 0.15: worst-case contraction 0.98451  tau      64 min  c^120 0.154
+   rho_bar 0.25 alpha_bar 0.20: worst-case contraction 0.98209  tau      55 min  c^120 0.114
+   rho_bar 0.25 alpha_bar 0.30: worst-case contraction 0.98409  tau      62 min  c^120 0.146
+hold: vertices 613 (C612 + X0), truths 4000; lambda_min -0.1166
+   rho_bar 0.15 alpha_bar 0.10: worst-case contraction 0.99845  tau     645 min  c^120 0.830
+   rho_bar 0.15 alpha_bar 0.15: worst-case contraction 0.99934  tau    1519 min  c^120 0.924
+   rho_bar 0.15 alpha_bar 0.20: worst-case contraction 1.00172  tau     inf min  c^120 1.229
+   rho_bar 0.15 alpha_bar 0.30: worst-case contraction 1.01262  tau     inf min  c^120 4.505
+   rho_bar 0.20 alpha_bar 0.10: worst-case contraction 0.99346  tau     152 min  c^120 0.455
+   rho_bar 0.20 alpha_bar 0.15: worst-case contraction 0.99188  tau     123 min  c^120 0.376
+   rho_bar 0.20 alpha_bar 0.20: worst-case contraction 0.99183  tau     122 min  c^120 0.374
+   rho_bar 0.20 alpha_bar 0.30: worst-case contraction 0.99817  tau     547 min  c^120 0.803
+   rho_bar 0.25 alpha_bar 0.10: worst-case contraction 0.98847  tau      86 min  c^120 0.249
+   rho_bar 0.25 alpha_bar 0.15: worst-case contraction 0.98442  tau      64 min  c^120 0.152
+   rho_bar 0.25 alpha_bar 0.20: worst-case contraction 0.98195  tau      55 min  c^120 0.112
+   rho_bar 0.25 alpha_bar 0.30: worst-case contraction 0.98375  tau      61 min  c^120 0.140
+nominal pair X0,X0 rho_bar 0.15 alpha_bar 0.1: 0.98479 tau 65 min
+nominal pair X0,X0 rho_bar 0.15 alpha_bar 0.15: 0.97719 tau 43 min
+nominal pair X0,X0 rho_bar 0.15 alpha_bar 0.2: 0.96959 tau 32 min
+nominal pair X0,X0 rho_bar 0.15 alpha_bar 0.3: 0.95438 tau 21 min
+nominal pair X0,X0 rho_bar 0.2 alpha_bar 0.1: 0.97979 tau 49 min
+nominal pair X0,X0 rho_bar 0.2 alpha_bar 0.15: 0.96969 tau 32 min
+nominal pair X0,X0 rho_bar 0.2 alpha_bar 0.2: 0.95959 tau 24 min
+nominal pair X0,X0 rho_bar 0.2 alpha_bar 0.3: 0.93938 tau 16 min
+nominal pair X0,X0 rho_bar 0.25 alpha_bar 0.1: 0.97479 tau 39 min
+nominal pair X0,X0 rho_bar 0.25 alpha_bar 0.15: 0.96219 tau 26 min
+nominal pair X0,X0 rho_bar 0.25 alpha_bar 0.2: 0.94959 tau 19 min
+nominal pair X0,X0 rho_bar 0.25 alpha_bar 0.3: 0.92438 tau 13 min

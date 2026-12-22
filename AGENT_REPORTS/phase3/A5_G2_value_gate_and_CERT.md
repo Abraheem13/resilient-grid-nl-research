@@ -562,3 +562,125 @@ Further results [MEASURED]:
 **Caveats:**
 - Dithered OFO can cost more than no control on quiet windows: per-window J/J_nc reaches 125–330 % when J_nc is tiny. This is why the per-window-mean statistic is noisier than the ratio of sums. The rule was frozen as the per-window mean (FR R2 item 2), and I did not change it.
 - One identifier design only; no tuning.
+
+## 10. `case33bw` G2 re-run under the K2 run conditions (SLOT-A5-3, -4, -5) [MEASURED, `sim2.py`, `run_g2b.py`, `an3.py`; `an3_33_rb0.25_ab0.15.txt` (frozen), `an3_33_rb0.15_ab0.1.txt` (sensitivity)]
+
+### 10.1 Conditions (differences from §3 marked)
+- **Profiles:** A7 layout (aggregate load shape; one aggregate PV shape; peak PV/load 1.05; FR R3). OU load 3 %/15 min and PV 10 %/5 min. **(new)**
+- **Inverters:** R3 Q limit. Dither a_d = 0.10 Q_max in every OFO arm (same realisation, CRN), σ_n = 2·10⁻³. **(new)**
+- **Controller:** frozen ρ̄ = 0.25, ᾱ = 0.15 (ρ = 0.2828, α = 0.1326 in 10-MVA p.u.). Gradient on the set-point q_c, as in A6 §2.2. **(new)**
+- **Projection:** every estimate is projected exactly onto 𝓗 (613 vertices). Library members are projected once (max move 0.011); IMM is a mixture of projected members; U2 = projected true X; true X unprojected is a diagnostic only. **(new)**
+- **Droop B1 rows:** A7 reference curve and a tighter illustrative curve, both untuned (§9.1). **(new)**
+- **DER reconnect delay:** applied at the event minute (sim.py bug fixed, §7.1). **(new)**
+- **33-ii:** A1 §A4.3 schedule, W = 2 h from 06:00 on 24 days. T5 has 5 seeds; T1–T4 have 1 seed each. **I agree with §A4.3.** My G2 windows start at 05:00 from q = 0, not from the previous day's state; this is immaterial at τ ≤ 1 h.
+- **33-iii:** 28 configurations × 6 days × 4 restoration times × 2 seeds = 1,344 windows.
+- **G2-HO:** extra identifier columns lib_ML_HO and IMM_HO whose library omits a **seeded stratified 7-of-28 hold-out**. The held-out configurations stay in 𝓗.
+  - Seed **20261222** [DECLARED here; replace with the `thresholds.yaml` seed at freeze].
+  - Strata: quartiles (7 configurations each) of ‖S_k(α = 1) − S_base‖₂; draw counts (2, 2, 2, 1) shuffled by the seed.
+  - Held-out: R f10 c33, R f15 c35, R f17 c32, R f25 c36, R f5 c32, R f6 c34, R f7 c34. f31 c35 is not held out.
+
+### 10.2 Ceilings at the frozen controller (W = 2 h; % J_nc; best NL chosen after the run; CI = cluster bootstrap)
+| Cell | n | Best NL | **Step-1 ceiling vs U1: mean [95 % CI]** | p90 | vs U2 | Ratio-of-sums | ΔVM ceiling | v1 value (§4.2) |
+|---|---|---|---|---|---|---|---|---|
+| **33-ii family T1–T5 (K0 unit; FR Q-2)** | 120 | lib_ML | **0.188 [0.029, 0.473]** | 0.631 | 0.186 | 0.077 | 0 | 0.31 [0.03, 0.64] |
+| 33-ii-T5 (exploratory, OC-3) | 120 (24 d × 5 seeds) | IMM | 0.524 [0.373, 0.713] | 1.247 | 0.537 | 0.348 | 0 | 0.93 |
+| 33-ii T1–T4 | 96 | lib_ML | 0.045 [0.020, 0.072] | 0.093 | 0.040 | 0.028 | 0 | — |
+| **33-iii (predicted null)** | 1,344 | lib_ML | **0.065 [0.042, 0.090]** | 0.233 | 0.052 | 0.037 | 0.003 (max 2) | 0.16 [0.12, 0.20] |
+| **G2-HO row (33-iii, 7-of-28 hold-out)** | 1,344 | lib_ML_HO | **0.088 [0.049, 0.137]** | 0.315 | — | — | — | — |
+| … held-out windows only | 336 | IMM_HO | 0.172 [0.040, 0.320] | 0.606 | — | — | — | — |
+| … HO library − full library | 1,344 / 336 | | 0.023 [0.000, 0.050] / 0.083 [−0.008, 0.162] | | | | | |
+
+**Sensitivity, ρ̄ = 0.15 / ᾱ = 0.10** (L2-certified only, 1 seed in 33-iii):
+- 33-ii family 0.282 [0.047, 0.543];
+- T5 0.767 [0.539, 1.046];
+- 33-iii 0.031 [0.009, 0.057];
+- G2-HO 0.059 [0.017, 0.108].
+
+**Reference rows (frozen controller; mean ΔJ % J_nc [CI]; ΔVM per window):**
+| Contrast | 33-ii family | 33-ii-T5 | 33-iii |
+|---|---|---|---|
+| B0 − U1 (value of the topology/regime model) | 1.77 [0.35, 3.78] | 5.80 [3.83, 8.00] | 0.52 [0.32, 0.74] |
+| B0 − IMM (step 2, no learning) | 1.55 [0.29, 3.41] | 5.28 [3.48, 7.17] | 0.45 [0.28, 0.64] |
+| B8 (30 min) − U1 (label latency) | 0.46 [0.07, 1.03] | 1.58 [1.10, 2.16] | 0.17 [0.09, 0.25] |
+| droop_ref (B1, A7 curve) − B0 | +46.4 [40.5, 51.5]; ΔVM 0 | +35.5; ΔVM 0 | **+44.3 [43.8, 44.8]; ΔVM +1.06 (max 99)** |
+| droop_tight − B0 | +10.8 [6.9, 13.9]; ΔVM 0 | +3.4 | +10.7 [10.3, 11.0]; ΔVM +0.001 |
+| no control − B0 | +58.5; VM 2.38 → 0 | +40.5; VM 0 → 0 | +64.0; VM 15.7 → 0.01 |
+| true X unprojected − U2 | −0.001 | −0.001 | −0.001 |
+
+Hull exits inside the G2 windows (exact): U2 arm max 0.0080 (ii) and 0.0186 (iii); B0 arm max 0.0191. At δ = 0.0191 the margin lemma gives λ + ρ̄ ≥ 0.097 and contraction ≤ 0.99010, so every window is covered.
+
+### 10.3 Verdicts [ANALYSIS]
+- **The new ρ (and the K2 conditions) lower every `case33bw` ceiling.** Compared with v1:
+  - 33-ii 0.31 → 0.19 %;
+  - T5 0.93 → 0.52 %;
+  - 33-iii 0.16 → 0.065 %.
+  - At ρ̄ = 0.15 the values lie in between (T5 0.77 %). Larger ρ shrinks the value of model accuracy, as A10's static check predicted.
+- **33-ii (K0 unit = family): mean 0.19 % < 0.5 % → NOT eligible.**
+- **33-ii-T5 (exploratory only, FR Q-2):** the mean (0.52 %) sits just above the floor, with lower CI 0.37 %. Its ratio-of-sums is 0.35 %. A positive OC-3 would need N3 to beat IMM by more than 0.5 % J_nc where the whole IMM-to-oracle gap is 0.52 %: **arithmetically possible only if N3 is within 0.02 % of the oracle bank.**
+- **33-iii:** predicted null confirmed (0.065 %). The label-latency value is 0.17 %.
+- **G2-HO:** 0.088 % (held-out windows 0.17 %) < 0.5 % → reported as a G2 result: **"library completeness is not binding."** The cell does not enter.
+- **VM:** the ceiling is 0 in every cell (ΔVM ≤ 0.003 mean). VM non-inferiority applies everywhere.
+- **H11 (classical value):** certified OFO beats the A7-curve droop by 44–46 % J_nc and removes 1.06 VM per window in 33-iii. The tighter untuned droop is 11 % worse than B0. A tuned B1 (A6 §4.2) will close part of this gap.
+- **With 33-ii, 33-iii, urban-ii (§9) and comm-ii all below the floor, F1 is empty** on present evidence. Every admitted contrast is exploratory or descriptive.
+
+### 10.4 Run-to-run variance from G2 replicates (SLOT-A5-5) [MEASURED + ANALYSIS]
+| Cell | Replicates | Seed SD per window, % J_nc: J_exc of B0 / IMM / lib_ML | Paired IMM − B0 seed SD | Seed SD of J_post itself (U1 row) | VM seed SD per window | Between-window SD of the IMM excess |
+|---|---|---|---|---|---|---|
+| 33-ii-T5 | 24 windows × 5 seeds | 0.348 / 0.079 / 0.130 | 0.365 | 0.568 | 0 | 0.435 |
+| 33-iii | 672 × 2 | 0.160 / 0.057 / 0.070 | 0.142 | 0.751 | 0.30 | 0.224 |
+| urban ring 288 | 24 × 5 | 1.232 / 1.110 / 0.737 | 0.153 | 1.631 | 0 | 0.769 |
+| comm ring 221 | 24 × 5 | 0.903 / 0.818 / 0.848 | 0.090 | 6.916 | 0 | 1.775 |
+
+**MDE [ANALYSIS]** for a paired arm contrast, at 80 % power and two-sided 5 %:
+- SE² = s_b²/N_w + s_w²/(N_w·n_seed), where N_w is the number of distinct event or switch windows and s_w is the paired seed SD (IMM − B0 used as the proxy).
+- **33-ii-T5:** 24 windows per draw × 5 draws, 10 seeds → SE = 0.041, **MDE ≈ 0.12 % J_nc**.
+- **33-iii:** λ = 12 events per draw-year.
+  - If events are shared across seeds (5 draws × 12 = 60 windows): SE = 0.030, **MDE ≈ 0.08 %**.
+  - If each seed draws its own events (A1 §A8.2: the seed fixes the event process; 600 windows): SE = 0.009, MDE ≈ 0.03 %.
+- These are below the 0.5 % floor, so a null is detectable at the floor scale. Whether they are below the §A10.2 tie margin is for A1 to check.
+
+## 12. I-042: review of the proposed Wolfe projection fix, and exposure of my results [ANALYSIS + MEASURED `t_wint.py`]
+
+### 12.1 Ratification (A8 prompt `2026-12-22_A8_projection_fix.md`, orchestrator `pilot_code/orch/wtest.py`)
+**Ratified, with two conditions.**
+
+**1. The membership argument is correct.** Wolfe's iterate is always x = Σ_{s∈S} w_s v_s with w ≥ 0 and Σw = 1:
+- the affine step is accepted only when all its weights are > 0, and those weights sum to 1 by construction (r_[1 − Σc, c]);
+- the line search moves from the feasible w toward a and drops zero weights, then renormalises;
+- `wtest.py` never empties S (`k[w.argmax()] = True`).
+
+So the returned matrix lies in 𝓗 for **any** stopping tolerance. Since L1–L3 (§7.4) require only X̃ ∈ 𝓗, **the tolerance affects accuracy, not the certificate.** Warm-starting from (S, w) and re-running the minor cycle for the new target is also valid: the old w is a feasible starting point.
+
+**Condition (a): keep the Wolfe gap test, and keep a KKT check with a cold restart, for exterior points.**
+- An absolute stop ‖Π − X̂‖ ≤ 10⁻⁶ only helps interior points; outside the hull ‖x‖ never reaches 10⁻⁶.
+- The `j in S` exit can fire with a residual gap after round-off. My earlier warm start failed exactly this way (KKT violation 1.25·10⁻², §7.3), which is why the KKT check exists.
+- `wtest.py` keeps the gap test. A8's production version must keep both the test and the fallback.
+
+**Condition (b): form the returned matrix as Σ w_s v_s from the stored vertices, and assert w ≥ 0 and |Σw − 1| ≤ 10⁻¹² on return.**
+- Not x + X̂: that form adds round-off of order 10⁻¹⁶‖X̂‖ outside the hull.
+- The assertion makes membership checkable in the run log.
+
+**Interior accuracy:** with the 10⁻⁶ stop, the returned point is within 10⁻⁶‖X₀‖ of X̂ (the exact projection is X̂ itself). The trajectory difference is bounded by α·‖meas − V_ref‖·10⁻⁶ per tick, which is negligible.
+
+### 12.2 Were my reported results affected?
+**No reported number is affected by the crash or by the warm-start restart.**
+
+**My code (`wolfe.py`) on 30 random interior points of the frozen 613-vertex hull** (`t_wint.py`):
+- 0 failures; median 17 ms, max 290 ms;
+- ‖Π(X) − X‖ ≤ 3.5·10⁻¹⁶.
+
+I did not reproduce A8's crash case (not available to me).
+
+**Where my runs projected:**
+- **Interior or near-interior points**, once per run at initialisation:
+  - library members (`sim2.py` PSB; MV feeders SB);
+  - the Chebyshev centre;
+  - X₀.
+
+  Any crash there would have aborted the run before it started. **All runs completed** (`runK2_*.log`, `yr_*.log`: "done"; 0 non-finite runs).
+- **Per tick, only true X** (U2 and the B0-arm diagnostic). These are **exterior at every tick** (δ_out > 10⁻⁶ in 100 % of the 527,040 year minutes, §7.8).
+- IMM mixtures of projected members are in 𝓗 by convexity and were not projected.
+
+**The warm-start restart** returns the cold, KKT-verified exact projection, so values are identical; only timing changed. My timings were not used for any budget.
+
+**Residual risk:** the 500-iteration cap could truncate an exterior projection silently. The returned point is still in 𝓗, so the certificate holds. The reported δ_out would then be an over-estimate, which is conservative. I did not instrument the cap count.

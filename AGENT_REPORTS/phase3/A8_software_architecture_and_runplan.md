@@ -6,6 +6,7 @@
 | Date | 2026-12-18 (v1); **2026-12-22 (v2: urban timing, rulings applied)** |
 | Task | v1: P3-T05; FR1-8 (A8-S1…S6, A7-c3/c4), prompt `AGENT_REPORTS/_prompts/2026-12-18_phase3_wave2.md`. v2: prompt `AGENT_REPORTS/_prompts/2026-12-22_FR_B6_and_A8_timing.md` (A8), plus D-016 (FR addendum, B-6) |
 | Status | **v2 COMPLETE, with one BLOCKER (I-A8-6).** Under the frozen exact Wolfe projection, any estimate inside the hull is very expensive to project. On `case33bw`, IMM (B6) then costs 310 CPU-s per simulated day, about 940× the 0.33 s/day v1 assumed for its cost class. As frozen, the core is not 124.9 CPU-h. Fixes and costs are in §7.5. Urban-ii timing is in §7.4 (timing only). |
+| v3 (2026-12-22, I-042) | **Blocker resolved in closed loop**, with conditions (§7.6). Prompt `AGENT_REPORTS/_prompts/2026-12-22_A8_projection_fix.md`. Core re-costed: **135.9 CPU-h (central) / 167.1 (conservative N3)** against the 150 cap. MV-rural is not re-timed because its hull is not declared final. |
 | Rulings applied in v2 | FR R4 (arm sets, 124.9 CPU-h core), R5 (draws, MV-mix), R7 (spawn-safe, resumable runner), D-014 (WSL2), D-015 (33-ii-T5 exploratory; urban-ii entry on ring 288), D-016 (urban-ii conditional, outside the cap, 70 CPU-h ceiling). Sections superseded by them are marked **[SUPERSEDED v2]**. |
 | Blindness (v2) | I read `FR_phase3_interim_rulings.md`, `FR_blind_rulings_I039_I040.md` (incl. the addendum), `A1_preregistration_v2.md` §A5–§A6 only, `A7_G_screen.md`, and A5's `code/wolfe.py`. I opened **no** other A5 output (neither the scratchpad nor the report). My urban scripts compute and print **no** control cost, ceiling, violation count or arm comparison. |
 | Pilot folder | `/tmp/claude-0/s/127954732872/scratchpad/a8p3/` (scratchpad only; no repo code, no git) |
@@ -137,7 +138,7 @@ for t in ticks:
   - plant voltage warm start;
   - the commanded q;
   - estimator state (all arrays declared in `budget()`);
-  - the projection's active set;
+  - the projection's active set **and its weights (S, w)** [v3: with the warm-started tolerance the projection is path-dependent, so bit-identical resume needs both];
   - metric accumulators;
   - tick index.
   The files are written to a temporary name and then renamed atomically. Exogenous, noise and dither streams are regenerated from the seed tree, so no RNG state is stored. A restarted run resumes from the last valid checkpoint.
@@ -444,6 +445,8 @@ Path: `results/<prereg_sha8>/<cell>/<draw>/<seed>/<arm>/`. There are three tiers
 
 ### 7.5 BLOCKER I-A8-6: exact Wolfe cost on hull-interior estimates [MEASURED; `b6.jsonl`, `winterior.jsonl`]
 
+> **v3 update: resolved for feasibility; see §7.6.** The fix (warm start from (S, w), absolute stop at 1e-6·‖X₀‖, active set never emptied) gives IMM 0.85–1.14 CPU-s/day in closed loop, against 335. Trajectories agree with the exact projection to ≤ 1.1·10⁻⁶. The core re-costs to 135.9 CPU-h (central) / 167.1 (conservative). The text below is the v2 diagnosis.
+
 | Case | Vertices | Cost |
 |---|---|---|
 | Exterior points, cold (s = 0.05–0.5 ‖X₀‖) | 217 / 613 | 0.1–0.6 / 0.4–1.9 ms |
@@ -472,6 +475,63 @@ Path: `results/<prereg_sha8>/<cell>/<draw>/<seed>/<arm>/`. There are three tiers
   2. **An interior fast path for all arms:** an LP or warm-started membership test with an absolute tolerance, then Wolfe only for points outside. This is needed if learners converge inside 𝓗.
   3. A5 fixes the empty-active-set crash and adds an absolute tolerance in `wolfe.py`, and reruns its KKT unit test **on interior points too**. The current 150-point test uses exterior points.
 - **Until then:** the v2 matrix numbers are conditional on option 1 (or an equivalent). The re-budget checkpoint (1 seed × 7 days, every arm, frozen 𝒱) is mandatory before the freeze.
+
+### 7.6 v3: projection fix (I-042) reviewed, implemented and confirmed in closed loop [MEASURED; `wpatch/wolfe2.py`, `test_wolfe2.json`, `fix7d.jsonl`, `cmp_traj.py`, `budget_fix.txt`]
+
+**(a) Review of the orchestrator's argument and `pilot_code/orch/wtest.py`.**
+- **Diagnosis: correct.** In A5's code the warm start keeps S but not w, and the stopping test is relative to ‖x‖. Both are confirmed by the closed-loop numbers below.
+- **"The returned matrix is in 𝓗 whatever the tolerance": correct, with one condition.** The output must be formed as Σ w_k V_k with w ≥ 0 and Σw = 1. A5's code and `wtest.py` return x + y, which equals Σ w V_k only up to rounding of Σw. My version returns w·V[S] directly.
+- The tolerance then affects only accuracy, at most abst, by the projection inequality ‖p − Π‖² ≤ ‖p − X̂‖² − ‖Π − X̂‖².
+- **Four defects in `wtest.py`, fixed in my copy:**
+  1. The tolerance is in raw units. That is about X₀-normalised on A5's 10-MVA set (‖X₀‖ = 1.06), but 60× looser on a feeder in p.u./MVAr (urban ‖X₀‖ = 0.0159). Mine uses abst = 1e-6·‖X₀‖₂.
+  2. The ratio test can divide 0/0 (w = a = 0) and give NaN weights.
+  3. Hitting `itmax` is silent. Mine counts it, retries cold and keeps the in-hull point.
+  4. Path dependence (see the checkpoint bullet in §2.1).
+- **Two consequences to freeze (A5/A1):**
+  1. A1 v2 §A5's KKT unit test (≤ 1e-8) holds only for points farther than abst from 𝓗. Points within abst are tested by ‖Π̂ − X̂‖ ≤ abst.
+  2. Certificate computations (δ_out, ρ̄_need) must use the **tight** solver (abst = 0), not the run-time setting.
+
+**(b) Unit tests** (`test_wolfe2.json`; A5's frozen 613-vertex `case33bw` set and my 217-vertex urban proxy):
+- **Interior** (convex combinations of 2, 10 or 40 vertices; 180 points): returned point within ≤ 1.0·10⁻⁶ ‖X₀‖ of X̂; weights valid; 0 failures. Cold: 1.3–16 ms median.
+- **Boundary:** every vertex returns itself (distance 0). Re-projecting 90 projected points moves them ≤ 1.0·10⁻⁶.
+- **Exterior** (90 points at s = 0.01–0.5 ‖X₀‖):
+  - tight mode agrees with A5's exact Wolfe to ≤ 2.1·10⁻¹⁶;
+  - KKT certificate ≤ 5.6·10⁻¹⁴;
+  - CLARABEL differs by up to 9.5·10⁻⁵, but that is CLARABEL's own inaccuracy at these scales (it warned).
+- **The A5 crash case is reproduced** (urban, interior k = 2, case 0). It is fixed: distance 9.8·10⁻⁷, 0 failures.
+
+**(c) Closed loop, `case33bw`, 7 days, A5's frozen 613-vertex set, the fix applied to every arm with no library-arm path** (CPU-s per simulated day; one process, 1 BLAS thread, shared host):
+
+| Arm | A5 original | Fix, abst 1e-12 | **Fix, abst 1e-6** | Trajectory agreement, fix 1e-6 vs exact |
+|---|---|---|---|---|
+| B0 | 0.251 | 0.200 | **0.204** | identical (0.0) |
+| B2 IV-RLS | 0.940 | 0.438 | **0.425** | ≤ 1.8·10⁻¹⁵ Q_max; X̃ ≤ 3.8·10⁻¹⁵ ‖X₀‖ (vs A5 original) |
+| B6 IMM (interior) | **335.2** (1 d) | 3.153 | **0.845** (7 d); 1.143 (1 d) | vs fix-1e-12 (7 d): ≤ 1.1·10⁻⁶ Q_max, X̃ ≤ 1.0·10⁻⁶ ‖X₀‖; vs A5 original (1 d): ≤ 7.9·10⁻⁷ Q_max, 1.1·10⁻⁶ ‖X₀‖ |
+| U2 | 1.707 | 1.074 | **1.474** | ≤ 4.2·10⁻¹⁵ Q_max; X̃ ≤ 5.9·10⁻¹⁴ ‖X₀‖ |
+
+- **Projection failures: 0 in all runs.** B6 is about 300–400× faster than A5's original.
+- Differences stay at the tolerance over 10,080 ticks; they do not accumulate (the OFO contracts).
+- Run-to-run CPU time varies by about ±30 % on the shared host (U2 1.07 vs 1.47). The budget uses the maximum measured value.
+
+**(d) Core re-cost against the 150 CPU-h cap** (`budget_fix.py` → `budget_fix.txt`):
+- **MV-rural is not included.** `a5p3/VMV_mvr_x2.npy` exists, but A1 v2 still lists SLOT-A5-7 (the MV-rural vertex set and certificate) as open, and no decision record freezes it. I asked nobody, and I did not open A5's report. MV-mix (24.0) and TP-2 (6.6) are therefore carried from FR R4, which used v1 FISTA-proxy classes. **Re-time them once SLOT-A5-7 closes.**
+
+| | 33-ii | 33-iii | 33-i | MV-mix (carried) | TP-1 | TP-2 (carried) | V | **Core** |
+|---|---|---|---|---|---|---|---|---|
+| FR R4 (v1 classes) | 47.1 | 24.9 | 12.6 | 24.0 | 9.6 | 6.6 | 0.1 | 124.9 |
+| **Central** (N3/B9/B10/N0–N2 = B2 + 0.30 s/day) | 50.2 | 30.2 | 16.0 | 24.0 | 8.8 | 6.6 | 0.1 | **135.9 ≤ 150** |
+| Conservative (those arms project like IMM: B6 + 0.30) | 72.1 | 33.8 | 18.2 | 24.0 | 12.3 | 6.6 | 0.1 | **167.1 > 150** |
+
+- **Central case:**
+  - secondary 1 (unprojected B2 + N3) fits: **139.6**;
+  - secondary 2 (a_d = 0.20) would take it to 155.6, over the cap; so would the probe run.
+  - The escalation reserve is 14.1 CPU-h.
+- **Conservative case:** ladder steps 3–4 apply, because this is a core overrun (R4):
+  - tuning 32 → 16 trials gives about 157.6;
+  - MV-mix at 6 months gives **about 145.6 ≤ 150**, with no secondaries [ANALYSIS].
+- **Decision point:** which case holds is known only once A6's arms are implemented. Check it at the 7-day re-budget checkpoint (every arm, frozen 𝒱, `case33bw` + MV-rural) before the freeze.
+
+**Status of I-042:** resolved for feasibility in closed loop. A5 must ratify the implementation (A5 owns `wolfe.py`), the abst = 1e-6·‖X₀‖ setting, and the KKT-test wording.
 
 ## 8. What runs where [PROPOSED; v2 updated]
 
@@ -520,6 +580,8 @@ Path: `results/<prereg_sha8>/<cell>/<draw>/<seed>/<arm>/`. There are three tiers
 - **I-A8-5 (secondaries compete).** a_d = 0.20 (S1) and the probe-cost runs (S2/S2') do not all fit in the cap together. FR should rank them; I recommend S1 first.
 
 - **I-A8-6 (v2, BLOCKER, measured).** Exact Wolfe on hull-interior estimates costs 5–215 ms per tick, and `case33bw` IMM costs about 31 CPU-h per one-year run. As frozen, the core matrix is infeasible. Fix options are in §7.5 and need A5/FR rulings.
+- **I-A8-6/7 status (v3):** feasibility resolved by the fix (§7.6). B6 runs at 0.85–1.14 CPU-s/day, with 0 failures and agreement with the exact projection to ≤ 1.1·10⁻⁶. A5's ratification is pending.
+- **I-A8-10 (v3).** The core re-costs to 135.9 CPU-h (central) or 167.1 (conservative). MV-rural is not re-timed (SLOT-A5-7 open).
 - **I-A8-7 (v2, measured).** A5's `wolfe.py` crashed (IndexError, empty active set) on 1 of 30 interior points. Its KKT unit test covers exterior points only.
 - **I-A8-8 (v2, analysis).** Even with the B6 membership certificate, exact Wolfe on 613 vertices raises the `case33bw` cost classes (B2 +34 %, U2 ×4.8 vs the v1 proxy). The core then re-costs to about 151 CPU-h (MV-mix not re-timed), so the ruled 124.9 needs re-confirmation at the re-budget checkpoint.
 - **I-A8-9 (v2).** The urban hull used here is my 217-vertex proxy. Urban-ii costs scale with A5's frozen |𝒱|, so they must be re-timed once it exists.

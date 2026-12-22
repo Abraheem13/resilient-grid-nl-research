@@ -1,0 +1,2 @@
+gs5_comm 264 jobs; rho_bar 0.25 alpha_bar 0.15 V_ref 1.025 droop screen {'droop_ref': np.float64(0.5172628198549079), 'droop_tight': np.float64(0.5467445528356063)}
+done 246 s

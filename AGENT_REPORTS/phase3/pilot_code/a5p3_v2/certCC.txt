@@ -1,0 +1,15 @@
+|H| = 613; sigma_H = 2.1186; vertex-pair lambda_min = -0.1122 (rho_bar_need 0.1122)
+margin lemma with delta_out = 0.0051: lambda bound shift 0.0108
+   rho_bar 0.15 alpha_bar 0.1: vertex-pair contraction 0.99810; truth within delta: lambda+rho >= 0.0270, contraction <= 0.99918 PASS
+   rho_bar 0.2 alpha_bar 0.1: vertex-pair contraction 0.99311; truth within delta: lambda+rho >= 0.0770, contraction <= 0.99419 PASS
+   rho_bar 0.2 alpha_bar 0.15: vertex-pair contraction 0.99148; truth within delta: lambda+rho >= 0.0770, contraction <= 0.99310 PASS
+   rho_bar 0.25 alpha_bar 0.1: vertex-pair contraction 0.98812; truth within delta: lambda+rho >= 0.1270, contraction <= 0.98920 PASS
+   rho_bar 0.25 alpha_bar 0.15: vertex-pair contraction 0.98403; truth within delta: lambda+rho >= 0.1270, contraction <= 0.98565 PASS
+   rho_bar 0.25 alpha_bar 0.2: vertex-pair contraction 0.98167; truth within delta: lambda+rho >= 0.1270, contraction <= 0.98384 PASS
+margin lemma with delta_out = 0.0449: lambda bound shift 0.0951
+   rho_bar 0.15 alpha_bar 0.1: vertex-pair contraction 0.99810; truth within delta: lambda+rho >= -0.0573, contraction <= 1.00761 FAIL
+   rho_bar 0.2 alpha_bar 0.1: vertex-pair contraction 0.99311; truth within delta: lambda+rho >= -0.0073, contraction <= 1.00262 FAIL
+   rho_bar 0.2 alpha_bar 0.15: vertex-pair contraction 0.99148; truth within delta: lambda+rho >= -0.0073, contraction <= 1.00575 FAIL
+   rho_bar 0.25 alpha_bar 0.1: vertex-pair contraction 0.98812; truth within delta: lambda+rho >= 0.0427, contraction <= 0.99764 PASS
+   rho_bar 0.25 alpha_bar 0.15: vertex-pair contraction 0.98403; truth within delta: lambda+rho >= 0.0427, contraction <= 0.99830 PASS
+   rho_bar 0.25 alpha_bar 0.2: vertex-pair contraction 0.98167; truth within delta: lambda+rho >= 0.0427, contraction <= 1.00070 FAIL

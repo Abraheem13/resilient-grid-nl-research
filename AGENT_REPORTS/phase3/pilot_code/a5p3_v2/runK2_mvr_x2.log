@@ -1,0 +1,2 @@
+mvr_x2 2304 jobs; rho_bar 0.25 alpha_bar 0.15 V_ref 1.025 droop screen {'droop_ref': np.float64(0.4998927198407893), 'droop_tight': np.float64(0.49978544089395904)}
+done 1727 s

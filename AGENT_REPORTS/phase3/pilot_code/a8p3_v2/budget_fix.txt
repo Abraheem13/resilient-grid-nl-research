@@ -1,0 +1,29 @@
+case33bw per-day CPU s (fix, abst 1e-6): {'B0': 0.204, 'B2': 0.425, 'B6': 1.143, 'U2': 1.474} setup s/run 8.6
+
+[N3 central: 0.725 s/day]
+  33-ii                              50.2   [FR R4: 47.1]
+  33-iii                             30.2   [FR R4: 24.9]
+  33-i                               16.0   [FR R4: 12.6]
+  MV-mix (carried, not re-timed)     24.0   [FR R4: 24.0]
+  TP-1                                8.8   [FR R4: 9.6]
+  TP-2 (carried)                      6.6   [FR R4: 6.6]
+  V                                   0.1   [FR R4: 0.1]
+  CORE                              135.9   [124.9]  cap 150: OK
+  S1 unprojected B2+N3, 33-ii, 3 draws     +  3.6 ->  139.6 
+  S2 a_d 0.20, 33-iii, R, 3 draws          + 16.0 ->  155.6 (over 150)
+  S3 no-dither probe, 33-ii, 3 draws       + 10.2 ->  165.8 (over 150)
+  escalation reserve (one predicted-null cell rerun with F, 3 draws): 14.1
+
+[N3 conservative: 1.443 s/day]
+  33-ii                              72.1   [FR R4: 47.1]
+  33-iii                             33.8   [FR R4: 24.9]
+  33-i                               18.2   [FR R4: 12.6]
+  MV-mix (carried, not re-timed)     24.0   [FR R4: 24.0]
+  TP-1                               12.3   [FR R4: 9.6]
+  TP-2 (carried)                      6.6   [FR R4: 6.6]
+  V                                   0.1   [FR R4: 0.1]
+  CORE                              167.1   [124.9]  cap 150: OVER
+  S1 unprojected B2+N3, 33-ii, 3 draws     +  5.8 ->  172.9 (over 150)
+  S2 a_d 0.20, 33-iii, R, 3 draws          + 18.2 ->  191.1 (over 150)
+  S3 no-dither probe, 33-ii, 3 draws       + 10.2 ->  201.3 (over 150)
+  escalation reserve (one predicted-null cell rerun with F, 3 draws): 25.1

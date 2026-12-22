@@ -1,0 +1,4 @@
+U2 arm, every minute: n=527040; delta_out max 0.0132 p99.9 0.0083 p99 0.0059 median 0.00137; frac > 1e-6: 1.000; frac > 0.01: 0.0001
+B0 arm, every 15 min: n=35136; delta_out max 0.0108 p99.9 0.0081 p99 0.0059 median 0.00138; frac > 1e-6: 1.000; frac > 0.01: 0.0001
+worst minute: day 146 minute 777
+done 1165 s

@@ -1,0 +1,2 @@
+gs5_urban 360 jobs; rho_bar 0.25 alpha_bar 0.15 V_ref 1.025 droop screen {'droop_ref': np.float64(0.4997641113243147), 'droop_tight': np.float64(0.4995282226499613)}
+done 472 s

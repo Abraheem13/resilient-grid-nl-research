@@ -1,0 +1,80 @@
+file ../resK2_gs5_urban_rb0.25_ab0.15.pkl; rho 0.0001 alpha 591.1280; windows 360; nonfinite runs 0
+
+=== family (ii), first seed, all configs: n=264 windows; Jnc mean 0.0018; VM/window no-control 0.00; DU2 hull exit (U2 arm, W) max 0.0019 median 0.00007; B0-arm exit max 0.0000
+   nocontrol     J/Jnc % mean 100.000 p90 100.000 max 100.000  VM/window  0.000  Q-sat share 0.00
+   droop_ref     J/Jnc % mean 100.000 p90 100.000 max 100.000  VM/window  0.000  Q-sat share 0.00
+   droop_tight   J/Jnc % mean  97.714 p90  99.181 max  99.816  VM/window  0.000  Q-sat share 0.00
+   B0_X0         J/Jnc % mean  41.700 p90  52.197 max 124.982  VM/window  0.000  Q-sat share 0.00
+   cheb_centre   J/Jnc % mean  41.956 p90  50.824 max 121.010  VM/window  0.000  Q-sat share 0.00
+   lib_ML        J/Jnc % mean  41.620 p90  50.707 max 120.791  VM/window  0.000  Q-sat share 0.00
+   IMM           J/Jnc % mean  41.653 p90  51.835 max 124.182  VM/window  0.000  Q-sat share 0.00
+   oracle_bank   J/Jnc % mean  41.588 p90  50.276 max 122.800  VM/window  0.000  Q-sat share 0.00
+   delayed_bank  J/Jnc % mean  41.600 p90  50.443 max 125.626  VM/window  0.000  Q-sat share 0.00
+   U2_proj       J/Jnc % mean  41.581 p90  50.273 max 122.742  VM/window  0.000  Q-sat share 0.00
+   trueX_raw     J/Jnc % mean  41.581 p90  50.273 max 122.737  VM/window  0.000  Q-sat share 0.00
+   ratio-of-sums J_exc (sum J - sum J_orc)/sum Jnc, %: B0_X0 0.091, cheb_centre 0.420, lib_ML 0.062, IMM 0.061, U2_proj -0.002, delayed_bank 0.002, droop_ref 64.127, droop_tight 61.172
+   STEP1 ceiling lib_ML - oracle_bank: mean   0.031 p90   0.488 max   1.657 [CI -0.006, 0.061]; frac>=0.5: 0.09; dVM mean 0.000 max 0
+   STEP1 ceiling lib_ML - U2_proj: mean   0.038 p90   0.498 max   1.666 [CI -0.000, 0.068]; frac>=0.5: 0.10; dVM mean 0.000 max 0
+   best label-free identifier (lib_ML) - oracle_bank: mean   0.031 p90   0.488 max   1.657 [CI -0.004, 0.062]
+   B0_X0        - oracle_bank : dJ mean   0.111 p90   0.179 max   3.037 [CI -0.000, 0.323]; dVM mean 0.000 [max 0]
+   B0_X0        - IMM         : dJ mean   0.047 p90   0.159 max   0.894 [CI 0.012, 0.110]; dVM mean 0.000 [max 0]
+   B0_X0        - lib_ML      : dJ mean   0.080 p90   0.816 max   4.191 [CI -0.061, 0.331]; dVM mean 0.000 [max 0]
+   delayed_bank - oracle_bank : dJ mean   0.012 p90   0.000 max   2.826 [CI -0.001, 0.037]; dVM mean 0.000 [max 0]
+   droop_ref    - B0_X0       : dJ mean  58.300 p90  67.364 max  68.950 [CI 56.930, 59.389]; dVM mean 0.000 [max 0]
+   droop_tight  - B0_X0       : dJ mean  56.015 p90  63.914 max  65.213 [CI 54.743, 57.062]; dVM mean 0.000 [max 0]
+   nocontrol    - B0_X0       : dJ mean  58.300 p90  67.364 max  68.950 [CI 56.858, 59.386]; dVM mean 0.000 [max 0]
+   trueX_raw    - U2_proj     : dJ mean   0.000 p90   0.000 max   0.012 [CI -0.000, 0.000]; dVM mean 0.000 [max 0]
+
+=== II ring288 windows, 5 seeds: n=120 windows; Jnc mean 0.0016; VM/window no-control 0.00; DU2 hull exit (U2 arm, W) max 0.0013 median 0.00017; B0-arm exit max 0.0000
+   nocontrol     J/Jnc % mean 100.000 p90 100.000 max 100.000  VM/window  0.000  Q-sat share 0.00
+   droop_ref     J/Jnc % mean 100.000 p90 100.000 max 100.000  VM/window  0.000  Q-sat share 0.00
+   droop_tight   J/Jnc % mean  97.803 p90  99.088 max  99.942  VM/window  0.000  Q-sat share 0.00
+   B0_X0         J/Jnc % mean  47.016 p90  61.389 max 134.496  VM/window  0.000  Q-sat share 0.00
+   cheb_centre   J/Jnc % mean  45.510 p90  58.017 max 125.399  VM/window  0.000  Q-sat share 0.00
+   lib_ML        J/Jnc % mean  45.597 p90  58.253 max 124.444  VM/window  0.000  Q-sat share 0.00
+   IMM           J/Jnc % mean  46.634 p90  60.608 max 132.653  VM/window  0.000  Q-sat share 0.00
+   oracle_bank   J/Jnc % mean  45.513 p90  57.004 max 124.518  VM/window  0.000  Q-sat share 0.00
+   delayed_bank  J/Jnc % mean  45.633 p90  57.782 max 127.157  VM/window  0.000  Q-sat share 0.00
+   U2_proj       J/Jnc % mean  45.501 p90  56.987 max 124.447  VM/window  0.000  Q-sat share 0.00
+   trueX_raw     J/Jnc % mean  45.501 p90  56.986 max 124.448  VM/window  0.000  Q-sat share 0.00
+   ratio-of-sums J_exc (sum J - sum J_orc)/sum Jnc, %: B0_X0 1.239, cheb_centre 0.141, lib_ML 0.071, IMM 0.949, U2_proj -0.007, delayed_bank 0.120, droop_ref 61.640, droop_tight 58.845
+   STEP1 ceiling cheb_centre - oracle_bank: mean  -0.002 p90   0.569 max   1.197 [CI -0.225, 0.173]; frac>=0.5: 0.11; dVM mean 0.000 max 0
+   STEP1 ceiling cheb_centre - U2_proj: mean   0.009 p90   0.577 max   1.210 [CI -0.196, 0.179]; frac>=0.5: 0.11; dVM mean 0.000 max 0
+   best label-free identifier (lib_ML) - oracle_bank: mean   0.084 p90   0.781 max   3.013 [CI -0.050, 0.242]
+   B0_X0        - oracle_bank : dJ mean   1.504 p90   3.182 max   9.979 [CI 1.106, 1.931]; dVM mean 0.000 [max 0]
+   B0_X0        - IMM         : dJ mean   0.382 p90   0.801 max   1.843 [CI 0.276, 0.503]; dVM mean 0.000 [max 0]
+   B0_X0        - lib_ML      : dJ mean   1.419 p90   2.939 max  10.052 [CI 1.027, 1.850]; dVM mean 0.000 [max 0]
+   delayed_bank - oracle_bank : dJ mean   0.120 p90   0.654 max   2.826 [CI 0.037, 0.198]; dVM mean 0.000 [max 0]
+   droop_ref    - B0_X0       : dJ mean  52.984 p90  68.319 max  69.150 [CI 44.373, 59.775]; dVM mean 0.000 [max 0]
+   droop_tight  - B0_X0       : dJ mean  50.787 p90  64.393 max  66.217 [CI 42.243, 57.209]; dVM mean 0.000 [max 0]
+   nocontrol    - B0_X0       : dJ mean  52.984 p90  68.319 max  69.150 [CI 44.890, 60.054]; dVM mean 0.000 [max 0]
+   trueX_raw    - U2_proj     : dJ mean   0.000 p90   0.001 max   0.005 [CI -0.000, 0.000]; dVM mean 0.000 [max 0]
+   RUN-TO-RUN (24 windows x 5 seeds; oracle_bank row = SD of J/Jnc itself): B0_X0: seed-SD J_exc 1.232 %, VM 0.000; IMM: seed-SD J_exc 1.110 %, VM 0.000; lib_ML: seed-SD J_exc 0.737 %, VM 0.000; oracle_bank: seed-SD J_exc 1.631 %, VM 0.000; U2_proj: seed-SD J_exc 0.004 %, VM 0.000
+   paired IMM-B0 seed-SD 0.153 %; between-window SD of the IMM excess 0.769 %
+
+=== family (ii) all windows incl. extra seeds: n=360 windows; Jnc mean 0.0018; VM/window no-control 0.00; DU2 hull exit (U2 arm, W) max 0.0019 median 0.00009; B0-arm exit max 0.0000
+   nocontrol     J/Jnc % mean 100.000 p90 100.000 max 100.000  VM/window  0.000  Q-sat share 0.00
+   droop_ref     J/Jnc % mean 100.000 p90 100.000 max 100.000  VM/window  0.000  Q-sat share 0.00
+   droop_tight   J/Jnc % mean  97.734 p90  99.178 max  99.942  VM/window  0.000  Q-sat share 0.00
+   B0_X0         J/Jnc % mean  43.127 p90  56.791 max 134.496  VM/window  0.000  Q-sat share 0.00
+   cheb_centre   J/Jnc % mean  42.899 p90  55.173 max 125.399  VM/window  0.000  Q-sat share 0.00
+   lib_ML        J/Jnc % mean  42.681 p90  54.676 max 124.444  VM/window  0.000  Q-sat share 0.00
+   IMM           J/Jnc % mean  42.989 p90  56.602 max 132.653  VM/window  0.000  Q-sat share 0.00
+   oracle_bank   J/Jnc % mean  42.622 p90  54.145 max 124.518  VM/window  0.000  Q-sat share 0.00
+   delayed_bank  J/Jnc % mean  42.662 p90  55.190 max 127.157  VM/window  0.000  Q-sat share 0.00
+   U2_proj       J/Jnc % mean  42.614 p90  54.137 max 124.447  VM/window  0.000  Q-sat share 0.00
+   trueX_raw     J/Jnc % mean  42.614 p90  54.137 max 124.448  VM/window  0.000  Q-sat share 0.00
+   ratio-of-sums J_exc (sum J - sum J_orc)/sum Jnc, %: B0_X0 0.377, cheb_centre 0.353, lib_ML 0.067, IMM 0.283, U2_proj -0.004, delayed_bank 0.034, droop_ref 63.517, droop_tight 60.599
+   STEP1 ceiling lib_ML - oracle_bank: mean   0.059 p90   0.516 max   3.013 [CI 0.032, 0.075]; frac>=0.5: 0.11; dVM mean 0.000 max 0
+   STEP1 ceiling lib_ML - U2_proj: mean   0.067 p90   0.524 max   3.043 [CI 0.036, 0.085]; frac>=0.5: 0.11; dVM mean 0.000 max 0
+   best label-free identifier (lib_ML) - oracle_bank: mean   0.059 p90   0.516 max   3.013 [CI 0.031, 0.075]
+   B0_X0        - oracle_bank : dJ mean   0.505 p90   1.876 max   9.979 [CI -0.000, 0.983]; dVM mean 0.000 [max 0]
+   B0_X0        - IMM         : dJ mean   0.138 p90   0.434 max   1.843 [CI 0.012, 0.255]; dVM mean 0.000 [max 0]
+   B0_X0        - lib_ML      : dJ mean   0.446 p90   1.638 max  10.052 [CI -0.060, 0.914]; dVM mean 0.000 [max 0]
+   delayed_bank - oracle_bank : dJ mean   0.040 p90   0.240 max   2.826 [CI -0.001, 0.078]; dVM mean 0.000 [max 0]
+   droop_ref    - B0_X0       : dJ mean  56.873 p90  67.457 max  69.150 [CI 54.912, 59.363]; dVM mean 0.000 [max 0]
+   droop_tight  - B0_X0       : dJ mean  54.607 p90  64.086 max  66.217 [CI 52.671, 57.072]; dVM mean 0.000 [max 0]
+   nocontrol    - B0_X0       : dJ mean  56.873 p90  67.457 max  69.150 [CI 54.920, 59.386]; dVM mean 0.000 [max 0]
+   trueX_raw    - U2_proj     : dJ mean   0.000 p90   0.000 max   0.012 [CI 0.000, 0.000]; dVM mean 0.000 [max 0]
+   RUN-TO-RUN (24 windows x 5 seeds; oracle_bank row = SD of J/Jnc itself): B0_X0: seed-SD J_exc 1.232 %, VM 0.000; IMM: seed-SD J_exc 1.110 %, VM 0.000; lib_ML: seed-SD J_exc 0.737 %, VM 0.000; oracle_bank: seed-SD J_exc 1.631 %, VM 0.000; U2_proj: seed-SD J_exc 0.004 %, VM 0.000
+   paired IMM-B0 seed-SD 0.153 %; between-window SD of the IMM excess 0.769 %

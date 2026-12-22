@@ -1,0 +1,2 @@
+C x truth samples: lambda_min min main -0.1169 hold-out -0.1166; rho_bar=0.2 alpha_bar=0.1: contraction main 0.99351 hold-out 0.99346
+C x truth samples: lambda_min min main -0.1169 hold-out -0.1166; rho_bar=0.2 alpha_bar=0.15: contraction main 0.99196 hold-out 0.99188

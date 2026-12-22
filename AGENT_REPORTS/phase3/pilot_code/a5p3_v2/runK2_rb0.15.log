@@ -1,0 +1,2 @@
+888 jobs; rho 0.1697 alpha 0.0884 rho_bar 0.150 alpha_bar 0.100 a_d 0.10; HO [np.str_('R f10 c33'), np.str_('R f15 c35'), np.str_('R f17 c32'), np.str_('R f25 c36'), np.str_('R f5 c32'), np.str_('R f6 c34'), np.str_('R f7 c34')]
+done in 3724 s

@@ -1,0 +1,7 @@
+main (34 cfg x 24 d x 4 h x 5 q-modes): n=16320 max 0.0631 p99 0.0356 p90 0.0141 median 0.0009; frac inside (<1e-9) 0.000
+    q=0             max 0.0033 median 0.0002
+    q=+Qmax         max 0.0031 median 0.0003
+    q=-Qmax         max 0.0091 median 0.0004
+    q random        max 0.0420 median 0.0053
+    q sign corners  max 0.0631 median 0.0121
+hold-out (4000 random cfg/day/minute/q): n=4000 max 0.0649 p99 0.0446 p90 0.0237 median 0.0084; frac inside (<1e-9) 0.000
