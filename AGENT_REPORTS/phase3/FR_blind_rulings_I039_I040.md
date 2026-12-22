@@ -71,3 +71,47 @@ From A5's report v1 I know the 33-ii per-topology ceilings (T5 0.93 %) and the 3
 - **F1** holds only confirmatory admitted cells, with Holm applied across them.
 - **Any K2 result is quoted with its denominator**, e.g. "in 1 of 15 screened cells, resting on one configuration of 11". It is scoped to that cell and never generalised to a feeder class.
 - **Insert in §A10.3 and the abstract template:** "Cells were admitted by pre-registered gates; results are reported for all 15 cells; an admitted-cell result is conditional on the gate and is not evidence about unscreened feeders."
+
+---
+
+## Addendum (2026-12-22, 10:45 UTC): B-6, the urban-ii budget if it is admitted (blind)
+
+**What I have seen.**
+- A1 v2 §A6.4: bus-count cost proxies only. Cost figures: 47.0 / 69.8 CPU-h; core after the ladder 146.9 / 167.3.
+- Everything listed in the disclosure above.
+- I have seen **no urban-ii G2 value**. I did not open A5's scratchpad or A5's report §9 onwards.
+- Nothing below depends on the size of the urban-ii ceiling. Admission itself follows the frozen test (§A4.4, Q-2).
+
+**(b) Draws: 5 × 10 seeds** (R5 logic), replacing R2's "3 draws for an admitted screen cell".
+- **Reason:** if admitted, urban-ii is the only confirmatory (F1) cell, and its windows are driven by switching events. My R5 check gave a 3-draw hierarchical bootstrap coverage of 0.79 at s_u = 1. R2's 3-draw rule was written before R5, for cost.
+- **Design:** set R + B7 (11 arms). **6-month episode**: each of the 11 configurations is switched on 12 days per draw, 06:00–24:00. Entry and contrast unit = the ring-288 windows; the family is reported alongside.
+- This costs 2.5 draw-years instead of 3, so it is cheaper than A1's 3 × 12 months.
+- **TP-3 tuning stays at 32 trials.**
+
+**(a) Fifth step.** None falls on the core. The unconditional core stays 124.9 CPU-h plus the R4 secondaries, as planned (≤ 146.9).
+
+urban-ii is a **conditional cell funded outside the core cap**, from the workstation reserve, with a hard ceiling of **70 CPU-h** (tuning included, measured by A8). If the measured cost exceeds the ceiling, apply urban-ii's own steps in this order:
+1. U2 refreshed every 15 ticks.
+2. 3 draws × 6 months, with stratified conditional inference, declared.
+3. If still above 70 CPU-h: urban-ii is **not run** and is reported as "admitted, not run (compute)".
+
+**B7 is never dropped.** It costs ≈ 1–2 CPU-h, and FR §6.2 forbids a claim on an operator-labelled family without it.
+
+**(c) Who pays.** Cutting tuning or MV-mix on other cells to fund urban-ii is **not acceptable**.
+- Halving tuning weakens the comparators in the very matrix where a win is tested. That is the cut most likely to manufacture a win.
+- Cutting MV-mix weakens the external-validity null that carries the headline.
+- urban-ii therefore bears its own cost. The A8 ladder steps 3–4 apply only to an overrun of the unconditional core.
+- **Insert in §A6.3–A6.4:** "An admitted gate cell is funded outside the 150 CPU-h core cap from the workstation reserve (ceiling 70 CPU-h incl. tuning); it never triggers cuts in other cells; its own reduction order is U2/15 → 3 draws → not run (reported)."
+
+**(d) If F1 stays empty, the core is still justified as planned. No reallocation.**
+- C-O2R's headline is the pre-registered null (D-009). That headline needs every planned cell:
+  - TOST in every cell;
+  - VM non-inferiority;
+  - the F4 classical value-of-information contrasts;
+  - the safety pair;
+  - the F3 mechanism ablation and KR-4 in 33-ii;
+  - exploratory T5.
+- Reallocating after F1 is known to be empty would adapt the design to the gates' outcome.
+- The abstract then states that no cell was eligible for a confirmatory NL win.
+
+**HOD status: PENDING HOD APPROVAL.**
