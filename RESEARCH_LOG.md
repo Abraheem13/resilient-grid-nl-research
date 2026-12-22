@@ -58,4 +58,5 @@
 - Gate 3, A5: APPROVE WITH CONDITIONS (C1, C2, C6). A5 confirmed A3's reading of Picallo 2022 from the source. C1 (clipping) sent to FR before any re-run.
 - Gate 3, A8: APPROVE WITH CONDITIONS (C1–C5). All five reviews in: 5 × approve with conditions. FR Gate 3 decision requested before any D-018 re-run value exists.
 - **Gate 3 PASS WITH CONDITIONS** (D-019). Phase 4 opened on branch phase-4; no learning arm may be tuned or produce outcomes before the freeze.
-- Pre-registration v2.3 written (all accepted Gate 3 edits; 21 re-run slot labels open). Orchestrator check: rulings and ban list present; A1's note that (0.25, 0.10) is not in A5's grid is resolved, since it is in twoset_grid.log (contraction 0.98852). A6 started on the estimators; A5's D-018 re-run still computing, no value seen.
+- Pre-registration v2.3 written (all accepted Gate 3 edits; 20 re-run slots open). Orchestrator check: rulings and ban list present; A1's note that (0.25, 0.10) is not in A5's grid is resolved, since it is in twoset_grid.log (contraction 0.98852). A6 started on the estimators; A5's D-018 re-run still computing, no value seen.
+- I-053 closed: simulated year is 366 days (A7 addendum); wording corrected in v2.3, no result affected.

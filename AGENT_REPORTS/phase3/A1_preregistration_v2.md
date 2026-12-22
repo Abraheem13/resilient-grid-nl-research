@@ -114,8 +114,8 @@ The six SimBench LV feeders are **excluded a priori**: they have 0 open line swi
 - **Sub-15-min variability (synthetic):** load ±3 % OU (15 min), PV ±10 % OU (5 min) (A7 §3.5).
 - **Voltage band (declared, unsourced):** 0.95–1.05 p.u. Not changed after the G2 results (A5 §4.4).
 - **33-ii switching schedule** [PROPOSED, A1; **ratified at Gate 3** (A5, A7 with C4, A10; D-019); mirrors A5's G2 (ii) design (A5 §3.3) so that the G2 re-run and the K2 runs share conditions (A5's G2 windows start at 05:00 from q = 0, immaterial at τ ≤ 1 h); A8 implements it in `schedules.py`]: per schedule draw, each of T1–T5 is assigned to 24 days of the simulated year (**120 distinct days, drawn without replacement**, assignment and days drawn from the draw's schedule stream) [A7 C4]; the network switches from base to T_k at 06:00 and returns to base at 24:00. The W = 2 h post-switch window starts at 06:00. Every entry is tagged first-occurrence or repeat.
-- **33-iii event process** (declared, swept; no cited reliability source, X4): fault events at λ_ev = 12 per simulated year (primary; {4, 24} supplementary); faulted line uniform over the admissible configurations; restoration-to-repair dwell **D_r = 2 h primary** (24 h supplementary); after repair, return to the base topology. **Onsets [A7 C1, text as given]:** "Exactly λ_ev events per draw-year (fixed count). Onset minutes are drawn uniformly without replacement from the 525,600 minutes of the simulated year, from the draw's schedule stream. An onset whose interval [t, t + max(W, D_r)] overlaps an earlier event's interval is redrawn. The G2 used four fixed onsets (08, 12, 17, 20 h); K2 uses the uniform rule, so night events (low PV, low value) are included and the K2-condition ceiling is expected to be below the G2 value."
-- **MV-mix event and switch process** [PROPOSED, A1 v2.2; **ratified at Gate 3 with A7 C1, C2, C5** (D-019)]: the same event process (**λ_ev = 12 per year**, kept by FR Gate 3 item 4; D_r = 2 h; onsets as above) over its 87 admissible configurations, and the §A4.3 switching rule over its 7 (ii) configurations (24 distinct days each, drawn without replacement). **Collisions [A7 C2, text as given]:** "(iii) onsets are drawn only from minutes of non-switch days (197 days); no fault occurs on a switch day. The 168 switch days are drawn without replacement. Everything else is family-(i) background, tagged as such." [A1 note, flagged for A7/A8: the 2016 profile year has 366 days (527,040 minutes, A5 §7.8), so the onset space and the non-switch day count (198) follow the profile-year length; the quoted 525,600 / 197 assume 365 days.] λ_ev = 24 stays a declared **supplementary** run (FR Gate 3 item 4; A6 C6's λ_ev = 36 and A10 C-4's 24 × 6 draws × 5 seeds are refused, with reasons recorded in I-049).
+- **33-iii event process** (declared, swept; no cited reliability source, X4): fault events at λ_ev = 12 per simulated year (primary; {4, 24} supplementary); faulted line uniform over the admissible configurations; restoration-to-repair dwell **D_r = 2 h primary** (24 h supplementary); after repair, return to the base topology. **Onsets [A7 C1, text as given, year length corrected by A7 (I-053)]:** "Exactly λ_ev events per draw-year (fixed count). Onset minutes are drawn uniformly without replacement from the 527,040 minutes of the simulated year (366 days, 2016 profile year), from the draw's schedule stream. An onset whose interval [t, t + max(W, D_r)] overlaps an earlier event's interval is redrawn. The G2 used four fixed onsets (08, 12, 17, 20 h); K2 uses the uniform rule, so night events (low PV, low value) are included and the K2-condition ceiling is expected to be below the G2 value."
+- **MV-mix event and switch process** [PROPOSED, A1 v2.2; **ratified at Gate 3 with A7 C1, C2, C5** (D-019)]: the same event process (**λ_ev = 12 per year**, kept by FR Gate 3 item 4; D_r = 2 h; onsets as above) over its 87 admissible configurations, and the §A4.3 switching rule over its 7 (ii) configurations (24 distinct days each, drawn without replacement). **Collisions [A7 C2, text as given, day count corrected by A7 (I-053)]:** "(iii) onsets are drawn only from minutes of non-switch days (198 days = 366 − 168); no fault occurs on a switch day. The 168 switch days are drawn without replacement. Everything else is family-(i) background, tagged as such." The simulated year is the 366-day 2016 profile year; counts and onset ranges refer to 366 days. λ_ev = 24 stays a declared **supplementary** run (FR Gate 3 item 4; A6 C6's λ_ev = 36 and A10 C-4's 24 × 6 draws × 5 seeds are refused, with reasons recorded in I-049).
 - **Label latency (R1, swept, not sourced):** **L ∈ {0 (= B7), 30 min, ∞}** primary. **L = 2 h is dropped from the primary**: with D_r = 2 h and W = 2 h a 2-h label arrives when the window ends and repair restores the base topology, so B8(2 h) ≡ B8(∞) on J_post. L = 2 h returns only with D_r = 24 h (supplementary). In 33-ii, B8 runs at L = 30 min only (R4).
 - **First vs repeat tag:** every event and every regime entry is tagged first-occurrence (FWT-type) or repeat (BWT-type) (A3 §3.3).
 
@@ -686,7 +686,7 @@ After freezing, any change to any file of the freeze package (§A17 C, including
 | B-7 | (a) ρ̄ ordering; (b) G2-HO strata; (c) ρ-dependent 33-ii code | **Closed at Gate 3:** (a) file times consistent (§A5); (b) disclosed (S-24); (c) coded "N-V (marginal …; ρ-dependent)" |
 | B-8 | MV-mix TOST power | **Closed (FR Gate 3 item 4):** "possibly inconclusive" accepted; λ_ev 12; MV null cites N-I |
 | B-9 | wolfe2 / MV re-time | **Closed:** wolfe2 v2 ratified (SHA `47963a60…`); MV-mix and TP-2 re-timed (A8 e4). **Open:** A5 ratification of wolfe3 (only if cut 3 is used), before the checkpoint |
-| B-10 | **New (v2.3):** simulated-year length in A7 C1/C2 (525,600 minutes, 197 non-switch days) vs the 366-day 2016 profile year (527,040 minutes) | A7 / A8 to confirm before schedule generation; a schedule detail, no value effect |
+| B-10 | **New (v2.3):** simulated-year length in A7 C1/C2 (525,600 minutes, 197 non-switch days) vs the 366-day 2016 profile year (527,040 minutes) | **RESOLVED 2026-12-22:** A7 confirmed 366 days (527,040 min; 198 days); §A4.3 corrected; no value affected (gate3/A7_addendum_year_length.md) |
 | B-11 | **New (v2.3):** HOD approval of D-013…D-019 | HOD |
 
 **C. Freeze package and mechanics [RULED: FR Gate 3 item 10; A6 C1, A8 C5 merged]**
@@ -838,7 +838,7 @@ Read the binding rulings, A10's review and every Phase 3 report named in the hea
 **v2.3 (Gate 3 conditions):** every FR Gate 3 ruling, the D-018 clipping ruling and every accepted reviewer edit are applied (§B2d); the refused items (A6 C6, A10 C-4, A10 C-3's seed cut) are recorded with FR's reasons. Banned phrases occur only inside the ban lists. **Open by design:** RERUN-1…20 (§A17 A.2), filled by rule from the D-018 re-run. **Readiness for the freeze:** blocked only by FR §1 (b) re-run values, (c) the 7-day checkpoint and ladder outcome, (d) the wolfe3 decision, and HOD approval.
 
 **Inconsistencies found in v2.3 work:**
-1. **Year length:** A7 C1/C2 (accepted as given) use 525,600 minutes and 197 non-switch days; the 2016 profile year has 366 days (527,040 minutes). Noted in §A4.3, raised as §A17 B-10.
+1. **Year length:** A7 C1/C2 (accepted as given) use 525,600 minutes and 197 non-switch days; the 2016 profile year has 366 days (527,040 minutes). Raised as §A17 B-10; **corrected in §A4.3 by A7's addendum (I-053)**.
 2. **33-iii unit CI:** A7 gives [0.032, 0.123] for the lib_ML unit value; A10 reports the point values only. The slot takes the re-run value, so nothing is chosen here.
 3. **(0.25, 0.10):** A10 says it passes; A5's printed grid does not list it. Quoted as A10's statement.
 4. **"τ ≤ W/2" (A10 C-8):** L2 τ is 64 min against W/2 = 60 min, so I wrote "≈ W/2".
@@ -857,13 +857,13 @@ Read the binding rulings, A10's review and every Phase 3 report named in the hea
 6. **R2 does not assign the VM non-inferiority tests to a Holm family**; I placed them in F2 [PROPOSED].
 
 ## Open questions
-1. A7/A8: B-10 (year length in the onset rule).
+1. ~~A7/A8: B-10 (year length in the onset rule).~~ Resolved (I-053).
 2. A5: wolfe3 ratification before the checkpoint, if cut 3 is used.
 3. A9: apply §A13 (null-reason and ρ̄ columns; no F1 rows; confirmatory-null abstract) and the symbol choices S-5…S-8, ID-3.
 
 ## What I could not do
 - (v2.3) Fill the RERUN slots: the D-018 re-run values are not yet available to me, and I did not open A5 §14 or A5's scratchpad.
-- (v2.3) Resolve the year-length detail in A7's accepted onset text (B-10); it is A7/A8's.
+- (v2.3) Year-length detail (B-10): resolved after v2.3 by A7 (I-053).
 - (v2.2, still true) Check TOST power for 33-i: no replicate variance exists for it.
 
 ## Sources consulted
