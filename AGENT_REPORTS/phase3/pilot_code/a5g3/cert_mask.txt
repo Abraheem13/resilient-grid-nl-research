@@ -1,0 +1,4 @@
+L1 vertex pairs x 64 clip masks at (rho_bar, alpha_bar) = (0.25, 0.15); 173s
+  all-ones mask (no clipping): lambda -0.1122, contraction 0.98403
+  worst mask by contraction: [0 0 0 1 0 1] -> 1.06576; min lambda over masks -0.6372 (mask [0 0 0 1 0 1])
+  masks with contraction >= 1: 56 of 64; rho_bar needed for lambda over all masks: 0.6372

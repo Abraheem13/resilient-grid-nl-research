@@ -1,0 +1,7 @@
+FINAL RESEARCHER — ruling on A5's Gate 3 condition C1 (I-051), needed before the full Gate 3 decision because one option requires a re-run. No re-run value exists yet; rule before it does.
+Problem: applied q = clip(q_c + dither, ±Q_max). When a channel clips, the certified contraction does not hold (56 of 64 clip patterns ≥ 1, worst 1.066). At the applied limit: 3–4 % of inverter-minutes in 33-ii, 13–14 % in 33-iii, 9 % in MV-rural (iii).
+ (a) Restrict the set-point to |q_c| ≤ (1 − a_d)·Q_max so the dither never clips; re-run every G2 ceiling at the frozen controller.
+ (b) Keep the design; state the gap and report clipped minutes (A5's recommendation).
+Orchestrator's view, for you to accept or reject: (a), because the approved title claims "Stability-Certified", the uncertified minutes concentrate after faults, and the re-run is about one hour of compute. Consider against it: 10 % less usable Q, possible effect on violation-minutes, and what box the droop baseline B1 and the unprojected secondary then get (the comparison must stay fair). For a_d = 0.20 say what box applies. Also say how PV-ramp minutes, when Q_max(t) falls below the set-point, are treated.
+Rule also: do eligibility codes follow the unchanged rule whatever the re-run gives? What if a cell becomes eligible?
+Write AGENT_REPORTS/phase3/gate3/FR_ruling_clipping.md (≤ 1 page, real clock time, what values you had seen). HOD status PENDING HOD APPROVAL. No git; edit no other file. Reply <100 words.

@@ -55,3 +55,4 @@
 - Gate 3, A7: APPROVE WITH CONDITIONS (C1–C3 block the freeze). Orchestrator recomputed C3 from A5's result file.
 - Gate 3, A10: APPROVE WITH CONDITIONS (C-1..C-5 block the freeze). 8 headline numbers reproduced by A10. Orchestrator reproduced the C-1 ratio-of-sums value (0.077) and the C-2 t-interval ([−0.209, 0.584]).
 - Gate 3, A6: APPROVE WITH CONDITIONS (C1–C4 block the freeze). All arms implementable. I-050 opened (tuning rule leans towards the null).
+- Gate 3, A5: APPROVE WITH CONDITIONS (C1, C2, C6). A5 confirmed A3's reading of Picallo 2022 from the source. C1 (clipping) sent to FR before any re-run.
