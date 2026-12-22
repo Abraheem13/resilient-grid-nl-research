@@ -53,3 +53,4 @@
 - A1 v2.2: all slots filled, null reasons coded per cell. D-017a corrects the orchestrator's statement on ρ. Gate 3 reviews opened (A5, A6, A7, A10; A8 after its timing).
 - 5-hour usage limit stopped A5, A6, A7, A8, A10 at about 11:43 UTC; resumed 18:10 UTC. No Gate 3 file had been written. I-045 opened from A8's unfinished budget output.
 - Gate 3, A7: APPROVE WITH CONDITIONS (C1–C3 block the freeze). Orchestrator recomputed C3 from A5's result file.
+- Gate 3, A10: APPROVE WITH CONDITIONS (C-1..C-5 block the freeze). 8 headline numbers reproduced by A10. Orchestrator reproduced the C-1 ratio-of-sums value (0.077) and the C-2 t-interval ([−0.209, 0.584]).

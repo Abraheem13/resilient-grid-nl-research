@@ -1,0 +1,8 @@
+example keys [np.str_('R f10 c33'), np.str_('R f10 c34'), np.str_('R f11 c33'), np.str_('R f12 c33'), np.str_('R f13 c33'), np.str_('R f13 c35')] seeds [200, 201]
+  R f6 c34: lib_ML 0.268  IMM 0.290  n=48
+  R f6 c32: lib_ML 0.228  IMM 0.262  n=48
+  R f5 c34: lib_ML 0.147  IMM 0.144  n=48
+  R f5 c32: lib_ML 0.142  IMM 0.183  n=48
+  R f7 c34: lib_ML 0.128  IMM 0.153  n=48
+  R f8 c34: lib_ML 0.105  IMM 0.208  n=48
+UNIT (np.float64(0.07150677207847898), np.float64(0.035318905190211934), np.str_('R f31 c35'), 48)

@@ -1,0 +1,15 @@
+/tmp/claude-0/s/127954732872/scratchpad/a5p3/resK2_mvr_x2_rb0.25_ab0.15.pkl rho 0.0001 alpha 470.5117 windows 2304 fams ['ii', 'iii'] seeds [100, 200]
+
+== MV (ii) seed 100: n=168 windows
+  B0_X0       -U1: per-window mean 0.027 [-0.002,0.061] (7 clusters); ratio-of-sums 0.005; median -0.000; dVM 0.000
+  cheb_centre -U1: per-window mean 5.403 [4.798,6.023] (7 clusters); ratio-of-sums 1.024; median 1.796; dVM 0.006
+  lib_ML      -U1: per-window mean 0.900 [0.722,1.060] (7 clusters); ratio-of-sums 0.139; median 0.317; dVM 0.000
+  IMM         -U1: per-window mean 0.088 [0.062,0.117] (7 clusters); ratio-of-sums 0.012; median 0.028; dVM 0.000
+  best NL (chosen after run): B0_X0
+
+== MV (iii): n=2136 windows
+  B0_X0       -U1: per-window mean 0.826 [0.360,1.389] (89 clusters); ratio-of-sums 0.617; median 0.000; dVM 0.000
+  cheb_centre -U1: per-window mean 8.715 [8.111,9.250] (89 clusters); ratio-of-sums 0.745; median 6.499; dVM 0.004
+  lib_ML      -U1: per-window mean 1.064 [0.987,1.140] (89 clusters); ratio-of-sums 0.105; median 0.354; dVM 0.000
+  IMM         -U1: per-window mean 0.389 [0.235,0.569] (89 clusters); ratio-of-sums 0.214; median 0.038; dVM 0.000
+  best NL (chosen after run): IMM

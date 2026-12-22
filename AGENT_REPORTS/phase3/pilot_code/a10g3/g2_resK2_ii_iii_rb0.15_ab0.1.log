@@ -1,0 +1,22 @@
+/tmp/claude-0/s/127954732872/scratchpad/a5p3/resK2_ii_iii_rb0.15_ab0.1.pkl rho 0.1697 alpha 0.0884 windows 888 fams ['ii', 'iii'] seeds [100, 101, 102, 103, 104, 200]
+
+== 33-ii family seed 100: n=120 windows
+  B0_X0       -U1: per-window mean 2.351 [0.241,5.664] (5 clusters); ratio-of-sums 1.098; median 1.189; dVM 0.000
+  cheb_centre -U1: per-window mean 1.494 [0.663,2.390] (5 clusters); ratio-of-sums 1.013; median 1.262; dVM 0.000
+  lib_ML      -U1: per-window mean 0.283 [0.008,0.804] (5 clusters); ratio-of-sums 0.107; median 0.024; dVM 0.000
+  IMM         -U1: per-window mean 0.282 [0.044,0.543] (5 clusters); ratio-of-sums 0.141; median 0.175; dVM 0.000
+  best NL (chosen after run): IMM
+
+== 33-ii-T5 all seeds: n=120 windows
+  B0_X0       -U1: per-window mean 8.950 [6.326,11.853] (24 clusters); ratio-of-sums 5.907; median 6.504; dVM 0.000
+  cheb_centre -U1: per-window mean 3.096 [2.344,3.900] (24 clusters); ratio-of-sums 2.234; median 2.677; dVM 0.000
+  lib_ML      -U1: per-window mean 1.259 [0.937,1.613] (24 clusters); ratio-of-sums 0.882; median 1.119; dVM 0.000
+  IMM         -U1: per-window mean 0.767 [0.531,1.033] (24 clusters); ratio-of-sums 0.508; median 0.550; dVM 0.000
+  best NL (chosen after run): IMM
+
+== 33-iii all: n=672 windows
+  B0_X0       -U1: per-window mean 0.469 [0.279,0.673] (28 clusters); ratio-of-sums 0.281; median 0.057; dVM 0.006
+  cheb_centre -U1: per-window mean 0.370 [0.191,0.551] (28 clusters); ratio-of-sums 0.167; median 0.090; dVM 0.001
+  lib_ML      -U1: per-window mean 0.031 [0.008,0.058] (28 clusters); ratio-of-sums 0.021; median 0.011; dVM 0.003
+  IMM         -U1: per-window mean 0.045 [0.004,0.084] (28 clusters); ratio-of-sums 0.010; median 0.002; dVM 0.001
+  best NL (chosen after run): lib_ML

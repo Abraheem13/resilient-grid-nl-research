@@ -1,0 +1,14 @@
+||X0||_2 (10-MVA pu) = 1.0636
+VC612 shape (612, 6, 6) max norm 2.1186297280560975
+|V|=613 sigma_H=2.1186 L1 lambda_min=-0.1122
+ rb 0.15 ab 0.1: L1 contraction 0.99810; tau=526 min; c^120=0.796
+ rb 0.2 ab 0.1: L1 contraction 0.99311; tau=145 min; c^120=0.436
+ rb 0.2 ab 0.15: L1 contraction 0.99148; tau=117 min; c^120=0.358
+ rb 0.25 ab 0.1: L1 contraction 0.98812; tau=84 min; c^120=0.238
+ rb 0.25 ab 0.15: L1 contraction 0.98403; tau=62 min; c^120=0.145
+ rb 0.2 ab 0.12: L1 contraction 0.99229; tau=129 min; c^120=0.395
+ rb 0.22 ab 0.15: L1 contraction 0.98850; tau=86 min; c^120=0.250
+nominal pair (0.25,0.15): 0.96219
+ L3 from A5 L2: rb 0.25 ab 0.15: lambda+rho >= 0.0685 contraction <= 0.99420
+ L3 from A5 L2: rb 0.2 ab 0.1: lambda+rho >= 0.0185 contraction <= 0.99997
+ L3 from A5 L2: rb 0.25 ab 0.1: lambda+rho >= 0.0685 
