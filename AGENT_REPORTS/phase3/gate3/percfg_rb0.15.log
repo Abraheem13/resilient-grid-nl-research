@@ -1,0 +1,14 @@
+family best NL lib_ML mean 0.03088003142385284
+R f6 c34     n= 24 ceil(family-best lib_ML) 0.224  ceil(per-config best lib_ML) 0.224
+R f6 c32     n= 24 ceil(family-best lib_ML) 0.215  ceil(per-config best lib_ML) 0.215
+R f7 c34     n= 24 ceil(family-best lib_ML) 0.142  ceil(per-config best lib_ML) 0.142
+R f31 c35    n= 24 ceil(family-best lib_ML) 0.088  ceil(per-config best IMM) 0.042
+R f13 c35    n= 24 ceil(family-best lib_ML) 0.072  ceil(per-config best lib_ML) 0.072
+R f5 c32     n= 24 ceil(family-best lib_ML) 0.071  ceil(per-config best lib_ML) 0.071
+R f5 c34     n= 24 ceil(family-best lib_ML) 0.058  ceil(per-config best lib_ML) 0.058
+R f14 c35    n= 24 ceil(family-best lib_ML) 0.043  ceil(per-config best IMM) 0.024
+R f31 c35 B0_X0        mean 1.680 [day x time cluster CI 0.784, 2.761] p90 5.577 n 24
+R f31 c35 cheb_centre  mean 0.465 [day x time cluster CI 0.249, 0.715] p90 1.288 n 24
+R f31 c35 lib_ML       mean 0.088 [day x time cluster CI 0.039, 0.151] p90 0.235 n 24
+R f31 c35 IMM          mean 0.042 [day x time cluster CI 0.020, 0.065] p90 0.125 n 24
+R f31 c35 delayed_bank-oracle mean 0.524

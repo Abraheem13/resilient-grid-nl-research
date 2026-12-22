@@ -52,3 +52,4 @@
 - A5 complete (§7–§13). MV-rural ×2 K2-condition re-run: (ii) 0.027%, (iii) 0.389% [0.236, 0.567]; orchestrator matched both to an3_mvr_x2.txt. Verdict unchanged (G1 inactive, mean < floor), but I-043 opened: the (iii) null rests on identifiability, not on proven negligible value.
 - A1 v2.2: all slots filled, null reasons coded per cell. D-017a corrects the orchestrator's statement on ρ. Gate 3 reviews opened (A5, A6, A7, A10; A8 after its timing).
 - 5-hour usage limit stopped A5, A6, A7, A8, A10 at about 11:43 UTC; resumed 18:10 UTC. No Gate 3 file had been written. I-045 opened from A8's unfinished budget output.
+- Gate 3, A7: APPROVE WITH CONDITIONS (C1–C3 block the freeze). Orchestrator recomputed C3 from A5's result file.
