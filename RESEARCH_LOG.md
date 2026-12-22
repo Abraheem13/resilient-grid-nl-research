@@ -41,3 +41,4 @@
 ## 2026-12-22 — Phase 3 wave 3
 - Weekly usage limit stopped A5, A1, A3 on 2026-12-19; resumed 2026-12-22. WSL2 approved (D-014).
 - A3 (R6): Picallo 2022 (arXiv 2110.00954v5) and Ortmann 2020 (arXiv 1910.03384v5) read in full; publisher versions refused (HTTP 403). Picallo's analysis assumes contraction with the true sensitivity and treats estimate error as an additive term; Ortmann gives no theorem. Positioning texts drafted with [SLOT-A5]. Orchestrator check: Crossref records of the three DOIs match title/venue/year; the content readings were not re-derived.
+- A1: pre-registration v2 written; all FR R1–R7 edits applied; only A5 slots 1–5 open. Orchestrator check: win/tie margins, Holm families, arm sets and 124.9 CPU-h match the FR rulings. New I-039 (K0 hull wording).

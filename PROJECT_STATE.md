@@ -70,5 +70,5 @@
 | P3-T03 | A3 | Master bibliography; Lopez-Paz & Ranzato protocol metrics; positioning table | Gate 1/2 | P0 | COMPLETE (pending Gate 3 review) | AGENT_REPORTS/phase3/A3_bibliography_and_protocol.md + CSV | FR1-2, FR1-3 | A4, A10 |
 | P3-T04 | A6 | Method specification: all estimators incl. NL design point (M1, M2) and Tier-1 twins; matched-budget accounting | T01–T02 | P0 | COMPLETE (placeholders ρ̄, α, Δ_K2, floor pending A5) | AGENT_REPORTS/phase3/A6_method_specification.md | FR1-4, FR1-7 | A5, A10 |
 | P3-T05 | A8 | Software architecture, repo layout, AC solver validation plan, run-matrix ≤ 150 CPU-h | T01–T02 | P0 | COMPLETE (core matrix 130 CPU-h) | AGENT_REPORTS/phase3/A8_software_architecture_and_runplan.md | FR1-8 | A7, A10 |
-| P3-T06 | A1 | Pre-registration document (frozen items FR1-4); A5 + A7 ratify; SHA-256 | T01–T05 | P0 | DRAFT (~70%) | AGENT_REPORTS/phase3/A1_preregistration_draft.md | FR1-4 | All |
+| P3-T06 | A1 | Pre-registration document (frozen items FR1-4); A5 + A7 ratify; SHA-256 | T01–T05 | P0 | v2 (~80%, slots pending A5) | AGENT_REPORTS/phase3/A1_preregistration_v2.md | FR1-4 | All |
 | P3-T07 | All + FR | Gate 3 review and decision | T06 | P0 | NOT STARTED | APPROVAL_GATES.md | — | FR |
