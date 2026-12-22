@@ -1,0 +1,37 @@
+case33bw 613: |V|=613 affine dim 36/36; sigma_H 2.1186; smallest singular values [0.00057856 0.00048827 0.00017138]; asym max ||X-X^T||/||X|| 4.865e-02
+MV-rural x2 874: |V|=874 affine dim 36/36; sigma_H 1.9950; smallest singular values [4.26228529e-07 3.60756954e-07 3.27497866e-07]; asym max ||X-X^T||/||X|| 1.583e-02
+MV truth norms (check normalisation): median 1.0002662834276557
+
+case33bw: truth exterior frac (d>1e-6) 1.000; d max 0.0574 median 0.0045
+  truth + noise ||E||2=0.002: exterior frac 1.000; median d 0.0053
+  truth + noise ||E||2=0.01: exterior frac 1.000; median d 0.0103
+  truth + noise ||E||2=0.05: exterior frac 1.000; median d 0.0479
+  convex read-out k= 2 + noise 0.0: exterior frac 1.000; median d 0.0025
+  convex read-out k= 2 + noise 0.002: exterior frac 1.000; median d 0.0037
+  convex read-out k= 2 + noise 0.01: exterior frac 1.000; median d 0.0095
+  convex read-out k= 8 + noise 0.0: exterior frac 1.000; median d 0.0011
+  convex read-out k= 8 + noise 0.002: exterior frac 1.000; median d 0.0020
+  convex read-out k= 8 + noise 0.01: exterior frac 1.000; median d 0.0086
+  convex read-out k=48 + noise 0.0: exterior frac 1.000; median d 0.0002
+  convex read-out k=48 + noise 0.002: exterior frac 1.000; median d 0.0014
+  convex read-out k=48 + noise 0.01: exterior frac 1.000; median d 0.0078
+  convex combination of 8 vertices (bank-type output): exterior frac 0.000
+  wolfe2 warm, exterior: truth path + AR(1) error 0.01: median 0.450 ms, p99 1.625, max 5.89; CPU-s/day 0.772; cap hits 0
+  wolfe2 warm, interior: drifting convex comb. of 8 vertices: median 0.179 ms, p99 4.324, max 14.95; CPU-s/day 0.571; cap hits 0
+
+MV-rural x2: truth exterior frac (d>1e-6) 1.000; d max 0.0116 median 0.0016
+  truth + noise ||E||2=0.002: exterior frac 1.000; median d 0.0024
+  truth + noise ||E||2=0.01: exterior frac 1.000; median d 0.0098
+  truth + noise ||E||2=0.05: exterior frac 1.000; median d 0.0477
+  convex read-out k= 2 + noise 0.0: exterior frac 1.000; median d 0.0009
+  convex read-out k= 2 + noise 0.002: exterior frac 1.000; median d 0.0021
+  convex read-out k= 2 + noise 0.01: exterior frac 1.000; median d 0.0094
+  convex read-out k= 8 + noise 0.0: exterior frac 1.000; median d 0.0005
+  convex read-out k= 8 + noise 0.002: exterior frac 1.000; median d 0.0019
+  convex read-out k= 8 + noise 0.01: exterior frac 1.000; median d 0.0094
+  convex read-out k=48 + noise 0.0: exterior frac 0.963; median d 0.0001
+  convex read-out k=48 + noise 0.002: exterior frac 1.000; median d 0.0017
+  convex read-out k=48 + noise 0.01: exterior frac 1.000; median d 0.0087
+  convex combination of 8 vertices (bank-type output): exterior frac 0.000
+  wolfe2 warm, exterior: truth path + AR(1) error 0.01: median 0.472 ms, p99 1.414, max 2.61; CPU-s/day 0.767; cap hits 0
+  wolfe2 warm, interior: drifting convex comb. of 8 vertices: median 0.162 ms, p99 0.994, max 9.44; CPU-s/day 0.313; cap hits 0

@@ -54,3 +54,4 @@
 - 5-hour usage limit stopped A5, A6, A7, A8, A10 at about 11:43 UTC; resumed 18:10 UTC. No Gate 3 file had been written. I-045 opened from A8's unfinished budget output.
 - Gate 3, A7: APPROVE WITH CONDITIONS (C1–C3 block the freeze). Orchestrator recomputed C3 from A5's result file.
 - Gate 3, A10: APPROVE WITH CONDITIONS (C-1..C-5 block the freeze). 8 headline numbers reproduced by A10. Orchestrator reproduced the C-1 ratio-of-sums value (0.077) and the C-2 t-interval ([−0.209, 0.584]).
+- Gate 3, A6: APPROVE WITH CONDITIONS (C1–C4 block the freeze). All arms implementable. I-050 opened (tuning rule leans towards the null).

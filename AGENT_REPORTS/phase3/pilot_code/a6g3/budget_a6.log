@@ -1,0 +1,14 @@
+mvrural CPU s/day: {'B0': 0.484, 'B2': 0.781, 'B6': 0.835, 'U2': 4.145, 'U2_15': 0.624} setup 20.0 s proj failures 0 KKT restarts 4
+case33bw CPU s/day: {'B0': 0.255, 'B2': 0.664, 'B6': 1.473, 'U2': 1.474} setup 8.6 s proj failures 0 KKT restarts 0
+
+[central: N3 = 0.964 (case33bw) / 1.081 (MV) s/day]  33-ii 64.5; 33-iii 37.4; 33-i 19.9; MV-mix 20.6; TP-1 10.9; TP-2 6.6; V 0.1  -> CORE 159.9 > 150
+  ladder 3 (tuning 32 -> 16): 151.1
+  ladder 4 (+ MV-mix 6 months): 141.6 <= 150
+
+[a6fast: N3 = 1.634 (case33bw) / 1.681 (MV) s/day]  33-ii 84.8; 33-iii 40.7; 33-i 21.9; MV-mix 22.4; TP-1 14.1; TP-2 7.1; V 0.1  -> CORE 191.2 > 150
+  ladder 3 (tuning 32 -> 16): 180.6
+  ladder 4 (+ MV-mix 6 months): 170.2 > 150
+
+[conservative: N3 = 1.773 (case33bw) / 1.135 (MV) s/day]  33-ii 89.1; 33-iii 41.5; 33-i 22.3; MV-mix 20.7; TP-1 14.8; TP-2 6.7; V 0.1  -> CORE 195.1 > 150
+  ladder 3 (tuning 32 -> 16): 184.4
+  ladder 4 (+ MV-mix 6 months): 174.8 > 150

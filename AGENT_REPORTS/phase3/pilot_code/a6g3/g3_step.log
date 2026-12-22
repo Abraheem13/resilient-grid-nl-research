@@ -1,0 +1,18 @@
+case33bw
+  error 0.01, per-tick move 1e-05: median 0.127 ms, p99 0.29; CPU-s/day 0.209; active set median 6; cap hits 0
+  error 0.01, per-tick move 0.0001: median 0.138 ms, p99 0.50; CPU-s/day 0.243; active set median 6; cap hits 0
+  error 0.01, per-tick move 0.001: median 0.257 ms, p99 1.07; CPU-s/day 0.452; active set median 8; cap hits 0
+  error 0.01, per-tick move 0.003: median 0.521 ms, p99 1.78; CPU-s/day 0.881; active set median 8; cap hits 0
+  error 0.05, per-tick move 0.003: median 0.191 ms, p99 0.55; CPU-s/day 0.317; active set median 7; cap hits 0
+  ||Pi(X+E) - Pi(X)||2 / ||E||2 at ||E||=0.005: median 0.482, max 0.726
+  ||Pi(X+E) - Pi(X)||2 / ||E||2 at ||E||=0.02: median 0.491, max 0.820
+  ||Pi(X+E) - Pi(X)||2 / ||E||2 at ||E||=0.05: median 0.454, max 0.725
+MV-rural x2
+  error 0.01, per-tick move 1e-05: median 0.144 ms, p99 0.28; CPU-s/day 0.231; active set median 4; cap hits 0
+  error 0.01, per-tick move 0.0001: median 0.151 ms, p99 0.34; CPU-s/day 0.251; active set median 7; cap hits 0
+  error 0.01, per-tick move 0.001: median 0.314 ms, p99 1.07; CPU-s/day 0.530; active set median 7; cap hits 0
+  error 0.01, per-tick move 0.003: median 0.520 ms, p99 1.41; CPU-s/day 0.832; active set median 7; cap hits 0
+  error 0.05, per-tick move 0.003: median 0.238 ms, p99 0.73; CPU-s/day 0.393; active set median 5; cap hits 0
+  ||Pi(X+E) - Pi(X)||2 / ||E||2 at ||E||=0.005: median 0.449, max 0.810
+  ||Pi(X+E) - Pi(X)||2 / ||E||2 at ||E||=0.02: median 0.384, max 0.677
+  ||Pi(X+E) - Pi(X)||2 / ||E||2 at ||E||=0.05: median 0.333, max 0.821
