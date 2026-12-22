@@ -3,9 +3,11 @@
 | Field | Value |
 |---|---|
 | Agent | A8, Software Engineering and Reproducibility Scientist |
-| Date | 2026-12-18 |
-| Task | P3-T05; FR1-8 (A8-S1…S6, A7-c3/c4). Prompt `AGENT_REPORTS/_prompts/2026-12-18_phase3_wave2.md`, section A8 |
-| Status | **COMPLETE**, with two inputs still open: A5 (G2 ceilings, Δ_K2) had not written its report when I finished, and FR has not ruled on KR-1. Neither changes the architecture. Cell C1 is costed as optional (§7). |
+| Date | 2026-12-18 (v1); **2026-12-22 (v2: urban timing, rulings applied)** |
+| Task | v1: P3-T05; FR1-8 (A8-S1…S6, A7-c3/c4), prompt `AGENT_REPORTS/_prompts/2026-12-18_phase3_wave2.md`. v2: prompt `AGENT_REPORTS/_prompts/2026-12-22_FR_B6_and_A8_timing.md` (A8), plus D-016 (FR addendum, B-6) |
+| Status | **v2 COMPLETE, with one BLOCKER (I-A8-6).** Under the frozen exact Wolfe projection, any estimate inside the hull is very expensive to project. On `case33bw`, IMM (B6) then costs 310 CPU-s per simulated day, about 940× the 0.33 s/day v1 assumed for its cost class. As frozen, the core is not 124.9 CPU-h. Fixes and costs are in §7.5. Urban-ii timing is in §7.4 (timing only). |
+| Rulings applied in v2 | FR R4 (arm sets, 124.9 CPU-h core), R5 (draws, MV-mix), R7 (spawn-safe, resumable runner), D-014 (WSL2), D-015 (33-ii-T5 exploratory; urban-ii entry on ring 288), D-016 (urban-ii conditional, outside the cap, 70 CPU-h ceiling). Sections superseded by them are marked **[SUPERSEDED v2]**. |
+| Blindness (v2) | I read `FR_phase3_interim_rulings.md`, `FR_blind_rulings_I039_I040.md` (incl. the addendum), `A1_preregistration_v2.md` §A5–§A6 only, `A7_G_screen.md`, and A5's `code/wolfe.py`. I opened **no** other A5 output (neither the scratchpad nor the report). My urban scripts compute and print **no** control cost, ceiling, violation count or arm comparison. |
 | Pilot folder | `/tmp/claude-0/s/127954732872/scratchpad/a8p3/` (scratchpad only; no repo code, no git) |
 
 **Tags.** [MEASURED] = output of my scripts in this session. [ANALYSIS] = my reasoning or arithmetic on measured inputs. [PROPOSED] = a design choice to freeze at Gate 3. [FACT] = taken from the named report or file.
@@ -14,6 +16,33 @@
 
 ## 0. Bottom line
 
+### 0.1 v2 (2026-12-22)
+1. **Urban timing, 7-day closed loop [MEASURED, CPU time, one process; `timing_urban_summary.txt`].**
+   - Setup: SimBench `1-MV-urban--0-sw`, PV ×6.791, DER rule (a), 150 buses, 12 configurations with daily switching, A5's exact Wolfe projection onto a 217-vertex proxy hull.
+   - CPU-s per simulated day: B0 0.64, B2 0.74, U2 every tick 8.47, U2 every 15 ticks 0.80, **B6 (IMM) 8.61**. B6's cost is almost all projection.
+2. **Urban-ii under D-016** (5 draws × 10 seeds × 11 arms, 6 months, TP-3 at 32 trials; tuning included):
+   - **72.4 CPU-h**, above the 70 CPU-h ceiling;
+   - after step 1 (U2 every 15 ticks): **53.0 CPU-h**, which fits;
+   - after step 2 (3 draws): 36.5 CPU-h.
+   - Under the conservative case (N3 projects like IMM): 97.5 → 78.2 → **54.0**, so it fits only after step 2.
+   - For the original task 1 matrix (3 or 5 draws × 10 seeds × 11 arms, U2 every tick): 48.1 / 72.4 CPU-h at 6 months, 83.7 / 131.7 CPU-h at 12 months.
+3. **BLOCKER I-A8-6 (exact Wolfe on hull-interior estimates) [MEASURED].**
+   - Wolfe's stopping test is relative to ‖x‖, and ‖x‖ goes to 0 for a point inside the hull. Wolfe then builds up to 37 atoms (6×6 + 1).
+   - On `case33bw` (613 vertices), IMM estimates are convex mixtures of bank members, so they sit inside the hull. They cost **215 ms per tick, i.e. 310.7 CPU-s per simulated day, or about 31 CPU-h per one-year run**.
+   - At that cost, the R4 `case33bw` cells re-cost to about 4,460 CPU-h.
+   - Separately, A5's `wolfe.py` **crashed** (IndexError, empty active set) on 1 of 30 interior test points.
+   - **Fix tested [MEASURED]:** certify membership from the arm's own convex weights over vertices of 𝒱, with the same KKT tolerance. B6 then costs 0.14 (`case33bw`) / 0.74 (urban) CPU-s per day.
+   - Even with that fix, the R4 core re-costs to **≈ 151 CPU-h**, not 124.9. This is because exact Wolfe on 613 vertices costs more than v1's FISTA proxy on 98 vertices (B2 0.66 vs 0.49 s/day, U2 2.12 vs 0.44). MV-rural is not re-timed, because its hull is not frozen.
+   - **A5 and FR must rule before the freeze (§7.5).**
+4. **Rulings applied:**
+   - R4 table and secondaries (§7.3);
+   - spawn-safe, resumable runner with per-run checkpoints (§2.1);
+   - exact Wolfe only, with FISTA removed (§2);
+   - `analysis_family` field, with 33-ii-T5 marked exploratory (§6);
+   - WSL2 primary and native Windows fallback (§4, §8);
+   - urban-ii as a conditional cell funded outside the cap (§7.4).
+
+### 0.2 v1 (2026-12-18), kept for the record
 1. **Episode cost, `case33bw`, IV-RLS with the hull projection every tick, 1 year at 1-min ticks [MEASURED]:**
    - 180 s for the closed loop plus 20 s of setup, so **3.3 CPU-min per one-year method-run**.
    - That is 0.49 s per simulated day. A 1-day run gives 0.48 s/day, so the cost scales linearly.
@@ -74,10 +103,12 @@ src/cvvbench/
   estimators/      base.py             # Estimator protocol + budget declaration (floats, flops/update, offline configs)
                    rls.py (B2 IV-RLS, B3 Amuda-type, B4 MFF-RLS)   banks.py (B5 Xu-type, B6 IMM, B7/B8 labelled, U1 oracle)
                    gp_keyed.py (B9)    meta_last_layer.py (B10)    nl_design.py (N0-N3, per A6)   truth.py (U2)
-  control/         projection.py (certified-set projection per A6/Prop. CERT; numba kernel)   ofo.py   droop.py (B1)
+  control/         projection.py (exact Wolfe min-norm point, A5 code/wolfe.py ported unchanged in logic + KKT test; NO FISTA; v2)
+                   membership.py (convex-weight membership certificate, only if A5/FR adopt it, §7.5)   ofo.py   droop.py (B1)
   protocol/        metrics.py (VM_W, VI_W, J_post, excess cost, T_eps, J_rev, J_mix, J_ss, estimator BWT/FWT; A1 §A9)
                    budget.py (matched-budget accounting, +/-5 % check vs N3)   stats.py (paired hierarchical bootstrap, Holm, TOST)
   runner/          seeds.py (SeedSequence tree, §4)   run_one.py   matrix.py (expands prereg/run_matrix.yaml)   manifest.py
+                   pool.py (spawn-safe process pool, §2.1)   checkpoint.py (per-run state snapshots, §2.1)
 configs/           feeders/*.yaml  methods/*.yaml (A6 hyper-parameter ranges)  tuning/*.yaml
 prereg/            preregistration.md  run_matrix.yaml  thresholds.yaml  SHA256SUMS     # hash recorded in DECISION_LOG (FR1-4)
 scripts/           validate_ac.py  tune.py  run_matrix.py  aggregate.py  figures/ (A9 set)  sil/ (plant server + controller client)
@@ -93,12 +124,28 @@ results/           .gitignore'd except results/<prereg_sha8>/MANIFEST.json; bulk
 for t in ticks:
     meas = plant.step(q_applied)                  # V at DER buses + noise, p_PV, applied q, dither: the same streams for all arms
     Xhat = est.update(obs_view(meas, arm))        # obs_view hides labels and truth unless the arm's declaration allows them (B7/B8/U1/U2)
-    Xc   = proj(Xhat)    # identity for arms whose estimate is a convex combination of hull vertices (B5, B6, B7, B8, U1)
+    Xc   = proj(Xhat)    # exact Wolfe for EVERY arm at every tick (A1 v2 §A5; no arm skips it by declaration) [v2]
     q_cmd = ofo.step(meas.v, q_cmd, Xc)           # fixed, learner-independent projected OFO (A6 spec)
     log.tick(...)                                 # §6
 ```
 
 - **Label-leak guard:** `test_no_label_leak.py` runs every label-free arm with the label and truth fields replaced by sentinels. It asserts that the trajectory is bit-identical. This enforces A1 §A7 item 4 mechanically.
+### 2.1 Runner: spawn-safe, resumable, per-run checkpoints (FR R7, D-014) [PROPOSED v2]
+- **Spawn-safe.** Every module runs under start method `spawn`: no lambdas, closures or module-level state computed in `__main__`. A worker receives only `(run_spec_path, env_pins)` and rebuilds everything from config files. Every entry point sits under `if __name__ == "__main__":`. `_env.py` sets the thread and BLAS pins in the parent's `os.environ` before numpy is imported, because spawn re-imports numpy before any initializer runs (FR R7 evidence). The pool is `concurrent.futures.ProcessPoolExecutor(mp_context=get_context("spawn"))` on every platform, so Linux and Windows run the same code path.
+- **Resumable at run level.** `matrix.py` skips any run whose `manifest.json` has `status = OK` and whose `run_id` matches the current config hash. Runs are claimed atomically by creating a lock file (`O_EXCL`); a stale lock older than 2× the run's expected CPU time is reclaimed.
+- **Per-run checkpoints.** Every 30 simulated days (43,200 ticks), `checkpoint.py` writes the following to `ckpt_<tick>.npz` with a SHA-256 sidecar:
+  - plant voltage warm start;
+  - the commanded q;
+  - estimator state (all arrays declared in `budget()`);
+  - the projection's active set;
+  - metric accumulators;
+  - tick index.
+  The files are written to a temporary name and then renamed atomically. Exogenous, noise and dither streams are regenerated from the seed tree, so no RNG state is stored. A restarted run resumes from the last valid checkpoint.
+  - `test_checkpoint.py` asserts that a run interrupted at a checkpoint and resumed is **bit-identical** (strict trajectory hash) to an uninterrupted run.
+  - Checkpoints are deleted once the run is `OK`.
+- **Storage hygiene (R7):** results and checkpoints go in a local, non-synced directory inside the WSL2 ext4 filesystem (not `/mnt/c`), excluded from real-time scanning. Power and sleep settings are fixed by the user.
+- **CI:** the smoke matrix runs with `spawn` on Linux (catches regressions without a Windows runner) and includes one kill-and-resume test.
+
 - **Projection guard (KR-5):** every tick checks that X_c is in the certified set, using the vertex-pair test or the hull weights. A breach stops the run and writes `status = CERT_BREACH`. Such runs are reported, never dropped.
 
 ---
@@ -157,6 +204,12 @@ Gate 1 had already shown that the BLAS thread count (1 vs 4) and numba presence 
 - CI and the workstation must reproduce it.
 - If the workstation CPU cannot run the Haswell kernel (it needs AVX2, which any recent x86 CPU has), or the hashes still differ, the fallback is a tolerance test: every pre-registered metric agrees to ≤ 1e-9 relative. The mismatch is then logged in `env.json`.
 
+**Platforms (D-014, FR R7) [v2].**
+- **Primary: WSL2 (Ubuntu) on the user's Windows workstation, with the same `uv.lock` as the container.** The container golden hashes must then reproduce (Linux wheels, `OPENBLAS_CORETYPE = Haswell`).
+- **Fallback: native Windows CPython 3.13**, with the same pins and per-platform golden hashes in `tests/golden/<platform>/`. Cross-platform acceptance is the ≤ 1e-9 relative tolerance test on every pre-registered metric, recorded in `env.json`. Bit-identity across operating systems is not required.
+- The WSL2 installation commands are given to the user at the start of Phase 5, and the user runs them (D-014).
+- [MEASURED v2] A repeated 7-day urban B2 run gave the identical strict hash (`2138945bb32d1b89`).
+
 **Seed tree.** All seeds come from `numpy.random.SeedSequence(entropy = ROOT, spawn_key = …)`. `ROOT` is a fixed integer frozen in `prereg/thresholds.yaml`.
 
 | Stream | spawn_key | Shared by |
@@ -204,10 +257,15 @@ Path: `results/<prereg_sha8>/<cell>/<draw>/<seed>/<arm>/`. There are three tiers
 
 | Tier | File | Content | Size per run |
 |---|---|---|---|
-| L0 | `manifest.json` | `run_id` (sha256 of the canonical config); prereg SHA-256; git commit; lock hash; `env.json` hash; feeder; cell; family; arm id; method-config hash and frozen hyper-parameters (from tuning); seed tuple; a_d; σ_n; L; λ_ev; D_r; horizon; Δt; host; CPU and wall time; status (`OK` / `CERT_BREACH` / `SOLVER_FAIL` / `OSCILLATION`); strict trajectory hash | ~2 kB |
+| L0 | `manifest.json` | `run_id` (sha256 of the canonical config); prereg SHA-256; git commit; lock hash; `env.json` hash; feeder; cell; family; arm id; method-config hash and frozen hyper-parameters (from tuning); seed tuple; a_d; σ_n; L; λ_ev; D_r; horizon; Δt; host; CPU and wall time; **`analysis_family` ∈ {F1-confirmatory, exploratory, predicted-null, reference}** and **`cell_role` ∈ {core, conditional (urban-ii), secondary, supplementary}** [v2, D-015/D-016]; status (`OK` / `CERT_BREACH` / `SOLVER_FAIL` / `OSCILLATION`); strict trajectory hash | ~2 kB |
 | L1 | `summary.json` | Every pre-registered per-run metric (A1 §A9): VM_W, VI_W, J_post, J_ss, J_rev, J_mix, estimator E_rev / BWT / FWT, compute per step (median and p99 wall per tick), budget counters (persistent floats, flops per tick, update calls, offline configurations), saturation fraction, projection-active fraction | ~5 kB |
-| L2 | `windows.parquet` + `hourly.parquet` (zstd) | One row per event or regime entry e: t_e, true regime, first/repeat tag, label-available time, per-window cost, VM, VI, T_ε inputs. Hourly aggregates (8,760 rows): mean cost, max\|V−1\|, violation integral, ‖X_c − X_true‖/‖X₀‖ (from 15-min truth checkpoints), projection distance | < 1 MB |
+| L2 | `windows.parquet` + `hourly.parquet` (zstd) | One row per event or regime entry e: t_e, true regime, first/repeat tag, **sub-cell tag (e.g. `33-ii-T5`, `urban-ii-ring288`) with its own `analysis_family`**, label-available time, per-window cost, VM, VI, T_ε inputs. Hourly aggregates (8,760 rows): mean cost, max\|V−1\|, violation integral, ‖X_c − X_true‖/‖X₀‖ (from 15-min truth checkpoints), projection distance | < 1 MB |
 | L3 | `trace.parquet` | Per-tick V at DER buses, q_cmd, q applied, dither, c(t), v(t). **Only for trace runs** (seed 0, draw 0, every arm and cell), for A9's time-series figures | ~15 MB |
+
+**Exploratory flag (D-015) [v2].** `aggregate.py` reads `analysis_family` from `prereg/run_matrix.yaml`, never from results.
+- Holm correction is applied **only** across F1-confirmatory contrasts.
+- Every table and figure row from an exploratory unit (33-ii-T5, OC-3) is labelled "exploratory".
+- `test_aggregate.py` fails if an exploratory unit enters the Holm family or a confirmatory table.
 
 **Paired quantities are computed in `aggregate.py`, never inside a run:**
 - excess cost over U1;
@@ -225,7 +283,7 @@ Path: `results/<prereg_sha8>/<cell>/<draw>/<seed>/<arm>/`. There are three tiers
 
 ## 7. Episode timing and the core run matrix (A8-S3; fills A1 [PENDING-A8])
 
-### 7.1 Representative episode [MEASURED, `episode_timing.py`, `timing_summary.txt`]
+### 7.1 Representative episode [MEASURED, `episode_timing.py`, `timing_summary.txt`] — **[SUPERSEDED v2 for projection cost: FISTA proxy; see §7.4–§7.5]**
 
 **Setup:**
 - AC plant: A7's validated fixed-point solver; 1-min ticks.
@@ -259,7 +317,7 @@ Path: `results/<prereg_sha8>/<cell>/<draw>/<seed>/<arm>/`. There are three tiers
 | heavy | B9, B10, N0–N3: learner + 0.30 s/day allowance [ANALYSIS; the GP proxy measured +0.16] | 5.0 | 10.8 |
 | true-X | U2 | 2.9 | 19.0 |
 
-### 7.2 Core matrix given G1 [PROPOSED; `budget3.py` → `budget3_setupfix.txt`; conservative version with 20 s setup in `budget3.txt`]
+### 7.2 Core matrix given G1 [PROPOSED; `budget3.py` → `budget3_setupfix.txt`; conservative version with 20 s setup in `budget3.txt`] — **[SUPERSEDED v2 by FR R4/R5, §7.3]**
 
 **Fixed settings:**
 - Every run is a one-year episode at 1-min ticks.
@@ -322,12 +380,105 @@ Path: `results/<prereg_sha8>/<cell>/<draw>/<seed>/<arm>/`. There are three tiers
 
 ---
 
-## 8. What runs where [PROPOSED]
+### 7.3 Ruled core matrix (FR R4/R5, D-015) [FACT: FR R4.2 table; adopted]
+
+| Cell | Arms | Draws × seeds | Episode | CPU-h (FR, v1 cost classes) | `analysis_family` |
+|---|---|---|---|---|---|
+| 33-ii | F (18), B8 at L = 30 min; N0–N2 ablation here only | 5 × 10 | 1 yr | 47.1 | predicted-null (family mean below the floor); **sub-cell 33-ii-T5 = exploratory (OC-3, D-015)** |
+| 33-iii | R + B7 + B8 at L ∈ {30 min, ∞} (13) | 5 × 10 | 1 yr | 24.9 | predicted-null |
+| 33-i | R (10) | 3 × 10 | 1 yr | 12.6 | predicted-null |
+| MV-mix (merged MV-rural ×2 year) | R, U2 every 15 ticks | 3 × 10 | 1 yr | 24.0 | predicted-null |
+| TP-1 / TP-2 tuning | 13 + 6 arms × 32 scrambled-Sobol trials × 3 tuning draws (ids ≥ 1000) × 30 d | — | 30 d | 9.6 + 6.6 | — |
+| V | AC validation, golden hashes | — | — | 0.1 | — |
+| **Core** | | | | **124.9** | |
+
+- Family (iv) (old C4) is deleted.
+- **Escalation** (predicted-null cell rerun with F if N3 beats all of R, ≈ 15.7 CPU-h) comes before every secondary.
+- **Secondaries, in order while ≤ 150:**
+  1. unprojected B2 and N3 in 33-ii, draws 0–2 (+4.1);
+  2. a_d = 0.20 in 33-iii, R, 3 draws (+12.6);
+  3. no-dither probe (B0, B5, B6, U1, U2) in 33-ii (+5.3) → 146.9.
+- **Re-budget ladder (core overrun only):**
+  1. drop the secondaries;
+  2. U2/15 on MV-mix (already applied);
+  3. tuning 32 → 16 trials;
+  4. MV-mix shortened to 6 months.
+- **Inference:** 5-draw cells use the hierarchical bootstrap plus a draw-level t check; 3-draw cells use the stratified bootstrap, conditional on the drawn schedules (R5).
+- **The 124.9 figure rests on v1's FISTA-proxy cost classes. §7.5 shows it does not hold under the frozen exact Wolfe projection.**
+
+### 7.4 Urban timing and the conditional urban-ii cell (D-016) [MEASURED timing only; `urban_timing.py`, `budget_urban.py`, `timing_urban_summary.txt`]
+
+**Method.** Same closed loop as §7.1, with these changes:
+- SimBench `1-MV-urban--0-sw`, s = 6.791, DER rule (a): buses 119, 120, 121, 125, 132, 134 (A7 G-screen); 150 buses.
+- 12 configurations (base + 11 (ii) branch exchanges), switched daily 06:00–24:00.
+- **A5's `wolfe.py` imported unchanged**, onto a 217-vertex hull that I built in A5's layout (configurations × load {0.2, 0.6, 1.0} × PV {0, rated} × common-mode q {−, 0, +}, plus X₀). This is a proxy; urban's frozen 𝒱 does not exist yet.
+- 7 days; one process; 1 BLAS thread; Haswell kernel; **CPU time**, because the container was shared with A5 (load ≈ 5).
+- Solver check: max |ΔV| = 5.0·10⁻¹⁴ p.u. against pandapower on all 12 configurations.
+- **No control cost, ceiling or arm comparison was computed.**
+
+| Arm (class) | CPU-s per simulated day | Per tick | Note |
+|---|---|---|---|
+| B0 (also B_nc/B1 without the projection; B5, B7, U1 assumed equal) | 0.641 | 0.45 ms | projection of a vertex: active set 1 |
+| B2 IV-RLS (B4 assumed equal) | 0.743 (repeat 0.754) | 0.52 ms | |
+| **B6 IMM** | **8.606** | 5.98 ms | **Wolfe 7.84 s/day: the estimate is inside the hull, active set median 17** |
+| B6 with the membership certificate (§7.5) | 0.736 | | |
+| U2 every tick | 8.465 | 5.88 ms | Jacobian 4.8 ms per call (150 buses) |
+| U2 every 15 ticks | 0.801 | | |
+| N3 | central: B2 + 0.30 = 1.05 [ANALYSIS]; conservative: = B6 | | not implemented yet |
+| Setup per run | 9.5–11.2 s | | includes building the vertex set |
+
+**Urban-ii cost (tuning TP-3 included; 182-day episode) [ANALYSIS on the measured rates]:**
+
+| Design | Central (N3 = B2 + 0.3) | Conservative (N3 = B6) | With B6 membership certificate (N3 central / conservative) |
+|---|---|---|---|
+| **D-016: 5 draws × 10 seeds × 11 arms (R + B7), 6 months, 32 trials, U2 every tick** | **72.4 (> 70)** | 97.5 (> 70) | 46.2 / 71.3 |
+| D-016 step 1: U2 every 15 ticks | **53.0 (≤ 70)** | 78.2 (> 70) | 26.8 / 52.0 |
+| D-016 step 2: + 3 draws | 36.5 | **54.0 (≤ 70)** | 18.3 / 35.8 |
+| Task 1 reference: 3 / 5 draws, 6 months, U2 every tick | 48.1 / 72.4 | 65.6 / 97.5 | 29.9 / 46.2 |
+| Task 1 reference: 3 / 5 draws, 12 months | 83.7 / 131.7 | 112.7 / 176.0 | 53.5 / 85.5 |
+
+- TP-3 (6 arms B1, B2, B4, B5, B6, N3 × 32 trials × 3 tuning draws × 30 d) costs 11.7 CPU-h in the central case, 17.7 conservative and 5.4 with the certificate.
+- **Reading [ANALYSIS]:** under D-016's own order, urban-ii fits the 70 CPU-h ceiling after **step 1** (central) or after **step 2** (conservative). It is "not run" in neither case.
+- These are container CPU-s with a proxy hull. A5's frozen urban 𝒱 may be larger, and Wolfe cost grows with |𝒱| (§7.5). **Re-time urban once 𝒱 is frozen.** Only the arithmetic changes, not D-016's rule.
+- Urban-ii runs only if admitted, outside the 150 cap, with `cell_role = conditional`.
+
+### 7.5 BLOCKER I-A8-6: exact Wolfe cost on hull-interior estimates [MEASURED; `b6.jsonl`, `winterior.jsonl`]
+
+| Case | Vertices | Cost |
+|---|---|---|
+| Exterior points, cold (s = 0.05–0.5 ‖X₀‖) | 217 / 613 | 0.1–0.6 / 0.4–1.9 ms |
+| Interior points (convex combinations of 2, 10 or 40 vertices), cold | 217 / 613 | median 5–6 / 17–57 ms; max 87 / 159 ms |
+| **`case33bw` B6 IMM in closed loop (warm start + KKT check)** | 613 | **215 ms per tick = 310.7 CPU-s/day ≈ 31 CPU-h per one-year run**; active set 37 = dim + 1 |
+| `case33bw` B6 with the membership certificate | 613 | 0.136 CPU-s/day |
+| `case33bw` B2 / U2 / B0 | 613 | 0.658 / 2.115 / 0.180 CPU-s/day (v1 FISTA classes: 0.492 / 0.44 / 0.232) |
+
+- **Cause [ANALYSIS].** In `wolfe.py` the stopping test is relative to ‖x‖. For a point inside conv(𝒱), x goes to 0, so the test is never met early, and Wolfe adds atoms up to dimension + 1 (37) with a least-squares solve each step. The warm-start KKT check then often forces a cold restart. Exterior points are cheap.
+- **Robustness defect [MEASURED].** A5's `wolfe.py` raised `IndexError` (the active set was emptied by the line search) on 1 of 30 interior urban test points.
+- A patched copy, `a8p3/wpatch/wolfe.py`, does three things:
+  - it adds an absolute floor ‖x‖ ≤ 1e-12·σ;
+  - it never empties the active set;
+  - it skips the KKT restart at x ≈ 0.
+- The patch had 0 failures and gave identical outputs on all other cases. It cuts the `case33bw` k = 2 interior cost from 36 to 4.7 ms, but **does not** fix the 37-atom cases (k = 10: 55 ms).
+- **I did not edit A5's file.**
+- **Consequence for the core [ANALYSIS; `budget_urban.txt`]:**
+  - Re-costing the three `case33bw` cells and TP-1 with the measured Wolfe classes gives **≈ 4,460 CPU-h** with plain Wolfe on B6. That is infeasible.
+  - With the membership certificate for B6 it gives **120.2 CPU-h** (FR's figure for the same items: 94.2). The core then becomes **≈ 150.9 CPU-h**, assuming MV-mix and TP-2 are unchanged (not re-timed: the MV-rural 𝒱 is SLOT-A5-7).
+  - That is just above the cap **before** secondaries, so ladder step 3 (tuning 32 → 16) would apply.
+  - A learner whose estimates settle **inside** the hull (N3, B9, B10, or B2 late in a visit) would hit the same cost. The central N3 figure assumes it does not.
+- **Options for A5 / FR (rule before the freeze) [PROPOSED]:**
+  1. **Membership certificate before Wolfe:** if the arm emits explicit convex weights over 𝒱 (B5, B6, B7, B8, U1) and they pass Σw = 1, w ≥ −1e-15 and ‖Σw·v − X̂‖ ≤ 1e-12, then Π_𝓗(X̂) = X̂ exactly.
+     - This is a computed certificate, not a declaration, so it is consistent with A1 v2 §A5 "no arm skips it by declaration".
+     - `test_projection.py` would assert that it agrees with Wolfe to ≤ 1e-12.
+  2. **An interior fast path for all arms:** an LP or warm-started membership test with an absolute tolerance, then Wolfe only for points outside. This is needed if learners converge inside 𝓗.
+  3. A5 fixes the empty-active-set crash and adds an absolute tolerance in `wolfe.py`, and reruns its KKT unit test **on interior points too**. The current 150-point test uses exterior points.
+- **Until then:** the v2 matrix numbers are conditional on option 1 (or an equivalent). The re-budget checkpoint (1 seed × 7 days, every arm, frozen 𝒱) is mandatory before the freeze.
+
+## 8. What runs where [PROPOSED; v2 updated]
 
 | Machine | Runs | Why |
 |---|---|---|
-| Container (4 vCPU, 15 GB, ~1.8 effective cores) | Development; unit tests; full AC validation; golden-hash generation; smoke matrix (every arm × every cell, 1 seed × 1 draw × 7 days ≈ 1 CPU-h [ANALYSIS]); re-budget checkpoint; aggregation and figures | Usage limits and session time make 72 h of wall time (the 130 CPU-h core at 1.8×) impractical |
-| User's workstation (CPU cores; RTX 5080 not needed) | Validation re-run on that machine; golden-hash check; tuning (T1, T2); core matrix; secondaries | Wall time is about 130 / (0.9 × P) h for P physical cores, e.g. about 18 h at P = 8 and about 9 h at P = 16 [ANALYSIS]. Its core count and speed are still unknown (OQ-4/U5). |
+| Container (4 vCPU, 15 GB, ~1.8 effective cores) | Development; unit tests; full AC validation; golden-hash generation; smoke matrix (every arm × every cell, 1 seed × 1 draw × 7 days ≈ 1 CPU-h [ANALYSIS]); re-budget checkpoint; aggregation and figures | Usage limits and session time make 72 h of wall time (the ≈ 125–151 CPU-h core at 1.8×) impractical. v2: the container is shared with A5, so all v2 timings are CPU time from one process |
+| User's workstation, **under WSL2 (D-014)**; native Windows as the fallback (RTX 5080 not needed) | Validation re-run; golden-hash check; tuning TP-1/TP-2 (and TP-3 if urban-ii is admitted); core matrix; secondaries; urban-ii (conditional, outside the cap, ≤ 70 CPU-h) | Wall time ≈ (core + urban-ii) / (0.9 × P) h. For example, (151 + 53) / (0.9 × 8) ≈ 28 h at P = 8 [ANALYSIS]. The core count is still unknown (U5). Resumable runner (§2.1), so the matrix can run in sessions. |
 | GitHub Actions CI | ruff, unit tests, case33bw validation, golden-hash smoke on push/PR; MV-rural validation nightly and on tags | About 10 min; the SimBench wheel is cached |
 | GPU | Only if A6's M2/B10 meta-training turns out to be a large neural network; at current sizes it is CPU-feasible (Gate 1) | — |
 
@@ -368,6 +519,11 @@ Path: `results/<prereg_sha8>/<cell>/<draw>/<seed>/<arm>/`. There are three tiers
   - Also, in an early pilot version, an unprojected IV-RLS estimate used between projections produced 30 violation-minutes in one MV-rural day. This is anecdotal; it supports projecting before every use.
 - **I-A8-5 (secondaries compete).** a_d = 0.20 (S1) and the probe-cost runs (S2/S2') do not all fit in the cap together. FR should rank them; I recommend S1 first.
 
+- **I-A8-6 (v2, BLOCKER, measured).** Exact Wolfe on hull-interior estimates costs 5–215 ms per tick, and `case33bw` IMM costs about 31 CPU-h per one-year run. As frozen, the core matrix is infeasible. Fix options are in §7.5 and need A5/FR rulings.
+- **I-A8-7 (v2, measured).** A5's `wolfe.py` crashed (IndexError, empty active set) on 1 of 30 interior points. Its KKT unit test covers exterior points only.
+- **I-A8-8 (v2, analysis).** Even with the B6 membership certificate, exact Wolfe on 613 vertices raises the `case33bw` cost classes (B2 +34 %, U2 ×4.8 vs the v1 proxy). The core then re-costs to about 151 CPU-h (MV-mix not re-timed), so the ruled 124.9 needs re-confirmation at the re-budget checkpoint.
+- **I-A8-9 (v2).** The urban hull used here is my 217-vertex proxy. Urban-ii costs scale with A5's frozen |𝒱|, so they must be re-timed once it exists.
+
 ## Open questions
 1. **FR:**
    - Is a merged MV-rural predicted-null cell (C5) acceptable?
@@ -375,7 +531,7 @@ Path: `results/<prereg_sha8>/<cell>/<draw>/<seed>/<arm>/`. There are three tiers
    - Is C1 kept (KR-1 ruling)?
 2. **FR/A1:** does the order S1 (a_d = 0.20) before S2 (no-dither probe) stand?
 3. **A6:** please supply:
-   - the projection algorithm and its cost: is my Frobenius-FISTA proxy representative, or is a spectral-norm or vertex-pair projection needed?
+   - the projection algorithm and its cost: is my Frobenius-FISTA proxy representative, or is a spectral-norm or vertex-pair projection needed? **[v2: answered — exact Wolfe is frozen (A1 v2 §A5); its cost is in §7.4–§7.5]**
    - the closed-form flop and state counts for `budget()`;
    - whether B10/N2 meta-training needs a neural network.
 4. **User (OQ-4/U5, still open):**
@@ -383,12 +539,21 @@ Path: `results/<prereg_sha8>/<cell>/<draw>/<seed>/<arm>/`. There are three tiers
    - whether the core matrix can run there unattended for about 1 day.
 5. **User:** confirm BSD-3-Clause (or MIT) for the code release.
 
+6. **A5/FR (v2):** adopt the membership certificate (option 1) and/or an interior fast path (option 2) for Π_𝓗, and fix `wolfe.py` (I-A8-6/7)?
+7. **FR (v2):** if the re-timed core is about 151 CPU-h, is ladder step 3 (tuning 32 → 16) the accepted response, as R4 states?
+
 ## What I could not do
 - Use A5's G2 output: the file did not exist. No Δ_K2, floor or ceiling enters this report.
 - Time A6's actual arms (not yet specified). I timed IV-RLS, IMM, a sparse-GP cost proxy and true-X only.
 - Run IEEE-123 or OpenDSS this wave (stretch case; Gate-1 numbers reused).
 - Measure workstation throughput, or confirm that the Haswell pin reproduces the container hash on a different CPU.
 - Validate the full MV-rural configuration set (15 of 97 checked; the rest is an extrapolation of 2.7 min).
+
+- **v2:**
+  - I did not time B9, B10 or N0–N3 (not implemented); N3 is bounded by a central and a conservative case.
+  - I did not re-time MV-rural under Wolfe (𝒱 not frozen, SLOT-A5-7).
+  - I did not time against A5's frozen urban 𝒱 (none exists) or its `case33bw` 613-vertex file (A5 output; not opened under the blindness instruction). I used my own set in the same layout.
+  - One 7-day plain-Wolfe `case33bw` B6 run was stopped after 12 CPU-min; its rate comes from a 1-day run.
 
 ## Sources consulted
 - **Project files [FACT]:** as listed in §1, plus `PROJECT_STATE.md` and `ISSUE_TRACKER.md` (I-009, I-033).
@@ -406,3 +571,10 @@ Path: `results/<prereg_sha8>/<cell>/<draw>/<seed>/<arm>/`. There are three tiers
   - `sens_sparse.py` (sensitivity micro-benchmark);
   - `budget3.py`, with `budget3.txt` (20 s setup), `budget3_setupfix.txt` (10.7 s setup) and `budget_variants.txt`;
   - `env_freeze.txt`.
+- **v2 evidence** (same folder):
+  - `urban_timing.py` (timing-only closed loop, imports A5 `code/wolfe.py` unchanged, A7 `gscreen/gslib.py` and `fam12_urban_a.pkl`);
+  - `urban7d.jsonl`, `b6.jsonl`;
+  - `wolfe_bench.py`, `wolfe_interior.py` → `winterior.jsonl`, plus `wpatch/wolfe.py` (patched copy, evidence only);
+  - `budget_urban.py` → `budget_urban.txt`;
+  - `timing_urban_summary.txt`.
+- **v2 rulings read:** `FR_phase3_interim_rulings.md` (R4, R5, R7), `FR_blind_rulings_I039_I040.md` (incl. the B-6 addendum), `DECISION_LOG.md` D-014–D-016, `A1_preregistration_v2.md` §A5–§A6, `A7_G_screen.md`.

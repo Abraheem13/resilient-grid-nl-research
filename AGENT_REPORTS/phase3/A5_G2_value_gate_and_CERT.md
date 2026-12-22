@@ -463,3 +463,102 @@ Further results [MEASURED]:
   - The MV-mix cell is therefore a **predicted null**: OC-8 = null.
 - **VM non-inferiority** applies: the VM ceiling is 0 although VM itself is non-zero.
 - **Caveat:** these MV-rural numbers are under the §3 conditions, with the uncertified q = 0 controller and a weak identifier. A re-run under K2 conditions with a q-densified MV-rural certificate has not been done.
+
+### 7.8 Closed-loop year δ_out at the frozen certificate (SLOT-A5-1a) [MEASURED, `yr.py`, `yr_rb0.25.log`, `yr_rb0.15.log`]
+**Setup:**
+- `case33bw`, base topology, all 366 days of 2016, 1-min steps (527,040 minutes);
+- K2 run conditions: A7 profile layout (PV/load 1.05), OU load/PV, a_d = 0.10, σ_n = 2·10⁻³, R3 Q limit;
+- two arms in closed loop: B0 (X₀) and U2 (exact-projected true X);
+- δ_out = ‖X_true − Π_𝓗 X_true‖₂/‖X₀‖₂ with exact Wolfe: every minute at U2's operating point, every 15 min at B0's.
+
+| Certificate | Arm | n | δ_out max | p99.9 | p99 | median | share > 1 % |
+|---|---|---|---|---|---|---|---|
+| **ρ̄ 0.25, ᾱ 0.15 (frozen)** | U2 | 527,040 | **0.0125** | 0.0065 | 0.0042 | 0.0013 | 0.00 % |
+| | B0 | 35,136 | 0.0090 | 0.0066 | 0.0041 | 0.0013 | 0.00 % |
+| ρ̄ 0.15, ᾱ 0.10 | U2 | 527,040 | 0.0132 | 0.0083 | 0.0059 | 0.0014 | 0.01 % |
+| | B0 | 35,136 | 0.0108 | 0.0081 | 0.0059 | 0.0014 | 0.01 % |
+
+- The true X is **never exactly inside 𝓗**: the share of minutes with δ_out > 10⁻⁶ is 100 %. It is always close. The worst minute is day 144, 13:12 (midday PV, q far from common-mode).
+- **Via the margin lemma with the hull as reference** (L1 values, δ = 0.0125) at the frozen certificate:
+  - λ_min + ρ̄ ≥ 0.25 − 0.1122 − 2.1186·0.0125 = **0.111 > 0**;
+  - contraction ≤ 0.98403 + 0.15·2.1186·0.0125 = **0.98800** (τ = 83 min; c¹²⁰ = 0.235).
+- **Every closed-loop minute of the year is therefore inside the certified region**, with ≥ 76 % guaranteed error decay within W = 2 h.
+- The closed-loop exit (1.25 %) is 5× smaller than the worst sampled envelope exit (6.5 %, mixed-sign corners that the closed loop does not visit).
+- **Not covered:** families (ii) and (iii) were not run for a full year. Their exits inside the G2 windows (U2 arm, §9) are reported there.
+
+### 8.4 q-densified certificates for the MV feeders (D-015 item 3; SLOT-A5-1a–1c per feeder) [MEASURED, `cert_feed.py`, `mvr_cert2_x2.log`, `cert_mvr_x3.log`, `cert_gs5_urban.log`, `cert_gs5_comm.log`]
+**Method.** Same construction and layers as §7 (the scripts' log header says "MV-rural" for every feeder; that is only a label):
+- **𝒱 per feeder** = X₀ (AC, base topology, annual-mean snapshot) plus, for every declared configuration, the AC X at 3 operating points × 3 common-mode q:
+  - operating points: peak load with no PV, maximum reverse flow, annual mean (A7's G1 points);
+  - q ∈ {−Q_max, 0, +Q_max}, with Q_max from R3.
+- **Truth samples:**
+  - main: configurations × days × {03, 09, 13, 19 h} × 5 q-modes, using real per-element 2016 profiles (6 days per configuration on MV-rural; 24 on urban and comm);
+  - hold-out: 2,000 random.
+- Exact Wolfe distances throughout.
+- **Declared configurations:** MV-rural = base + A7's (ii) and (iii). urban and comm = base + A7's G-screen (ii) rings (rule a, A-3 fallback included).
+
+| Feeder | \|𝒱\| | σ_𝓗 | λ_min L1 / L2 main / L2 hold-out | ρ̄_need | Contraction at the frozen (0.25, 0.15): L1 / L2 main / L2 hold-out | Hull exit, exact, max (main / hold-out) | Covering radius max | L3 bound (hull route, δ = max exit) | At the old (0.1, 0.1) |
+|---|---|---|---|---|---|---|---|---|---|
+| MV-rural ×2 | 874 | 1.995 | −0.1090 / −0.1062 / −0.1054 | 0.109 | 0.98115 / 0.98063 / 0.98047 | 0.0126 / 0.0132 | 0.0122 | λ + ρ̄ ≥ 0.115; c ≤ 0.98510 | **FAIL**: L1 1.00184, L2 1.00152 |
+| MV-rural ×3 | 793 | 1.510 | −0.0115 / −0.0114 / −0.0114 | 0.012 | 0.96427 / 0.96426 / 0.96425 | 0.0127 / 0.0116 | 0.0132 | λ + ρ̄ ≥ 0.219; c ≤ 0.96715 | pass (0.99116) |
+| urban (ii) | 109 | 1.279 | −0.0315 / −0.0315 / −0.0315 | 0.032 | 0.96764 / 0.96765 / 0.96763 | 0.0131 / 0.0144 | 0.0049 | λ + ρ̄ ≥ 0.200; c ≤ 0.97040 | pass (0.99333) |
+| comm (ii) | 73 | 1.058 | +0.0001 / +0.0001 / +0.0001 | 0 | 0.96249 / 0.96249 / 0.96249 | 0.0136 / 0.0134 | 0.0058 | λ + ρ̄ ≥ 0.236; c ≤ 0.96465 | pass (0.98999) |
+
+**Rulings I apply (declared before any urban/comm G2 value existed):**
+- **One frozen controller on every feeder: ρ̄ = 0.25, ᾱ = 0.15**, normalised per feeder by its own annual-mean X₀. `case33bw` binds the choice (§7). It passes all layers on every MV feeder, with worst-case L2 contraction 0.962–0.981 (τ = 26–51 min).
+- **V_ref = the substation set-point** (ext-grid vm_pu = 1.025 on all three SimBench feeders), with no deadband.
+
+**Consequences:**
+- **MV-rural ×2: the §8.2 G2 results were obtained with an uncertified controller.** (0.1, 0.1) fails the q-densified test. "Stability-certified" may not be used for those runs.
+- The §8.2 numbers are kept as v1 values. A K2-condition re-run at the frozen controller (ii + iii, 2,304 windows) is in progress and is reported in §11 when it finishes.
+- **Not covered**, as in §7.7: truths beyond the covering radius; topologies outside the declared sets; MV-rural (iii) DER loss during reconnect (not modelled).
+
+## 9. G-screen G2: urban-ii (entry unit ring 288) and comm-ii (reported, non-admitting) [MEASURED, `gs5_run.py`, `gs5_sim.py`, `an3_urban.txt`, `an3_comm.txt`]
+
+### 9.1 Setup (K2 run conditions; rules from `FR_blind_rulings_I039_I040.md`, applied unchanged)
+- **Feeders:** SimBench `1-MV-urban--0-sw` and `1-MV-comm--0-sw`, with A7's G-screen declaration: PV × s (6.791 / 6.366, peak PV/load 2.0), DER rule (a), A7's (ii) ring configurations including the A-3 transformer-loop fallback.
+- **Banks:**
+  - urban: base + 11 rings. Only ring 288 (distance 0.570 ‖X₀‖) and ring 292 (0.087) change X at the DER buses; the other 9 are identical to base.
+  - comm: base + 7 rings. Only ring 221 changes X (0.280).
+  - ‖X₀‖₂ = 0.0159 (urban) and 0.0149 (comm) p.u./MVAr, both equal to A7's X₀.
+- **Controller:** frozen ρ̄ = 0.25, ᾱ = 0.15 (§8.4), V_ref = 1.025, exact projection onto each feeder's 𝓗. Dither a_d = 0.10, OU 3 %/10 %, σ_n = 2·10⁻³, R3 Q limit, CRN across arms.
+- **Windows:** 33-ii schedule (A1 §A4.3; I agree with it). Switch from base at 06:00; W = 2 h; 24 days (every 15th day from day 7).
+  - The entry configuration (urban ring 288; comm ring 221, descriptive) has 5 seeds.
+  - The other rings have 1 seed each.
+- **Arms:**
+  - B0 (X₀), Chebyshev centre (projected), lib_ML (B5-type), IMM (B6-type);
+  - oracle bank (U1), 30-min delayed bank (B8), U2 (projected true X);
+  - droop B1: the A7 reference curve 0.92/0.98/1.02/1.08 and a tighter illustrative curve (deadband 0.005, slope end 0.035; both γ_r = 0.5; admissibility screen 0.50–0.55 < 1). Neither curve is tuned.
+- **Identifier:** the same linearised pseudo-measurement model as MV-rural (§8.1). It is weak, so the ceilings are generous.
+- **Statistic:** the frozen gate statistic = cell mean of the per-window (J_bestNL − J_U1)/J_nc, with bestNL chosen after the run as the no-learning arm with the lowest mean (favourable to admission). The ratio-of-sums form of J_exc is shown alongside.
+
+### 9.2 Results (W = 2 h; % of J_nc)
+| Cell | n windows | Best NL | Step-1 ceiling vs U1: mean [95 % CI] | p90 | Best label-free identifier − U1 | Ratio-of-sums ceiling (best NL) | B0 − U1 (value of the topology model) | ΔVM ceiling | VM no control / controlled |
+|---|---|---|---|---|---|---|---|---|---|
+| **urban-ii, ring 288 (entry unit)** | 120 (24 d × 5 seeds) | Chebyshev centre | **−0.002 [−0.225, 0.173]** | 0.569 | lib_ML 0.084 [−0.050, 0.242] | lib_ML 0.071 | 1.50 [1.11, 1.93] | **0** | 0 / 0 |
+| urban-ii, family (1st seed) | 264 | lib_ML | 0.031 [−0.006, 0.061] | 0.488 | 0.031 | 0.061 (IMM) | 0.11 | 0 | 0 / 0 |
+| urban-ii, all windows | 360 | lib_ML | 0.059 [0.032, 0.075] | 0.516 | 0.059 | 0.067 | 0.51 | 0 | 0 / 0 |
+| comm-ii, family (1st seed) | 168 | lib_ML | **0.122 [−0.059, 0.482]** | 0.363 | 0.122 | 0.024 | 0.25 | 0 | 3.8 / 0 |
+| comm-ii, ring 221 (descriptive) | 120 | Chebyshev centre | 0.334 [0.150, 0.553] | 1.182 | lib_ML 1.236 [0.690, 1.889] | 0.185 | 1.69 [1.01, 2.62] | 0 | 0 / 0 |
+
+**Verdicts [ANALYSIS, by the frozen rule]:**
+- **urban-ii is NOT admitted.** The entry-unit mean ceiling is −0.002 % (upper CI 0.17 %), far below 0.5 % J_nc.
+  - The topology does matter: B0 is 1.5 % worse than U1 on ring-288 windows. But a no-learning hull-centre estimate already captures all of it.
+  - The family mean is 0.03–0.06 %.
+- **comm-ii (non-admitting row):** family mean 0.12 % (upper CI 0.48 %), below the floor.
+  - On ring 221 alone, the Chebyshev centre leaves 0.33 % and the label-free identifiers 1.2 %. The gap is driven by low-J_nc days: the ratio-of-sums form is 0.19 %.
+- **VM:** the VM ceiling is 0 on both feeders. urban has no violations even without control. comm's 3.8 VM per window without control drops to 0 for every OFO arm.
+- **Classical value (H11 analogue):**
+  - certified OFO B0 vs reference droop: −56.9 % J_nc (urban, all windows) and −15.1 % (comm);
+  - VM: comm droop_ref keeps 1.8 VM per window, B0 has 0.
+- **The G-screen admits no cell.** With 33-ii-T5 exploratory only (FR Q-2), **F1 is empty** unless §10 changes the 33-ii family verdict.
+
+**Run-to-run variance** (5 seeds on the entry configuration; SLOT-A5-5 input):
+| Feeder | Seed SD of J_exc per window: B0 / IMM / lib_ML | Paired IMM − B0 seed SD | Between-window SD of the IMM excess |
+|---|---|---|---|
+| urban | 1.23 / 1.11 / 0.74 % | 0.15 % | 0.77 % |
+| comm | 0.90 / 0.82 / 0.85 % | 0.09 % | 1.78 % |
+
+**Caveats:**
+- Dithered OFO can cost more than no control on quiet windows: per-window J/J_nc reaches 125–330 % when J_nc is tiny. This is why the per-window-mean statistic is noisier than the ratio of sums. The rule was frozen as the per-window mean (FR R2 item 2), and I did not change it.
+- One identifier design only; no tuning.

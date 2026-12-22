@@ -1,0 +1,17 @@
+A8 2026-12-22 TIMING ONLY (no control cost, ceiling, violation count or arm comparison computed or printed).
+Host: container shared with A5 (load ~5 on 4 vCPU); one process, nice 5, 1 BLAS thread, OPENBLAS_CORETYPE=Haswell; CPU time (process_time).
+Feeder: SimBench 1-MV-urban--0-sw, s = 6.791 (A7 G-screen), DER rule (a) buses 119,120,121,125,132,134; 150 internal buses (ACFP n);
+  12 configurations (base + 11 (ii) branch exchanges, A7 fam12_urban_a.pkl cfgs2); daily switching 06:00-24:00 (timing proxy of the 6-month schedule).
+Vertex set: A5-style layout built by me (proxy, not A5's frozen set): X0 + 12 cfgs x load {0.2,0.6,1.0} x PV {0,rated} x common-mode q {-,0,+} = 217.
+Projection: A5 code/wolfe.py imported unchanged (exact Wolfe, warm start, KKT check). Truth log every 15 ticks for all arms (protocol).
+Solver check: max |dV| vs pandapower NR = 5.0e-14 p.u. (urban, 12 cfgs, annual mean); 1.4e-12 (case33bw, 34 cfgs).
+7-day runs (urban7d.jsonl, b6.jsonl), CPU s per simulated day [per tick]:
+  urban B0 0.641 [0.445 ms]; B2 IV-RLS 0.743 / 0.754 repeat [0.516 ms]; B6 IMM 8.606 [5.98 ms; Wolfe 7.84 s/d, active set median 17];
+  B6 with membership-by-weights lever 0.736; U2 every tick 8.465 [5.88 ms; Jacobian 4.8 ms]; U2 every 15 ticks 0.801.
+  case33bw (613-vertex proxy set): B0 0.180; B2 0.658; U2 2.115; B6 IMM 310.7 (1-d run; 215 ms/tick, active set 37);
+  B6 with lever 0.136 (7 d). A 7-d plain-Wolfe case33bw B6 run was stopped after 12 CPU-min.
+Setup per run (pilot, incl. building the vertex set): urban 9.5-11.2 s; case33bw 10.8-14.1 s.
+Determinism: urban B2 7-d repeated -> identical strict hash 2138945bb32d1b89.
+Wolfe micro-benchmark (winterior.jsonl, cold): exterior 0.1-2 ms; interior (convex combos of k = 2/10/40 vertices) 5-57 ms median, max 159 ms;
+  A5 wolfe.py raised IndexError (empty active set) in 1 of 30 interior urban cases; A8-patched copy (wpatch/wolfe.py) 0 failures, identical outputs elsewhere.
+Budgets: budget_urban.py -> budget_urban.txt.
