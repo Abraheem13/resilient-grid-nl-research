@@ -60,3 +60,5 @@
 - **Gate 3 PASS WITH CONDITIONS** (D-019). Phase 4 opened on branch phase-4; no learning arm may be tuned or produce outcomes before the freeze.
 - Pre-registration v2.3 written (all accepted Gate 3 edits; 20 re-run slots open). Orchestrator check: rulings and ban list present; A1's note that (0.25, 0.10) is not in A5's grid is resolved, since it is in twoset_grid.log (contraction 0.98852). A6 started on the estimators; A5's D-018 re-run still computing, no value seen.
 - I-053 closed: simulated year is 366 days (A7 addendum); wording corrected in v2.3, no result affected.
+- Phase 4 wave 1 done: core package (A8) and estimators (A6). Orchestrator review: full fast suite 133 passed; N3 code checked line by line against A6 §5.2–§5.4; own tests: one-slot N1 = N0 and N3 = N2 exactly, causality for 11 arms. Found I-054…I-058, incl. B10 silently constant without offline initialisation.
+- D-018 re-run, case33bw (A5): 33-ii 0.187 [0.028, 0.473], T5 0.524, 33-iii 0.064, f31 c35 0.077 (lib_ML) / 0.049 (IMM), 0 clip minutes. Recomputed by the orchestrator from the raw file: equal. No eligibility change on this feeder; MV-rural, urban, commercial pending.

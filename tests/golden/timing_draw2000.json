@@ -1,0 +1,119 @@
+{
+ "case33bw/33-ii/B0": {
+  "spec": {
+   "a_d": 0.1,
+   "abst_rel": 1e-06,
+   "allow_unratified_projection": false,
+   "analysis_family": "timing",
+   "arm": "B0",
+   "cell": "33-ii",
+   "cell_role": "timing",
+   "ckpt_days": 30,
+   "d4_every": 15,
+   "days": 1,
+   "draw": 2000,
+   "feeder": "case33bw",
+   "hp": {},
+   "label_latency": null,
+   "projection": "wolfe2",
+   "seed": 0,
+   "sigma_n": 0.002
+  },
+  "status": "OK",
+  "traj_sha256": "6fb01f5925e244e998ce5811fc7948e93d131fb81c9dc629dfeada6416bc460a"
+ },
+ "case33bw/33-ii/U2": {
+  "spec": {
+   "a_d": 0.1,
+   "abst_rel": 1e-06,
+   "allow_unratified_projection": false,
+   "analysis_family": "timing",
+   "arm": "U2",
+   "cell": "33-ii",
+   "cell_role": "timing",
+   "ckpt_days": 30,
+   "d4_every": 15,
+   "days": 1,
+   "draw": 2000,
+   "feeder": "case33bw",
+   "hp": {},
+   "label_latency": null,
+   "projection": "wolfe2",
+   "seed": 0,
+   "sigma_n": 0.002
+  },
+  "status": "OK",
+  "traj_sha256": "96440a904469fdc75d914c35cc711b026a696085f9e7076e63a74d0f5eaea170"
+ },
+ "case33bw/33-iii/B0": {
+  "spec": {
+   "a_d": 0.1,
+   "abst_rel": 1e-06,
+   "allow_unratified_projection": false,
+   "analysis_family": "timing",
+   "arm": "B0",
+   "cell": "33-iii",
+   "cell_role": "timing",
+   "ckpt_days": 30,
+   "d4_every": 15,
+   "days": 1,
+   "draw": 2000,
+   "feeder": "case33bw",
+   "hp": {},
+   "label_latency": null,
+   "projection": "wolfe2",
+   "seed": 0,
+   "sigma_n": 0.002
+  },
+  "status": "OK",
+  "traj_sha256": "626f78ebf434bc535e11b89fdd2db4751357e460bb0dfc7ef602cdf59c83d2e7"
+ },
+ "mvrural_x2/MV-mix/B0": {
+  "spec": {
+   "a_d": 0.1,
+   "abst_rel": 1e-06,
+   "allow_unratified_projection": false,
+   "analysis_family": "timing",
+   "arm": "B0",
+   "cell": "MV-mix",
+   "cell_role": "timing",
+   "ckpt_days": 30,
+   "d4_every": 15,
+   "days": 1,
+   "draw": 2000,
+   "feeder": "mvrural_x2",
+   "hp": {},
+   "label_latency": null,
+   "projection": "wolfe2",
+   "seed": 0,
+   "sigma_n": 0.002
+  },
+  "status": "OK",
+  "traj_sha256": "d586bc1efb4d38a0ba685ea3327e7006599e9397f1286857029a1e1d43cd77c9"
+ },
+ "mvrural_x2/MV-mix/U2": {
+  "spec": {
+   "a_d": 0.1,
+   "abst_rel": 1e-06,
+   "allow_unratified_projection": false,
+   "analysis_family": "timing",
+   "arm": "U2",
+   "cell": "MV-mix",
+   "cell_role": "timing",
+   "ckpt_days": 30,
+   "d4_every": 15,
+   "days": 1,
+   "draw": 2000,
+   "feeder": "mvrural_x2",
+   "hp": {
+    "refresh": 15
+   },
+   "label_latency": null,
+   "projection": "wolfe2",
+   "seed": 0,
+   "sigma_n": 0.002
+  },
+  "status": "OK",
+  "traj_sha256": "4294f15bf07fabe6d3ae0d9d95494c31dc1a63240cdfa218f94b103a4f055a0f"
+ }
+}

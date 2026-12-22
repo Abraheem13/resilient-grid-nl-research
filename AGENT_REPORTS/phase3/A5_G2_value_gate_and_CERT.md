@@ -783,3 +783,40 @@ Profiles are SimBench 1.6.3 (runtime, ODbL). A7's G-screen pickles were read onl
 ### 14.1 Unit check (dithered-input clips)
 - Pre-check on 6 sampled 33-ii/33-iii windows with `BOX=1`: **0 clip minutes**, 0 box-change minutes, applied-limit share 0.000 (old code: 0.002–0.352 per window).
 - The full-run counts are given per cell in 14.2.
+
+### 14.2 `case33bw` at the frozen controller (0.25, 0.15) [MEASURED, `resK2_ii_iii_rb0.25_ab0.15_box.pkl`, `an4_box_33_rb0.25.txt`; old values from `an4_old.txt`]
+- **Run:** 1,560 windows, the same jobs as §10. It took 1,906 s on NP = 3. No non-finite runs.
+- **Unit check over the full run:**
+  - **0 clip minutes** over all 1,560 windows × 10 OFO arms × 180 min.
+  - **Box-change minutes: 1.09 % of arm-minutes** (33-iii 1.26 %; 33-ii family 0.00 %; T5 0.00 %). The worst arm-window has 63 of 180.
+  - Applied-limit share 0.000–0.001. The remainder is minutes with Q_max = 0 (PV at S), where q = 0 "at the limit"; this is not a clip.
+- Ceiling = best non-oracle NL arm − oracle_bank, % J_nc per window. "t" is the t-interval over cluster means (configurations; days for single-configuration cells). VM ceiling = same arm pair, VM-minutes per window.
+
+| Cell (unit) | n | Arm | **Old mean** | **New mean** [boot CI] | New t-interval (clusters) | Ratio of sums old → new | VM ceiling new (old) | q_c at box | Box-change share |
+|---|---|---|---|---|---|---|---|---|---|
+| 33-ii family T1–T5, first seed (**F1 unit**) | 120 | lib_ML | 0.188 | **0.187** [0.028, 0.473] | [−0.210, 0.584] (5 configs) | 0.077 → 0.076 | 0.000 (0.000) | 0.083 | 0.0000 |
+| 33-ii-T5, 5 seeds (exploratory, OC-3) | 120 | IMM | 0.524 | **0.524** [0.373, 0.713] | [0.340, 0.708] (24 days) | 0.348 → 0.348 | 0.000 (0.000) | 0.000 | 0.0000 |
+| 33-iii family | 1,344 | lib_ML | 0.065 | **0.064** [0.044, 0.086] | [0.041, 0.086] (28 configs) | 0.037 → 0.034 | 0.001 (0.003) | 0.297 | 0.0126 |
+| 33-iii f31 c35 | 48 | IMM | 0.035 | **0.049** [0.025, 0.078] | [0.010, 0.088] (6 days) | 0.047 → 0.067 | 0.000 (0.042) | 0.231 | 0.0152 |
+| G2-HO (33-iii, lib_ML_HO, seed 20261222) | 1,344 | lib_ML_HO | 0.088 | **0.087** [0.050, 0.132] | [0.042, 0.132] (28 configs) | 0.048 → 0.046 | 0.001 (0.003) | 0.297 | 0.0126 |
+
+- **T5 is unchanged to every printed digit.** In T5, q_c never reaches the shrunken box (share 0.000), and the old run had no clip minutes. Both trajectories are therefore identical by construction, which is a further check of the code.
+- **Headroom cost (B0 row, % J_nc):** 33-iii 35.96 → 36.41; 33-ii family 41.51 → 41.68. Droop rows are unchanged (full box), as ruled. VM under B0 in 33-iii is 0.07 → 0.08 per window; under droop it is 1.13.
+- **Eligibility under the unchanged rule:** no code changes. Every K0-active `case33bw` unit stays below 0.5 % J_nc on its mean: the 33-ii family at 0.187, 33-iii at 0.064, and f31 c35 at 0.049, so all stay **N-V**. The 33-ii family upper bootstrap CI is 0.473, below the floor. T5 (0.524) remains exploratory by ruling Q-2, unchanged. G2-HO is reported only.
+- **Hull exit in W (U2 arm), for 14.5:** max 0.0080 (ii) and 0.0172 (iii), against the old 0.0080 and 0.0186. B0-arm exit max 0.0179, against the old 0.0191.
+
+### 14.3 MV-rural ×2 at (0.25, 0.15) [MEASURED, `resK2_mvr_x2_rb0.25_ab0.15_box.pkl`, `an4_box_mvr_x2.txt`]
+- **Run:** 2,304 windows (the jobs of §11), 852 s, no non-finite runs.
+- **Unit check:**
+  - **0 clip minutes.**
+  - **Box-change minutes: 0.** On this feeder Q_max,i(t) sits at the 0.44 S cap in every window minute (the √(S² − p²) term never binds), so the box is constant.
+
+| Cell (unit) | n | Arm | **Old mean** | **New mean** [boot CI] | New t-interval (clusters) | Ratio of sums old → new | VM ceiling new (old) | q_c at box |
+|---|---|---|---|---|---|---|---|---|
+| MV-rural (ii) family, first seed | 168 | B0_X0 | 0.027 | **0.025** [−0.001, 0.058] | [−0.016, 0.065] (7 configs) | 0.005 → 0.006 | 0.000 (0.000) | 0.075 |
+| MV-rural (iii) family | 2,136 | IMM | 0.389 | **0.365** [0.228, 0.536] | [0.208, 0.521] (89 configs) | 0.214 → 0.191 | 0.000 (0.000) | 0.182 |
+
+- **Absolute VM (B0 arm, VM-minutes per window).** (ii): 0.05 → 0.10. (iii): 3.62 → **3.74**, a rise of 0.12 per window from the 10 % headroom loss. Droop (full box) stays at 5.58 and 5.74, so B0 is still below droop. The VM ceiling stays 0: the extra VM is identical across estimators.
+- **B0 cost (% J_nc):** (ii) 43.91 → 44.11; (iii) 56.58 → 57.13.
+- **Eligibility:** no change. MV-rural has no K0-identifiable configuration (N-I), so it is ineligible whatever the ceiling. The (iii) mean falls from 0.389 to 0.365, and its upper CI (0.536 bootstrap, 0.521 t) still crosses 0.5. "Not excluded" stays as worded in §11.
+- **Hull exit in W (U2 arm):** max 0.0055 (ii) and 0.0044 (iii), against the old 0.0054 and 0.0046.

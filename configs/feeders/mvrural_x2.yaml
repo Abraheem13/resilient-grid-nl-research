@@ -1,0 +1,18 @@
+# Feeder declaration, A1 v2.2 §A3.1 (frozen candidate) and D-017.
+name: mvrural_x2
+source: simbench 1-MV-rural--0-sw
+pv: {scale: 2.0, types: [lv_RES, PV_MV], s_over_p: 1.1}   # S_i = 1.1 x scaled PV rating, summed over the PV sgens at the DER bus
+der_buses: [28, 17, 80, 12, 74, 82]                        # rule (a), D-015 Q-1
+q_limit: {k_s: 0.44, rule: min_kS_or_headroom}
+v_ref: 1.025              # no deadband (S-22, D-017)
+controller: {rho_bar: 0.25, alpha_bar: 0.15}
+ties: open_switches       # the 6 open loop switches of the SimBench net
+configs: mvrural_x2_configs.yaml
+events_exclude:           # outside the hull, dropped from the event set (R5; A7 §4.3)
+  - {open_lines: [77], close: [[switch, 199]]}
+  - {open_lines: [78], close: [[switch, 199]]}
+vertex_set:
+  file: VMV_mvr_x2.npy    # A5 frozen 874-vertex set, stored in units of ||X0||_2; vertex 0 = X0
+  sha256: b808ea2dcaf7840243a92c78443b6a7fba62101bbf2ca8c0520a19f8a095f7b3
+  scale: x0_norm
+  prepend_x0: false       # already vertex 0

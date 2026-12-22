@@ -7,3 +7,8 @@ __pycache__/
 *.pt
 wandb/
 .ipynb_checkpoints/
+results/
+ckpt_*.npz
+trace_day_*.npz
+tests/golden/*.tmp
+.pytest_cache/

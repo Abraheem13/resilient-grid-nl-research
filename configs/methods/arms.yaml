@@ -1,0 +1,402 @@
+_note: GENERATED from cvvbench.estimators (hyperparameter_space) and cvvbench.protocol.budget (KNOBS, trials); tests/test_estimators_a6.py checks
+  that this file equals the code. Owner A6.
+sampling:
+  method: scrambled Sobol, scramble seed fixed per arm
+  log: log-uniform on [low, high]
+  lin: uniform on [low, high]
+  choice: equal-width bins of the unit interval
+  zero_or_log: u < 1/4 -> 0, else log-uniform on [low, high] over u in [1/4, 1) (R-25)
+  inf_or_log: u < 1/4 -> inf, else log-uniform on [low, high] over u in [1/4, 1) (R-25)
+trial_rule: max(32, 2^ceil(log2(8 d))) (D-019 item 5)
+feeders:
+  case33bw:
+    N_b: 110
+    K: 90
+    k_w:
+      10: 31
+      15: 48
+      20: 64
+    K_GP: 9
+    C_GP: 20
+    d_a: 11
+  mvrural_x2:
+    N_b: 97
+    K: 82
+    k_w:
+      10: 27
+      15: 40
+      20: 54
+    K_GP: 9
+    C_GP: 23
+    d_a: 10
+fixed:
+  all_fiv_arms:
+    lambda_Gamma: 1 - 1/1440
+    Gamma_refresh_ticks: 15
+    pinv_rtol: 1.0e-10
+    e_kappa_tau_ticks: 60
+  OE:
+    E_off: 200
+    N_pass: 3
+    dwell_min:
+    - 120
+    - 360
+    bootstrap_block_ticks: 60
+  key:
+    d_h: 8
+    r_fingerprint: 4
+    lambda_fp: 1e-6 tr(S_fp)/n
+  B3:
+    a_x: calibrate so RMS(xi) = a_d Qbar/sqrt(3) (after the freeze, R-10)
+  B6:
+    P0: 0.01
+    se2_0: 2 sigma_n^2
+  B7:
+    feature_tau_ticks: 15
+    Pc0: 0.01
+  B8:
+    L_ticks:
+    - 30
+    - '.inf'
+  B9:
+    T_h_ticks: 60
+    inducing: k-means on standardised OE chunk features
+  B10:
+    C_key_ticks: 15
+    T_h_ticks: 60
+    meta_window_ticks: 60
+    adam_lr: 0.001
+    cusum_in_meta_training: false
+  NL:
+    composition: cascade
+    readout: top-k_w RBF, renormalised
+arms:
+  B0:
+    class: cvvbench.estimators.reference_arms.B0
+    access: Access.NONE
+    tuned_dims: 0
+    trials: 0
+    ranges: {}
+  B10:
+    class: cvvbench.estimators.meta.B10
+    access: Access.NONE
+    tuned_dims: 4
+    trials: 32
+    ranges:
+      one_minus_lambda_a:
+      - 0.0001
+      - 0.1
+      - log
+      p0_tilde:
+      - 1.0
+      - 10000.0
+      - log
+      h_cs:
+      - inf_or_log
+      - 2.0
+      - 50.0
+      kappa_cs:
+      - 0.0
+      - 1.0
+      - lin
+  B2:
+    class: cvvbench.estimators.baselines.B2
+    access: Access.NONE
+    tuned_dims: 3
+    trials: 32
+    ranges:
+      one_minus_lambda:
+      - 0.0001
+      - 0.02
+      - log
+      p0_tilde:
+      - 1.0
+      - 10000.0
+      - log
+      pmax_ratio:
+      - 1.0
+      - 100.0
+      - log
+  B3:
+    class: cvvbench.estimators.baselines.B3
+    access: Access.NONE
+    tuned_dims: 4
+    trials: 32
+    ranges:
+      one_minus_lambda:
+      - 0.0001
+      - 0.02
+      - log
+      p0_tilde:
+      - 1.0
+      - 10000.0
+      - log
+      gamma_pe:
+      - 0.05
+      - 1.0
+      - log
+      W_pe:
+      - choice
+      - - 15
+        - 60
+  B4:
+    class: cvvbench.estimators.baselines.B4
+    access: Access.NONE
+    tuned_dims: 4
+    trials: 32
+    ranges:
+      lambda_f:
+      - 0.9
+      - 0.995
+      - lin
+      lambda_s:
+      - 0.995
+      - 0.99995
+      - lin
+      mu_a:
+      - 0.001
+      - 1.0
+      - log
+      p0_tilde:
+      - 1.0
+      - 10000.0
+      - log
+  B5:
+    class: cvvbench.estimators.baselines.B5
+    access: Access.NONE
+    tuned_dims: 3
+    trials: 32
+    ranges:
+      T_id:
+      - choice
+      - - 15
+        - 30
+        - 60
+        - 120
+      h_sw:
+      - 0.0
+      - 0.2
+      - lin
+      scale_fit:
+      - choice
+      - - true
+        - false
+  B6:
+    class: cvvbench.estimators.baselines.B6
+    access: Access.NONE
+    tuned_dims: 4
+    trials: 32
+    ranges:
+      p_s:
+      - 1.0e-06
+      - 0.01
+      - log
+      zeta:
+      - 0.05
+      - 1.0
+      - lin
+      q_c:
+      - 1.0e-08
+      - 0.001
+      - log
+      output:
+      - choice
+      - - mixture
+        - map
+  B7:
+    class: cvvbench.estimators.baselines.B7
+    access: Access.LABEL_DELAYED
+    tuned_dims: 2
+    trials: 32
+    ranges:
+      one_minus_lambda_c:
+      - 0.0001
+      - 0.1
+      - log
+      scale:
+      - choice
+      - - true
+        - false
+  B8:
+    class: cvvbench.estimators.baselines.B8
+    access: Access.LABEL_DELAYED
+    tuned_dims: 2
+    trials: 32
+    ranges:
+      one_minus_lambda_c:
+      - 0.0001
+      - 0.1
+      - log
+      scale:
+      - choice
+      - - true
+        - false
+  B9:
+    class: cvvbench.estimators.gp.B9
+    access: Access.NONE
+    tuned_dims: 4
+    trials: 32
+    ranges:
+      ell_h:
+      - 0.1
+      - 10.0
+      - log
+      sf2_rel:
+      - 0.0001
+      - 0.1
+      - log
+      se2:
+      - 1.0e-06
+      - 0.01
+      - log
+      one_minus_lambda_gp:
+      - 0.0
+      - 0.01
+      - lin
+  N0:
+    class: cvvbench.estimators.nl.N0
+    access: Access.NONE
+    tuned_dims: 5
+    trials: 64
+    ranges:
+      eta1_tilde:
+      - 0.01
+      - 3.0
+      - log
+      one_minus_beta1:
+      - 0.0001
+      - 0.1
+      - log
+      C2:
+      - choice
+      - - 10
+        - 15
+        - 20
+      eta2_tilde:
+      - 0.01
+      - 10.0
+      - log
+      one_minus_beta2:
+      - 1.0e-05
+      - 0.01
+      - log
+  N1:
+    class: cvvbench.estimators.nl.N1
+    access: Access.NONE
+    tuned_dims: 8
+    trials: 64
+    ranges:
+      eta1_tilde:
+      - 0.01
+      - 3.0
+      - log
+      one_minus_beta1:
+      - 0.0001
+      - 0.1
+      - log
+      C2:
+      - choice
+      - - 10
+        - 15
+        - 20
+      eta2_tilde:
+      - 0.01
+      - 10.0
+      - log
+      one_minus_beta2:
+      - 1.0e-05
+      - 0.01
+      - log
+      b_h:
+      - 0.1
+      - 3.0
+      - log
+      T_h:
+      - choice
+      - - 30
+        - 60
+        - 120
+      eta_c:
+      - zero_or_log
+      - 0.001
+      - 0.1
+  N2:
+    class: cvvbench.estimators.nl.N2
+    access: Access.NONE
+    tuned_dims: 5
+    trials: 64
+    ranges:
+      eta1_tilde:
+      - 0.01
+      - 3.0
+      - log
+      one_minus_beta1:
+      - 0.0001
+      - 0.1
+      - log
+      C2:
+      - choice
+      - - 10
+        - 15
+        - 20
+      eta2_tilde:
+      - 0.01
+      - 10.0
+      - log
+      one_minus_beta2:
+      - 1.0e-05
+      - 0.01
+      - log
+  N3:
+    class: cvvbench.estimators.nl.N3
+    access: Access.NONE
+    tuned_dims: 8
+    trials: 64
+    ranges:
+      eta1_tilde:
+      - 0.01
+      - 3.0
+      - log
+      one_minus_beta1:
+      - 0.0001
+      - 0.1
+      - log
+      C2:
+      - choice
+      - - 10
+        - 15
+        - 20
+      eta2_tilde:
+      - 0.01
+      - 10.0
+      - log
+      one_minus_beta2:
+      - 1.0e-05
+      - 0.01
+      - log
+      b_h:
+      - 0.1
+      - 3.0
+      - log
+      T_h:
+      - choice
+      - - 30
+        - 60
+        - 120
+      eta_c:
+      - zero_or_log
+      - 0.001
+      - 0.1
+  U1:
+    class: cvvbench.estimators.baselines.U1
+    access: Access.ORACLE_REGIME
+    tuned_dims: 0
+    trials: 0
+    ranges: {}
+  U2:
+    class: cvvbench.estimators.reference_arms.U2
+    access: Access.TRUTH
+    tuned_dims: 0
+    trials: 0
+    ranges: {}
+

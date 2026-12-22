@@ -1,0 +1,20 @@
+# Feeder declaration, A1 v2.2 §A3.1 (frozen candidate) and D-017. Units: MW, MVAr, p.u.; sensitivities in p.u./MVAr.
+name: case33bw
+source: pandapower.networks.case33bw
+pv:                       # author-added synthetic PV (A7 layout, R3)
+  buses: [8, 13, 17, 24, 29, 32]
+  p_mw: 0.65
+  s_over_p: 1.1           # S_i = 1.1 x 0.65 = 0.715 MVA
+  shape: simbench_mv_rural_aggregate_pv   # one aggregate shape, normalised to its annual peak
+load_shape: simbench_mv_rural_aggregate_load   # normalised to its annual peak
+q_limit: {k_s: 0.44, rule: min_kS_or_headroom}  # Q_max,i(t) = min(0.44 S_i, sqrt(S_i^2 - p_i(t)^2)) (R3, S-9)
+v_ref: 1.0
+controller: {rho_bar: 0.25, alpha_bar: 0.15}    # normalised by ||X0||_2^2 of this feeder (D-017)
+ties: [[line, 32], [line, 33], [line, 34], [line, 35], [line, 36]]
+configs: case33bw_configs.yaml
+events_exclude: []        # all 28 (iii) configurations are admissible
+vertex_set:
+  file: VC612.npy         # A5 frozen set, 10-MVA p.u. per MVAr x 10; loaded from $CVVBENCH_DATA (never committed)
+  sha256: dc5fb111b50364fc25c777462c2e213911d21121a791fb79029dc6029211cde4
+  scale: 0.1              # -> p.u./MVAr
+  prepend_x0: true        # X0 + 612 = 613 vertices (D-017); vertex 0 = X0
