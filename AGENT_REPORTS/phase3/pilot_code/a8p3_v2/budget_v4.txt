@@ -1,0 +1,66 @@
+Timing pool (CPU s / simulated day; n runs; distinct trajectory hashes):
+  case33bw  B0     n= 4 hashes=1  min 0.204  median 0.241  max 0.333  (max/min 1.63)   median parts/day: plant 0.091, est 0.001, proj 0.105, sens 0.026, ofo 0.015
+  case33bw  B2     n= 6 hashes=1  min 0.425  median 0.640  max 0.780  (max/min 1.84)   median parts/day: plant 0.125, est 0.043, proj 0.411, sens 0.033, ofo 0.023
+  case33bw  B6     n=12 hashes=1  min 0.845  median 1.113  max 1.473  (max/min 1.74)   median parts/day: plant 0.116, est 0.075, proj 0.861, sens 0.034, ofo 0.024
+  case33bw  U2     n= 6 hashes=1  min 1.092  median 1.335  max 1.474  (max/min 1.35)   median parts/day: plant 0.142, est 0.003, proj 0.759, sens 0.397, ofo 0.030
+  mvrural   B0     n= 1 hashes=1  min 0.484  median 0.484  max 0.484  (max/min 1.00)   median parts/day: plant 0.124, est 0.001, proj 0.156, sens 0.181, ofo 0.018
+  mvrural   B2     n= 2 hashes=1  min 0.781  median 0.801  max 0.821  (max/min 1.05)   median parts/day: plant 0.151, est 0.047, proj 0.368, sens 0.208, ofo 0.023
+  mvrural   B6     n= 3 hashes=1  min 0.793  median 0.800  max 0.835  (max/min 1.05)   median parts/day: plant 0.148, est 0.085, proj 0.349, sens 0.197, ofo 0.025
+  mvrural   U2     n= 1 hashes=1  min 4.145  median 4.145  max 4.145  (max/min 1.00)   median parts/day: plant 0.178, est 0.007, proj 1.095, sens 2.826, ofo 0.032
+  mvrural   U2_15  n= 3 hashes=1  min 0.624  median 0.705  max 0.756  (max/min 1.21)   median parts/day: plant 0.134, est 0.001, proj 0.365, sens 0.180, ofo 0.020
+
+Core (cap 150 CPU-h) by timing statistic and N3 model, no reductions:
+  min central      33-ii 46.6; 33-iii 26.6; 33-i 13.9; MV-mix 20.4; TP-1 8.6; TP-2 6.6; V 0.1  -> CORE  122.8
+  min conservative 33-ii 59.4; 33-iii 28.7; 33-i 15.1; MV-mix 20.5; TP-1 10.6; TP-2 6.6; V 0.1  -> CORE  141.0
+  med central      33-ii 60.4; 33-iii 33.9; 33-i 17.9; MV-mix 20.9; TP-1 10.4; TP-2 6.7; V 0.1  -> CORE  150.3
+  med conservative 33-ii 74.8; 33-iii 36.3; 33-i 19.4; MV-mix 20.9; TP-1 12.7; TP-2 6.7; V 0.1  -> CORE  170.8
+  max central      33-ii 72.5; 33-iii 42.3; 33-i 22.1; MV-mix 21.3; TP-1 11.9; TP-2 6.7; V 0.1  -> CORE  177.1
+  max conservative 33-ii 93.6; 33-iii 45.8; 33-i 24.2; MV-mix 21.4; TP-1 15.3; TP-2 6.7; V 0.1  -> CORE  207.1
+
+Decomposition of the v3 -> v4 change (v3 central 135.9 used maxima of the runs then available):
+  budget_final.txt (first 11 runs, max) central 159.9; this pool: min 122.8 / median 150.3 / max 177.1
+  median/central by cell: 33-ii 60.4; 33-iii 33.9; 33-i 17.9; MV-mix 20.9; TP-1 10.4; TP-2 6.7; V 0.1
+
+Symmetric reductions (each applies to every arm that has the cost; cumulative), median timing:
+  [central/med] none                                          CORE  150.3
+  [central/med] cache build per worker                        CORE  139.1  (-11.2)
+  [central/med] + skip projection for B0 (X0 is a vertex)     CORE  137.3  (-1.9)
+  [central/med] + wolfe3 (Gram/KKT affmin, lazy norms)        CORE  118.9  (-18.4)
+  [central/med] + fast exact sensitivity (U2)                 CORE  116.8  (-2.1)
+  [central/med] + seed-batched plant solve (plant only)       CORE   97.2  (-19.7)
+      secondaries at this point: S1 +3.4, S2 +11.3, S3 +6.2; escalation reserve 13.1
+  [central/max] none                                          CORE  177.1
+  [central/max] cache build per worker                        CORE  165.9  (-11.2)
+  [central/max] + skip projection for B0 (X0 is a vertex)     CORE  164.0  (-1.9)
+  [central/max] + wolfe3 (Gram/KKT affmin, lazy norms)        CORE  145.7  (-18.4)
+  [central/max] + fast exact sensitivity (U2)                 CORE  143.6  (-2.1)
+  [central/max] + seed-batched plant solve (plant only)       CORE  123.9  (-19.7)
+      secondaries at this point: S1 +4.3, S2 +15.5, S3 +8.5; escalation reserve 16.3
+  [conservative/med] none                                          CORE  170.8
+  [conservative/med] cache build per worker                        CORE  159.6  (-11.2)
+  [conservative/med] + skip projection for B0 (X0 is a vertex)     CORE  157.8  (-1.9)
+  [conservative/med] + wolfe3 (Gram/KKT affmin, lazy norms)        CORE  125.7  (-32.1)
+  [conservative/med] + fast exact sensitivity (U2)                 CORE  123.6  (-2.1)
+  [conservative/med] + seed-batched plant solve (plant only)       CORE  104.2  (-19.3)
+      secondaries at this point: S1 +3.9, S2 +11.8, S3 +6.2; escalation reserve 15.6
+  [conservative/max] none                                          CORE  207.1
+  [conservative/max] cache build per worker                        CORE  196.0  (-11.2)
+  [conservative/max] + skip projection for B0 (X0 is a vertex)     CORE  194.1  (-1.9)
+  [conservative/max] + wolfe3 (Gram/KKT affmin, lazy norms)        CORE  162.0  (-32.2)
+  [conservative/max] + fast exact sensitivity (U2)                 CORE  159.9  (-2.1)
+  [conservative/max] + seed-batched plant solve (plant only)       CORE  140.5  (-19.3)
+      secondaries at this point: S1 +5.4, S2 +16.6, S3 +8.5; escalation reserve 22.1
+
+Recommended set = cache + B0-skip + wolfe3 + fast sens (all exact or <= 5e-12 Q_max), secondaries cumulative, reserve:
+  [central/med] CORE 116.8; S1 +4.0 -> 120.8; S2 +13.9 -> 134.7; S3 +7.4 -> 142.1; reserve 15.4
+      cells: 33-ii 48.7; 33-iii 26.8; 33-i 13.9; MV-mix 17.4; TP-1 6.3; TP-2 3.6; V 0.1
+  [central/max] CORE 143.6; S1 +4.9 -> 148.5; S2 +18.0 -> 166.5 (>150); S3 +9.8 -> 176.3 (>150); reserve 18.5
+      cells: 33-ii 60.9; 33-iii 35.2; 33-i 18.0; MV-mix 17.9; TP-1 7.9; TP-2 3.7; V 0.1
+  [conservative/med] CORE 123.6; S1 +4.5 -> 128.1; S2 +14.3 -> 142.4; S3 +7.4 -> 149.8; reserve 17.7
+      cells: 33-ii 53.4; 33-iii 27.6; 33-i 14.3; MV-mix 17.4; TP-1 7.1; TP-2 3.6; V 0.1
+  [conservative/max] CORE 159.9; S1 +6.0 -> 165.9 (>150); S2 +19.2 -> 185.1 (>150); S3 +9.8 -> 194.9 (>150); reserve 24.2; ladder 3 (tuning 16): 153.2
+      cells: 33-ii 72.3; 33-iii 37.1; 33-i 19.2; MV-mix 17.9; TP-1 9.7; TP-2 3.7; V 0.1
+  ladder on ratified code (no reductions) [conservative/max]: step 3 -> 196.2; step 4 -> 186.3
+  ladder on ratified code (no reductions) [conservative/med]: step 3 -> 161.1; step 4 -> 151.5
+  ladder on ratified code (no reductions) [central/max]: step 3 -> 167.7; step 4 -> 157.9
+  ladder with recommended set [conservative/max]: step 3 -> 153.2; step 4 -> 144.3

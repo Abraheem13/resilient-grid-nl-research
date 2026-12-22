@@ -753,3 +753,33 @@ I did not reproduce A8's crash case (not available to me).
 **New outputs** (`../`): `wolfe_test.txt`, `twoset*.log`, `twoset_grid.log`, `certCC.txt`, `dout_env.txt`, `exactproj.txt`, `yr_rb0.25.log`, `yr_rb0.15.log`, `mvr_cert2_x2.log`, `cert_mvr_x3.log`, `cert_gs5_*.log`, `an3_*.txt`, `resK2_*.pkl`.
 
 Profiles are SimBench 1.6.3 (runtime, ODbL). A7's G-screen pickles were read only. One BLAS thread per process.
+
+## 14. Re-run under D-018 (set-point box (1 − a_d)·Q_max) [MEASURED; prompt `_prompts/2026-12-22_A5_rerun_box.md`; ruling `phase3/gate3/FR_ruling_clipping.md`]
+
+### 14.0 What changed and what did not
+- **Code change, nothing else.** A flag `BOX=1` was added to `sim2.py` (`case33bw`) and `gs5_sim.py` (MV feeders); the runners `run_g2b.py` and `gs5_run.py` gained output-name suffixes and counters. Pre-edit copies are in `bak_pre_box/`. With `BOX=1`, in every OFO arm (B0_X0, cheb_centre, lib_ML, IMM, oracle_bank, delayed_bank, the HO columns, U2_proj, trueX_raw) the following happens:
+  1. Q_max,i(t) = min(0.44 S, √(S² − p²)) is recomputed each tick, as before.
+  2. q_c is **re-projected onto the current box** |q_c,i| ≤ (1 − a_d)·Q_max,i(t) **before** the dither is added. A tick in which this moves q_c is counted as a **box-change minute** (per arm and window).
+  3. The applied input is q = q_c + d. It is still passed through clip(·, ±Q_max), and every minute in which that clip would act is counted (**clip minutes**).
+  4. The OFO update projects onto the shrunken box.
+  - The droop rows (B1) keep the full ±Q_max,i(t), as the ruling requires.
+- **Unchanged:** seeds, windows, schedules, the controller (ρ̄, ᾱ) = (0.25, 0.15), vertex sets (613 / 874 / 109 / 73), estimators, the HO seed 20261222, and the statistics (an3's ceiling definition: best non-oracle NL arm minus oracle_bank, per-window % J_nc, cluster bootstrap B = 2,000).
+- **Regression check:** `BOX=0` with the edited code, on 6 jobs sampled across 33-ii and 33-iii, reproduces the old pickles bit for bit (max |ΔJ| = 0.0). The old code had clip minutes in 5 of those 6 windows, up to 163 of 180 minutes.
+- **New analysis script** `code/an4.py`. It reports, per cell:
+  - the per-window mean and the ratio of sums;
+  - the bootstrap CI and a t-interval over cluster means (configurations; days for single-configuration cells);
+  - the VM ceiling;
+  - the counters.
+  - On the old pickles it reproduces the reported values: 0.188 [0.029, 0.473], 0.524, 0.065, 0.088, 0.027, 0.389, −0.002 and 0.122 (`an4_old.txt`). Bootstrap CI ends differ by at most 0.009 from the old draws.
+- **Cores:** NP = 3, which leaves one of the 4 container cores for A8. One BLAS thread per process.
+- **Run sequence** (`run_box.sh`):
+  1. `case33bw` (ii, iii) at (0.25, 0.15);
+  2. MV-rural ×2 (ii, iii);
+  3. urban-ii;
+  4. comm-ii;
+  5. 33-i proxy, with box and without;
+  6. `case33bw` sensitivity at (0.15, 0.10).
+
+### 14.1 Unit check (dithered-input clips)
+- Pre-check on 6 sampled 33-ii/33-iii windows with `BOX=1`: **0 clip minutes**, 0 box-change minutes, applied-limit share 0.000 (old code: 0.002–0.352 per window).
+- The full-run counts are given per cell in 14.2.

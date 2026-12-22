@@ -1,0 +1,24 @@
+{
+ "case33bw": {
+  "build_cpu_s": 7.959634475,
+  "cached_load_cpu_s": 0.5786106719999999,
+  "sens_ms": 0.18689059666666452,
+  "fast_sens_ms": 0.12367128999999957,
+  "fast_sens_rel_err": 6.6793333865071864e-15,
+  "plant_10_single_ms": 0.4686952550000001,
+  "plant_10_batched_ms": 0.10213362500000045,
+  "batched_max_abs_diff_pu": 1.110299254973338e-16,
+  "nbus": 33
+ },
+ "mvrural": {
+  "build_cpu_s": 10.439458361000002,
+  "cached_load_cpu_s": 2.500221141000001,
+  "sens_ms": 2.4901975099999993,
+  "fast_sens_ms": 1.00458142333333,
+  "fast_sens_rel_err": 3.339792466673865e-14,
+  "plant_10_single_ms": 0.6220713999999994,
+  "plant_10_batched_ms": 0.2701440949999956,
+  "batched_max_abs_diff_pu": 1.5700924586837752e-16,
+  "nbus": 101
+ }
+}

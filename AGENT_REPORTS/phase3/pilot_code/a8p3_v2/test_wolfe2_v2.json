@@ -1,0 +1,144 @@
+{
+ "case33bw_A5_VC612": {
+  "n_vert": 613,
+  "tests": {
+   "interior_k2": {
+    "n": 40,
+    "max_dist_rel": 9.970151472027133e-07,
+    "max_ms": 0.0,
+    "bad": 0,
+    "median_ms": 3.9794930000000006
+   },
+   "interior_k10": {
+    "n": 40,
+    "max_dist_rel": 9.997520677824156e-07,
+    "max_ms": 0.0,
+    "bad": 0,
+    "median_ms": 21.325522000000042
+   },
+   "interior_k40": {
+    "n": 40,
+    "max_dist_rel": 9.954720002163656e-07,
+    "max_ms": 0.0,
+    "bad": 0,
+    "median_ms": 15.482430500000088
+   },
+   "boundary_vertex": {
+    "n": 613,
+    "max_dist_rel": 0.0,
+    "max_ms": 0.0,
+    "bad": 0,
+    "median_ms": 0.060197999999900276
+   },
+   "exterior_s0.01": {
+    "n": 20,
+    "max_dist_rel": 2.9592692203962017e-06,
+    "max_ms": 0.0,
+    "bad": 0,
+    "median_ms": 1.3092329999997432
+   },
+   "boundary_projected": {
+    "n": 60,
+    "max_dist_rel": 9.867411726704165e-07,
+    "max_ms": 0.0,
+    "bad": 0,
+    "median_ms": 0.0
+   },
+   "exterior_s0.05": {
+    "n": 20,
+    "max_dist_rel": 8.507236549313443e-09,
+    "max_ms": 0.0,
+    "bad": 0,
+    "median_ms": 1.538665500000036
+   },
+   "exterior_s0.5": {
+    "n": 20,
+    "max_dist_rel": 9.735518547600176e-12,
+    "max_ms": 0.0,
+    "bad": 0,
+    "median_ms": 0.7032670000004515
+   }
+  },
+  "exterior_agreement_rel": {
+   "vsQP_1e6": 2.9592692203962017e-06,
+   "vsQP_tight": 2.9592692203962017e-06,
+   "vsA5_tight": 2.0843645823152175e-16,
+   "kkt": 2.497271418457624e-15
+  }
+ },
+ "urban_crash_case": [
+  {
+   "case": 0,
+   "a5_ok": false,
+   "fix_dist_rel": 9.790600816172736e-07,
+   "fix_fail": 0
+  }
+ ],
+ "urban_proxy217": {
+  "n_vert": 217,
+  "tests": {
+   "interior_k2": {
+    "n": 20,
+    "max_dist_rel": 9.84443762894711e-07,
+    "max_ms": 0.0,
+    "bad": 0,
+    "median_ms": 2.082441500000698
+   },
+   "interior_k10": {
+    "n": 20,
+    "max_dist_rel": 9.896716303039356e-07,
+    "max_ms": 0.0,
+    "bad": 0,
+    "median_ms": 2.3608224999982497
+   },
+   "interior_k40": {
+    "n": 20,
+    "max_dist_rel": 9.930003200730938e-07,
+    "max_ms": 0.0,
+    "bad": 0,
+    "median_ms": 2.2676339999989636
+   },
+   "boundary_vertex": {
+    "n": 217,
+    "max_dist_rel": 0.0,
+    "max_ms": 0.0,
+    "bad": 0,
+    "median_ms": 0.04136000000087847
+   },
+   "exterior_s0.01": {
+    "n": 10,
+    "max_dist_rel": 4.4574454035692504e-05,
+    "max_ms": 0.0,
+    "bad": 0,
+    "median_ms": 0.9471980000022029
+   },
+   "boundary_projected": {
+    "n": 30,
+    "max_dist_rel": 9.325415562482059e-07,
+    "max_ms": 0.0,
+    "bad": 0,
+    "median_ms": 0.0
+   },
+   "exterior_s0.05": {
+    "n": 10,
+    "max_dist_rel": 9.533542357153537e-05,
+    "max_ms": 0.0,
+    "bad": 0,
+    "median_ms": 0.617500500000645
+   },
+   "exterior_s0.5": {
+    "n": 10,
+    "max_dist_rel": 2.054724987453045e-09,
+    "max_ms": 0.0,
+    "bad": 0,
+    "median_ms": 0.20532349999946575
+   }
+  },
+  "exterior_agreement_rel": {
+   "vsQP_1e6": 9.533542357153537e-05,
+   "vsQP_tight": 9.533542357153537e-05,
+   "vsA5_tight": 1.6106588880599938e-16,
+   "kkt": 5.635514836278216e-14
+  }
+ }
+}

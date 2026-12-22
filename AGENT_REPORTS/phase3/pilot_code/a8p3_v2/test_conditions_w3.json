@@ -1,0 +1,16 @@
+{
+ "mvrural_874": {
+  "n_vert": 874,
+  "interior_max_dist_rel": 9.98428709908523e-07,
+  "exterior_max_diff_vs_tight_rel": 3.3363102957317916e-14,
+  "exterior_kkt_tight_max": 3.695043186392821e-15,
+  "weight_violations": 0,
+  "gap_restarts": 0,
+  "nonconverged": 0,
+  "assert_negative_test": "raised as required",
+  "forced_stale_warm_start": {
+   "restart_triggered": false,
+   "diff_vs_tight_rel": 0.0
+  }
+ }
+}
