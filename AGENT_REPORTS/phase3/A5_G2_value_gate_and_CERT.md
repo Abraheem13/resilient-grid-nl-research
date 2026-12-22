@@ -639,6 +639,39 @@ Hull exits inside the G2 windows (exact): U2 arm max 0.0080 (ii) and 0.0186 (iii
   - If each seed draws its own events (A1 §A8.2: the seed fixes the event process; 600 windows): SE = 0.009, MDE ≈ 0.03 %.
 - These are below the 0.5 % floor, so a null is detectable at the floor scale. Whether they are below the §A10.2 tie margin is for A1 to check.
 
+
+## 11. MV-rural ×2 G2 under the K2 run conditions at the frozen certificate [MEASURED, `gs5_run.py` (FEED = mvr_x2, FAM3), `an3_mvr_x2.txt`]
+
+### 11.1 Conditions
+- §9.1 conditions on MV-rural ×2: frozen ρ̄ 0.25 / ᾱ 0.15, the q-densified 874-vertex 𝓗 (§8.4), exact projection, a_d = 0.10, OU, R3 Q limit, V_ref = 1.025, droop rows.
+- Windows: (ii) 7 configurations × 24 days; (iii) 89 configurations × 6 days × 4 times; 1 seed each.
+- Not modelled: the DER reconnect delay. All 89 event configurations are included (FR R5 drops 2).
+- This supersedes §8.2 for "stability-certified" use. §8.2 ran an uncertified controller.
+
+### 11.2 Results (W = 2 h; % J_nc)
+| Cell | n | Best NL | Step-1 ceiling vs U1: mean [95 % CI] | p90 | max | Ratio-of-sums | ΔVM ceiling | VM per window: no control → B0 | §8.2 (v1) |
+|---|---|---|---|---|---|---|---|---|---|
+| MV-rural ×2 (ii) | 168 | B0 | **0.027 [−0.002, 0.064]** | 0.100 | 0.54 | 0.005 | **0** | 5.65 → 0.06 | −0.002 |
+| MV-rural ×2 (iii) | 2,136 | IMM | **0.389 [0.236, 0.567]** | 0.836 | 25.8 | 0.214 | **0** | 5.81 → 3.63 | 0.288 |
+| (iii), configurations ≥ 0.28 ‖X₀‖ from base (post hoc, descriptive) | 360 | lib_ML | 0.737 [0.524, 0.955] | 2.38 | 13.2 | 0.094 | 0 | 18.0 → 10.7 | — |
+
+**Reference rows, (ii) / (iii):**
+- B0 − U1: 0.03 / 0.83 %.
+- B8 (30 min) − U1: −0.003 / 0.31 %.
+- droop_ref − B0: +56.1 % with +5.5 VM per window / +43.3 % with +2.1 VM per window.
+- droop_tight − B0: +53.9 % / +39.8 %.
+
+**Hull exits** (U2 arm, W): max 0.0054 (ii) and 0.0046 (iii). They are inside the L3 margin of §8.4.
+
+### 11.3 Verdict [ANALYSIS]
+- **MV-mix remains a predicted null (OC-8):**
+  - (iii) mean 0.39 % < 0.5 % (upper CI 0.57 %);
+  - (ii) 0.03 %;
+  - K0 is inactive for both (A7 G1: 0/89).
+- The ≥ 0.28 subset passes the floor in mean (0.74 %), but it is selected after the run and by distance, not by K0. **Under FR Q-2 it cannot be a unit.** I report it only because a reviewer will ask where the MV value sits.
+- **VM non-inferiority applies:** the ceiling is 0, although controlled VM is non-zero (Q-limited, 3.6 per event window).
+- The new ρ **raised** the MV-rural (iii) ceiling slightly (0.29 → 0.39 %). The direction differs from `case33bw`. The likely reason is that dither and OU noise hurt the weak linear identifiers more than the oracle. Both values are below the floor.
+
 ## 12. I-042: review of the proposed Wolfe projection fix, and exposure of my results [ANALYSIS + MEASURED `t_wint.py`]
 
 ### 12.1 Ratification (A8 prompt `2026-12-22_A8_projection_fix.md`, orchestrator `pilot_code/orch/wtest.py`)
@@ -684,3 +717,39 @@ I did not reproduce A8's crash case (not available to me).
 **The warm-start restart** returns the cold, KKT-verified exact projection, so values are identical; only timing changed. My timings were not used for any budget.
 
 **Residual risk:** the 500-iteration cap could truncate an exterior projection silently. The returned point is still in 𝓗, so the certificate holds. The reported δ_out would then be an over-estimate, which is conservative. I did not instrument the cap count.
+
+## 13. Addenda summary: slots, open items, sources
+
+| Slot | Value | Section |
+|---|---|---|
+| SLOT-A5-1a | 𝒱 per feeder: `case33bw` 613; MV-rural ×2 874, ×3 793; urban 109; comm 73. δ_out over the closed-loop year (`case33bw`, frozen): max 0.0125, p99 0.0042 | §7.3, §7.8, §8.4 |
+| SLOT-A5-1b | **ρ̄ = 0.25 on every feeder** (ρ̄_need: `case33bw` 0.117; MV-rural ×2 0.109, ×3 0.012; urban 0.032; comm 0) | §7.7, §8.4 |
+| SLOT-A5-1c | **ᾱ = 0.15** (`case33bw` α = 0.1326, ρ = 0.2828 in 10-MVA p.u.) | §7.7 |
+| SLOT-A5-1d | Worst-case contraction (`case33bw`):<br>• 0.98451 on 𝓔 (τ = 64 min, c¹²⁰ = 0.15);<br>• 0.98800 for every closed-loop-year truth (τ = 83 min);<br>• 0.99420 bound within the covering radius (τ = 172 min) | §7.7, §7.8 |
+| SLOT-A5-2 | MV-rural ×2: (ii) 0.027 %, (iii) 0.389 %, VM ceiling 0. V_ref = 1.025, no deadband | §11, §8.4 |
+| SLOT-A5-3 | 33-ii family 0.188 % (not eligible); T5 0.524 % (exploratory); 33-iii 0.065 %; droop rows | §10 |
+| SLOT-A5-4 | G2-HO 0.088 % (held-out windows 0.172 %): not binding | §10 |
+| SLOT-A5-5 | Seed SDs and MDE (T5 ≈ 0.12 %; 33-iii 0.03–0.08 %) | §10.4 |
+| G-screen G2 | urban-ii ring 288: −0.002 % (not admitted); comm-ii family 0.122 % (non-admitting) | §9 |
+
+**Open / unresolved:**
+1. The certificate is sampled (L2) plus a measured covering margin, not a proof for all operating points (§7.7).
+2. Mixed-sign q corners lie up to 6.5 % outside 𝓗 on `case33bw`. They are certified via the samples, not via the hull.
+3. A full closed-loop year was run only for the `case33bw` base topology.
+4. The MV-rural (iii) reconnect delay is not modelled. MV-rural ×3 has a certificate but no K2-condition G2.
+5. The MV identifiers are weak (linear pseudo-measurement model), so the MV ceilings are generous upper bounds.
+6. The seed for G2-HO must be replaced by the `thresholds.yaml` seed at freeze, and the row re-run.
+7. The droop rows are untuned.
+
+**New scripts** (`/tmp/claude-0/s/127954732872/scratchpad/a5p3/code/`):
+- `wolfe.py`: exact projection and unit test;
+- `sim2.py`, `run_g2b.py`: `case33bw` K2-condition G2 including HO;
+- `yr.py`: closed-loop year δ_out;
+- `fdr.py`, `cert_feed.py`, `mvr_cert2.py`: MV certificates;
+- `gs5_lib.py`, `gs5_sim.py`, `gs5_run.py`: urban/comm/MV-rural K2 G2;
+- `an3.py`: analysis;
+- `twoset*.py`, `certCC.py`, `dout_env.py`, `exactproj.py`, `t_wint.py`: certificate checks.
+
+**New outputs** (`../`): `wolfe_test.txt`, `twoset*.log`, `twoset_grid.log`, `certCC.txt`, `dout_env.txt`, `exactproj.txt`, `yr_rb0.25.log`, `yr_rb0.15.log`, `mvr_cert2_x2.log`, `cert_mvr_x3.log`, `cert_gs5_*.log`, `an3_*.txt`, `resK2_*.pkl`.
+
+Profiles are SimBench 1.6.3 (runtime, ODbL). A7's G-screen pickles were read only. One BLAS thread per process.

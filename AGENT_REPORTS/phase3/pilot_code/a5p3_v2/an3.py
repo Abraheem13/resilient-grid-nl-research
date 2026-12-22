@@ -15,9 +15,12 @@ cells = [('33-ii family T1-T5 (first seed)', lambda r: r['fam'] == 'ii' and r['s
          ('33-iii (all)', lambda r: r['fam'] == 'iii', 'key'), ('33-iii held-out configs', lambda r: r['fam'] == 'iii' and r['key'] in HO, 'key'),
          ('33-iii in-library configs', lambda r: r['fam'] == 'iii' and r['key'] not in HO, 'key')]
 if 'gs5' in sys.argv[1] or 'mvr' in sys.argv[1]:
+    import pickle as _p; _L = _p.load(open('../mvr_x2.pkl', 'rb')) if 'mvr_x2' in sys.argv[1] else None
+    BIG = set(n for n, b in _L['B'].items() if np.linalg.norm(b['S']-_L['X0'], 2)/np.linalg.norm(_L['X0'], 2) >= 0.28) if _L else set()
     EN = sys.argv[2]; first = lambda r: r['seed'] == 100
     cells = [('family (ii), first seed, all configs', lambda r: first(r), 'key'), (f'{EN} windows, 5 seeds', lambda r: r['key'] == EN, 'day'),
-             ('family (ii) all windows incl. extra seeds', lambda r: True, 'key')]
+             ('family (ii) all windows incl. extra seeds', lambda r: r['fam'] == 'ii', 'key'), ('family (iii)', lambda r: r['fam'] == 'iii', 'key'),
+             ('family (iii) configs with |S_k - X0| >= 0.28', lambda r: r['fam'] == 'iii' and r['key'] in BIG, 'key')]
 for name, f, ck in cells:
     rs = [r for r in R if f(r)]
     if not rs: continue
@@ -35,7 +38,7 @@ for name, f, ck in cells:
     for a, bb in (('B0_X0', 'oracle_bank'), ('B0_X0', 'IMM'), ('B0_X0', 'lib_ML'), ('delayed_bank', 'oracle_bank'), ('droop_ref', 'B0_X0'), ('droop_tight', 'B0_X0'), ('nocontrol', 'B0_X0'), ('trueX_raw', 'U2_proj')):
         c = rel[:, mi[a]]-rel[:, mi[bb]]; dv = VM[:, mi[a]]-VM[:, mi[bb]]; lo, hi = boot(c, keys)
         print(f"   {a:12s} - {bb:12s}: dJ {st(c)} [CI {lo:.3f}, {hi:.3f}]; dVM mean {dv.mean():.3f} [max {dv.max():.0f}]")
-    if 'iii' in name:
+    if 'iii' in name and '33' in name:
         bh = min(['lib_ML_HO', 'IMM_HO'], key=lambda m: rel[:, mi[m]].mean()); bf = min(['lib_ML', 'IMM'], key=lambda m: rel[:, mi[m]].mean())
         c = rel[:, mi[bh]]-rel[:, mi['oracle_bank']]; lo, hi = boot(c, keys); c2 = rel[:, mi[bh]]-rel[:, mi[bf]]; lo2, hi2 = boot(c2, keys)
         print(f"   G2-HO: best HO-library identifier ({bh}) - oracle_bank (complete): {st(c)} [CI {lo:.3f}, {hi:.3f}]; HO-library minus full-library ({bf}): {st(c2)} [CI {lo2:.3f}, {hi2:.3f}]")
