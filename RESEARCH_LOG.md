@@ -57,3 +57,4 @@
 - Gate 3, A6: APPROVE WITH CONDITIONS (C1–C4 block the freeze). All arms implementable. I-050 opened (tuning rule leans towards the null).
 - Gate 3, A5: APPROVE WITH CONDITIONS (C1, C2, C6). A5 confirmed A3's reading of Picallo 2022 from the source. C1 (clipping) sent to FR before any re-run.
 - Gate 3, A8: APPROVE WITH CONDITIONS (C1–C5). All five reviews in: 5 × approve with conditions. FR Gate 3 decision requested before any D-018 re-run value exists.
+- **Gate 3 PASS WITH CONDITIONS** (D-019). Phase 4 opened on branch phase-4; no learning arm may be tuned or produce outcomes before the freeze.
