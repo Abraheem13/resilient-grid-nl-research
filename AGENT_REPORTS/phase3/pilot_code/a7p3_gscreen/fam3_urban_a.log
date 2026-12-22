@@ -1,0 +1,3 @@
+10:14:06 family (iii) urban_a s=6.791 DER [119, 120, 121, 125, 132, 134] qmax [0.624 0.624 0.624 0.624 0.624 0.624] ties 11
+faults 136; with outage 136; restorable by one tie 125; no tie in reach 1; admissible configs 171; max solver-vs-pandapower |dV| 1.5e-12
+10:15:01 done

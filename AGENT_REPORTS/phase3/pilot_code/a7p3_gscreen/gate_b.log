@@ -1,0 +1,86 @@
+==== semiurb_b: ||X0||2 = 0.01518 pu/MVAr; sigma_min(X0)/||X0|| = 0.064; r*(rho)= {0.01: 0.1097110611705685, 0.05: 0.22811513966234734, 0.1: 0.31943155282966684}
+ (i)  n=10 dist med 0.006 max 0.014; dir-res med 0.003 max 0.008; c 0.99-1.01; diam 0.022; Cheb 0.011; rho_need 0.0000
+ (ii) cfgs 8 (vertices 24); dist med 0.022 p90 0.290 max 0.331; dir-res med 0.019 p90 0.231 max 0.264; c 0.84-1.18; frac cfgs with dir>0.01: 0.50
+       Cheb(fam) 0.220; Cheb(fam U (i)) 0.220; rho_need full 0.0000; pruned 0 cfg -> rho_need 0.0000, Cheb 0.220
+ (iii) cfgs 172 (vertices 516); dist med 0.063 p90 0.554 max 0.626; dir-res med 0.055 p90 0.359 max 0.447; c 0.84-1.51; frac cfgs with dir>0.01: 0.59
+       Cheb(fam) 0.381; Cheb(fam U (i)) 0.381; rho_need full 0.0356; pruned 0 cfg -> rho_need 0.0356, Cheb 0.381
+ all families: Cheb 0.381; rho_need 0.0356
+   gate i|N=10079|a_d=0.1|sig=0.0005: IV err 0.096; configs with dir-res > err inside hull: 0/10; hull ok True
+   gate i|N=10079|a_d=0.1|sig=0.002: IV err 0.357; configs with dir-res > err inside hull: 0/10; hull ok True
+   gate i|N=10079|a_d=0.1|sig=0.005: IV err 0.896; configs with dir-res > err inside hull: 0/10; hull ok True
+   gate i|N=10079|a_d=0.2|sig=0.0005: IV err 0.048; configs with dir-res > err inside hull: 0/10; hull ok True
+   gate i|N=10079|a_d=0.2|sig=0.002: IV err 0.178; configs with dir-res > err inside hull: 0/10; hull ok True
+   gate i|N=10079|a_d=0.2|sig=0.005: IV err 0.444; configs with dir-res > err inside hull: 0/10; hull ok True
+   gate i|N=4320|a_d=0.1|sig=0.0005: IV err 0.131; configs with dir-res > err inside hull: 0/10; hull ok True
+   gate i|N=4320|a_d=0.1|sig=0.002: IV err 0.487; configs with dir-res > err inside hull: 0/10; hull ok True
+   gate i|N=4320|a_d=0.1|sig=0.005: IV err 1.229; configs with dir-res > err inside hull: 0/10; hull ok True
+   gate i|N=4320|a_d=0.2|sig=0.0005: IV err 0.065; configs with dir-res > err inside hull: 0/10; hull ok True
+   gate i|N=4320|a_d=0.2|sig=0.002: IV err 0.243; configs with dir-res > err inside hull: 0/10; hull ok True
+   gate i|N=4320|a_d=0.2|sig=0.005: IV err 0.610; configs with dir-res > err inside hull: 0/10; hull ok True
+   gate ii|N=10079|a_d=0.1|sig=0.0005: IV err 0.096; configs with dir-res > err inside hull: 2/8; hull ok True
+   gate ii|N=10079|a_d=0.1|sig=0.002: IV err 0.357; configs with dir-res > err inside hull: 0/8; hull ok True
+   gate ii|N=10079|a_d=0.1|sig=0.005: IV err 0.896; configs with dir-res > err inside hull: 0/8; hull ok True
+   gate ii|N=10079|a_d=0.2|sig=0.0005: IV err 0.048; configs with dir-res > err inside hull: 2/8; hull ok True
+   gate ii|N=10079|a_d=0.2|sig=0.002: IV err 0.178; configs with dir-res > err inside hull: 1/8; hull ok True
+   gate ii|N=10079|a_d=0.2|sig=0.005: IV err 0.444; configs with dir-res > err inside hull: 0/8; hull ok True
+   gate ii|N=4320|a_d=0.1|sig=0.0005: IV err 0.131; configs with dir-res > err inside hull: 2/8; hull ok True
+   gate ii|N=4320|a_d=0.1|sig=0.002: IV err 0.487; configs with dir-res > err inside hull: 0/8; hull ok True
+   gate ii|N=4320|a_d=0.1|sig=0.005: IV err 1.229; configs with dir-res > err inside hull: 0/8; hull ok True
+   gate ii|N=4320|a_d=0.2|sig=0.0005: IV err 0.065; configs with dir-res > err inside hull: 2/8; hull ok True
+   gate ii|N=4320|a_d=0.2|sig=0.002: IV err 0.243; configs with dir-res > err inside hull: 1/8; hull ok True
+   gate ii|N=4320|a_d=0.2|sig=0.005: IV err 0.610; configs with dir-res > err inside hull: 0/8; hull ok True
+   gate iii|N=120|a_d=0.1|sig=0.0005: IV err 0.984; configs with dir-res > err inside hull: 0/172; hull ok True
+   gate iii|N=120|a_d=0.1|sig=0.002: IV err 3.361; configs with dir-res > err inside hull: 0/172; hull ok True
+   gate iii|N=120|a_d=0.1|sig=0.005: IV err 8.631; configs with dir-res > err inside hull: 0/172; hull ok True
+   gate iii|N=120|a_d=0.2|sig=0.0005: IV err 0.493; configs with dir-res > err inside hull: 0/172; hull ok True
+   gate iii|N=120|a_d=0.2|sig=0.002: IV err 1.668; configs with dir-res > err inside hull: 0/172; hull ok True
+   gate iii|N=120|a_d=0.2|sig=0.005: IV err 4.142; configs with dir-res > err inside hull: 0/172; hull ok True
+   gate iii|N=1440|a_d=0.1|sig=0.0005: IV err 0.200; configs with dir-res > err inside hull: 56/172; hull ok True
+   gate iii|N=1440|a_d=0.1|sig=0.002: IV err 0.729; configs with dir-res > err inside hull: 0/172; hull ok True
+   gate iii|N=1440|a_d=0.1|sig=0.005: IV err 1.826; configs with dir-res > err inside hull: 0/172; hull ok True
+   gate iii|N=1440|a_d=0.2|sig=0.0005: IV err 0.100; configs with dir-res > err inside hull: 84/172; hull ok True
+   gate iii|N=1440|a_d=0.2|sig=0.002: IV err 0.363; configs with dir-res > err inside hull: 20/172; hull ok True
+   gate iii|N=1440|a_d=0.2|sig=0.005: IV err 0.904; configs with dir-res > err inside hull: 0/172; hull ok True
+==== comm_b: ||X0||2 = 0.01488 pu/MVAr; sigma_min(X0)/||X0|| = 0.011; r*(rho)= {0.01: 0.10031119188344396, 0.05: 0.22374614011659982, 0.1: 0.3163263112943296}
+ (i)  n=10 dist med 0.006 max 0.023; dir-res med 0.005 max 0.011; c 0.99-1.02; diam 0.037; Cheb 0.019; rho_need 0.0000
+ (ii) cfgs 7 (vertices 21); dist med 0.000 p90 0.271 max 0.291; dir-res med 0.000 p90 0.169 max 0.177; c 0.80-1.00; frac cfgs with dir>0.01: 0.14
+       Cheb(fam) 0.150; Cheb(fam U (i)) 0.150; rho_need full 0.0000; pruned 0 cfg -> rho_need 0.0000, Cheb 0.150
+ (iii) cfgs 121 (vertices 363); dist med 0.000 p90 0.273 max 1.100; dir-res med 0.000 p90 0.172 max 0.840; c 0.80-1.87; frac cfgs with dir>0.01: 0.19
+       Cheb(fam) 0.565; Cheb(fam U (i)) 0.565; rho_need full 0.0498; pruned 0 cfg -> rho_need 0.0498, Cheb 0.565
+ all families: Cheb 0.565; rho_need 0.0498
+   gate i|N=10079|a_d=0.1|sig=0.0005: IV err 0.045; configs with dir-res > err inside hull: 0/10; hull ok True
+   gate i|N=10079|a_d=0.1|sig=0.002: IV err 0.176; configs with dir-res > err inside hull: 0/10; hull ok True
+   gate i|N=10079|a_d=0.1|sig=0.005: IV err 0.441; configs with dir-res > err inside hull: 0/10; hull ok True
+   gate i|N=10079|a_d=0.2|sig=0.0005: IV err 0.023; configs with dir-res > err inside hull: 0/10; hull ok True
+   gate i|N=10079|a_d=0.2|sig=0.002: IV err 0.088; configs with dir-res > err inside hull: 0/10; hull ok True
+   gate i|N=10079|a_d=0.2|sig=0.005: IV err 0.220; configs with dir-res > err inside hull: 0/10; hull ok True
+   gate i|N=4320|a_d=0.1|sig=0.0005: IV err 0.069; configs with dir-res > err inside hull: 0/10; hull ok True
+   gate i|N=4320|a_d=0.1|sig=0.002: IV err 0.276; configs with dir-res > err inside hull: 0/10; hull ok True
+   gate i|N=4320|a_d=0.1|sig=0.005: IV err 0.691; configs with dir-res > err inside hull: 0/10; hull ok True
+   gate i|N=4320|a_d=0.2|sig=0.0005: IV err 0.035; configs with dir-res > err inside hull: 0/10; hull ok True
+   gate i|N=4320|a_d=0.2|sig=0.002: IV err 0.138; configs with dir-res > err inside hull: 0/10; hull ok True
+   gate i|N=4320|a_d=0.2|sig=0.005: IV err 0.345; configs with dir-res > err inside hull: 0/10; hull ok True
+   gate ii|N=10079|a_d=0.1|sig=0.0005: IV err 0.045; configs with dir-res > err inside hull: 1/7; hull ok True
+   gate ii|N=10079|a_d=0.1|sig=0.002: IV err 0.176; configs with dir-res > err inside hull: 1/7; hull ok True
+   gate ii|N=10079|a_d=0.1|sig=0.005: IV err 0.441; configs with dir-res > err inside hull: 0/7; hull ok True
+   gate ii|N=10079|a_d=0.2|sig=0.0005: IV err 0.023; configs with dir-res > err inside hull: 1/7; hull ok True
+   gate ii|N=10079|a_d=0.2|sig=0.002: IV err 0.088; configs with dir-res > err inside hull: 1/7; hull ok True
+   gate ii|N=10079|a_d=0.2|sig=0.005: IV err 0.220; configs with dir-res > err inside hull: 0/7; hull ok True
+   gate ii|N=4320|a_d=0.1|sig=0.0005: IV err 0.069; configs with dir-res > err inside hull: 1/7; hull ok True
+   gate ii|N=4320|a_d=0.1|sig=0.002: IV err 0.276; configs with dir-res > err inside hull: 0/7; hull ok True
+   gate ii|N=4320|a_d=0.1|sig=0.005: IV err 0.691; configs with dir-res > err inside hull: 0/7; hull ok True
+   gate ii|N=4320|a_d=0.2|sig=0.0005: IV err 0.035; configs with dir-res > err inside hull: 1/7; hull ok True
+   gate ii|N=4320|a_d=0.2|sig=0.002: IV err 0.138; configs with dir-res > err inside hull: 1/7; hull ok True
+   gate ii|N=4320|a_d=0.2|sig=0.005: IV err 0.345; configs with dir-res > err inside hull: 0/7; hull ok True
+   gate iii|N=120|a_d=0.1|sig=0.0005: IV err 0.536; configs with dir-res > err inside hull: 4/121; hull ok True
+   gate iii|N=120|a_d=0.1|sig=0.002: IV err 1.956; configs with dir-res > err inside hull: 0/121; hull ok True
+   gate iii|N=120|a_d=0.1|sig=0.005: IV err 4.966; configs with dir-res > err inside hull: 0/121; hull ok True
+   gate iii|N=120|a_d=0.2|sig=0.0005: IV err 0.268; configs with dir-res > err inside hull: 6/121; hull ok True
+   gate iii|N=120|a_d=0.2|sig=0.002: IV err 0.966; configs with dir-res > err inside hull: 0/121; hull ok True
+   gate iii|N=120|a_d=0.2|sig=0.005: IV err 2.462; configs with dir-res > err inside hull: 0/121; hull ok True
+   gate iii|N=1440|a_d=0.1|sig=0.0005: IV err 0.125; configs with dir-res > err inside hull: 17/121; hull ok True
+   gate iii|N=1440|a_d=0.1|sig=0.002: IV err 0.462; configs with dir-res > err inside hull: 4/121; hull ok True
+   gate iii|N=1440|a_d=0.1|sig=0.005: IV err 1.163; configs with dir-res > err inside hull: 0/121; hull ok True
+   gate iii|N=1440|a_d=0.2|sig=0.0005: IV err 0.062; configs with dir-res > err inside hull: 23/121; hull ok True
+   gate iii|N=1440|a_d=0.2|sig=0.002: IV err 0.231; configs with dir-res > err inside hull: 6/121; hull ok True
+   gate iii|N=1440|a_d=0.2|sig=0.005: IV err 0.581; configs with dir-res > err inside hull: 4/121; hull ok True

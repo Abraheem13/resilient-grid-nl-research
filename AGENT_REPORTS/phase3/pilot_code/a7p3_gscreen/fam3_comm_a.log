@@ -1,0 +1,3 @@
+10:15:00 family (iii) comm_a s=6.366 DER [39, 21, 47, 52, 79, 88] qmax [3.821 0.585 0.585 0.585 0.585 0.585] ties 7
+faults 102; with outage 102; restorable by one tie 91; no tie in reach 8; admissible configs 121; max solver-vs-pandapower |dV| 2.0e-12
+10:15:36 done

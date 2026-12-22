@@ -1,0 +1,27 @@
+10:17:20 families (i),(ii) semiurb_b
+regime {'k': 0, 'hours': 1042, 'visits': 393, 'dwell_med_h': 2.0, 'gap_med_h': 15.0, 'load': 6.019090424999999, 'pv': 8.277498658208046}
+regime {'k': 1, 'hours': 1319, 'visits': 243, 'dwell_med_h': 4.0, 'gap_med_h': 16.0, 'load': 3.2499113779999997, 'pv': 0.5399694009921082}
+regime {'k': 2, 'hours': 1762, 'visits': 316, 'dwell_med_h': 6.0, 'gap_med_h': 17.0, 'load': 3.0529663210000004, 'pv': 0.5149266379802955}
+regime {'k': 3, 'hours': 860, 'visits': 204, 'dwell_med_h': 3.0, 'gap_med_h': 10.0, 'load': 8.06037639, 'pv': 2.8530875633278243}
+regime {'k': 4, 'hours': 365, 'visits': 82, 'dwell_med_h': 5.0, 'gap_med_h': 23.0, 'load': 6.151208938, 'pv': 16.109409991843602}
+regime {'k': 5, 'hours': 987, 'visits': 255, 'dwell_med_h': 2.0, 'gap_med_h': 11.0, 'load': 7.526862698, 'pv': 1.1014591851410642}
+regime {'k': 6, 'hours': 1846, 'visits': 597, 'dwell_med_h': 2.0, 'gap_med_h': 8.0, 'load': 5.120952249000001, 'pv': 1.3658652705350156}
+regime {'k': 7, 'hours': 603, 'visits': 148, 'dwell_med_h': 4.0, 'gap_med_h': 20.0, 'load': 6.198728272, 'pv': 18.130436081453485}
+ring 233 best open line [52] loss 0.0379 MW
+ring 235 best open line [108] loss 0.0352 MW
+ring 237 best open line [108] loss 0.0347 MW
+ring 239 best open line [15] loss 0.0351 MW
+ring 241 best open line [68] loss 0.0374 MW
+ring 243 best open line [13] loss 0.0380 MW
+ring 245 best open line [93] loss 0.0355 MW
+ring 247 best open line [42] loss 0.0383 MW
+ring233 V range by op [(1.013, 1.028), (1.024, 1.056), (1.024, 1.032)]
+ring235 V range by op [(1.014, 1.028), (1.024, 1.056), (1.024, 1.032)]
+ring237 V range by op [(1.014, 1.028), (1.024, 1.062), (1.024, 1.032)]
+ring239 V range by op [(1.013, 1.028), (1.024, 1.063), (1.024, 1.031)]
+ring241 V range by op [(1.013, 1.028), (1.024, 1.056), (1.024, 1.032)]
+ring243 V range by op [(1.013, 1.028), (1.024, 1.057), (1.024, 1.03)]
+ring245 V range by op [(1.013, 1.028), (1.024, 1.056), (1.024, 1.032)]
+ring247 V range by op [(1.013, 1.028), (1.024, 1.056), (1.024, 1.032)]
+max solver-vs-pandapower |dV| over (i),(ii) configs x ops: 2.0e-12
+10:17:30 done

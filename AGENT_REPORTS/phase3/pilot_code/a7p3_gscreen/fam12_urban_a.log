@@ -1,0 +1,39 @@
+10:18:31 families (i),(ii) urban_a
+regime {'k': 0, 'hours': 1862, 'visits': 677, 'dwell_med_h': 2.0, 'gap_med_h': 9.0, 'load': 7.192764521000001, 'pv': 0.6180682874735095}
+regime {'k': 1, 'hours': 444, 'visits': 239, 'dwell_med_h': 1.0, 'gap_med_h': 17.0, 'load': 7.431734646999999, 'pv': 20.44877845203525}
+regime {'k': 2, 'hours': 2375, 'visits': 407, 'dwell_med_h': 6.0, 'gap_med_h': 17.0, 'load': 4.838991782, 'pv': 0.5133868376267681}
+regime {'k': 3, 'hours': 812, 'visits': 259, 'dwell_med_h': 2.0, 'gap_med_h': 11.0, 'load': 13.305159493, 'pv': 1.805601514598962}
+regime {'k': 4, 'hours': 501, 'visits': 133, 'dwell_med_h': 4.0, 'gap_med_h': 21.0, 'load': 10.678100631, 'pv': 30.17891079676751}
+regime {'k': 5, 'hours': 1292, 'visits': 591, 'dwell_med_h': 2.0, 'gap_med_h': 8.0, 'load': 10.011801849999998, 'pv': 1.440618429356173}
+regime {'k': 6, 'hours': 744, 'visits': 276, 'dwell_med_h': 2.0, 'gap_med_h': 19.0, 'load': 11.943393697000001, 'pv': 14.272879650333504}
+regime {'k': 7, 'hours': 754, 'visits': 424, 'dwell_med_h': 2.0, 'gap_med_h': 13.0, 'load': 7.755184606, 'pv': 9.130829274344478}
+ring 278 closes through transformers
+ring 278 best open line [24] loss 0.0435 MW
+ring 280 best open line [39] loss 0.0436 MW
+ring 282 closes through transformers
+ring 282 best open line [62] loss 0.0413 MW
+ring 284 closes through transformers
+ring 284 best open line [106] loss 0.0429 MW
+ring 286 closes through transformers
+ring 286 best open line [132] loss 0.0434 MW
+ring 288 closes through transformers
+ring 288 best open line [123] loss 0.0432 MW
+ring 290 best open line [103] loss 0.0416 MW
+ring 292 best open line [29] loss 0.0413 MW
+ring 294 best open line [57] loss 0.0396 MW
+ring 296 closes through transformers
+ring 296 best open line [74] loss 0.0430 MW
+ring 298 best open line [61] loss 0.0420 MW
+ring278 V range by op [(1.011, 1.021), (1.022, 1.032), (1.021, 1.024)]
+ring280 V range by op [(1.011, 1.021), (1.022, 1.032), (1.021, 1.024)]
+ring282 V range by op [(1.014, 1.02), (1.022, 1.032), (1.022, 1.024)]
+ring284 V range by op [(1.01, 1.021), (1.022, 1.033), (1.021, 1.024)]
+ring286 V range by op [(1.011, 1.021), (1.022, 1.032), (1.021, 1.024)]
+ring288 V range by op [(1.011, 1.021), (1.022, 1.032), (1.021, 1.024)]
+ring290 V range by op [(1.011, 1.021), (1.022, 1.031), (1.021, 1.024)]
+ring292 V range by op [(1.01, 1.021), (1.022, 1.032), (1.021, 1.024)]
+ring294 V range by op [(1.013, 1.021), (1.022, 1.032), (1.022, 1.024)]
+ring296 V range by op [(1.011, 1.02), (1.022, 1.035), (1.021, 1.024)]
+ring298 V range by op [(1.012, 1.021), (1.022, 1.032), (1.022, 1.024)]
+max solver-vs-pandapower |dV| over (i),(ii) configs x ops: 6.0e-14
+10:18:42 done

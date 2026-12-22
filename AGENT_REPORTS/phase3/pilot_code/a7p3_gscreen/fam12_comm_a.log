@@ -1,0 +1,25 @@
+10:17:07 families (i),(ii) comm_a
+regime {'k': 0, 'hours': 863, 'visits': 294, 'dwell_med_h': 2.0, 'gap_med_h': 17.0, 'load': 9.243283652999999, 'pv': 11.091164513488163}
+regime {'k': 1, 'hours': 2209, 'visits': 360, 'dwell_med_h': 7.0, 'gap_med_h': 16.0, 'load': 3.7787285649999993, 'pv': 0.0}
+regime {'k': 2, 'hours': 831, 'visits': 197, 'dwell_med_h': 3.0, 'gap_med_h': 10.0, 'load': 9.257935302999998, 'pv': 2.299131685150117}
+regime {'k': 3, 'hours': 871, 'visits': 260, 'dwell_med_h': 2.0, 'gap_med_h': 12.0, 'load': 9.105222426, 'pv': 1.6390113471443815}
+regime {'k': 4, 'hours': 384, 'visits': 83, 'dwell_med_h': 5.0, 'gap_med_h': 43.0, 'load': 8.804871548, 'pv': 16.85527875799345}
+regime {'k': 5, 'hours': 1300, 'visits': 216, 'dwell_med_h': 5.0, 'gap_med_h': 14.0, 'load': 4.546107975999999, 'pv': 0.2925072290646372}
+regime {'k': 6, 'hours': 1762, 'visits': 597, 'dwell_med_h': 2.0, 'gap_med_h': 8.0, 'load': 6.916752132000001, 'pv': 1.409525624469642}
+regime {'k': 7, 'hours': 564, 'visits': 128, 'dwell_med_h': 5.0, 'gap_med_h': 20.0, 'load': 7.293745112000001, 'pv': 19.09877880423399}
+ring 8 best open line [22] loss 0.0485 MW
+ring 211 best open line [63] loss 0.0407 MW
+ring 213 best open line [63] loss 0.0376 MW
+ring 215 best open line [81] loss 0.0506 MW
+ring 217 best open line [37] loss 0.0505 MW
+ring 221 best open line [15] loss 0.0493 MW
+ring 225 best open line [99] loss 0.0499 MW
+ring8 V range by op [(1.006, 1.018), (1.023, 1.056), (1.023, 1.033)]
+ring211 V range by op [(1.01, 1.018), (1.023, 1.056), (1.023, 1.033)]
+ring213 V range by op [(1.01, 1.018), (1.023, 1.056), (1.023, 1.033)]
+ring215 V range by op [(1.006, 1.018), (1.025, 1.056), (1.023, 1.033)]
+ring217 V range by op [(1.006, 1.018), (1.023, 1.056), (1.023, 1.033)]
+ring221 V range by op [(1.006, 1.018), (1.023, 1.043), (1.023, 1.029)]
+ring225 V range by op [(1.006, 1.018), (1.023, 1.056), (1.023, 1.033)]
+max solver-vs-pandapower |dV| over (i),(ii) configs x ops: 8.0e-13
+10:17:15 done

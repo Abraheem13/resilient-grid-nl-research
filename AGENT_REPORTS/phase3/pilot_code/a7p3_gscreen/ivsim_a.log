@@ -1,0 +1,5 @@
+semiurb_a representative restoration config ["('switch', 237)", '6'] dir-res 0.273
+urban_a representative restoration config ["('switch', 282)", '50'] dir-res 0.001
+comm_a representative restoration config ["('switch', 221)", '13'] dir-res 0.172
+126 jobs 10:18:53
+done 10:23:48

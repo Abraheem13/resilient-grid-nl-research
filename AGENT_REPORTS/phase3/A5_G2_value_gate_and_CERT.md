@@ -311,3 +311,155 @@ The value of a prompt label exists only in the first 2 h, and mainly for (ii)-T5
   - `run_g2.py`: driver;
   - `an.py`, `an2.py`: analysis.
 - **Outputs:** `../an_pv13.txt`, `../an2_pv13.txt`, `../an_i.txt`, `../an_ii_iii.txt`, `../an2_ii_iii.txt`, `../an_iii_5e-4.txt`, `../cert*.txt`, `../validate.txt`.
+
+---
+
+# Addenda (appended 2026-12-22; sections 0–6 above are left as written, corrections are stated here)
+
+## 7. I-035 / I-037: one frozen vertex set and the re-derived certificate (SLOT-A5-1a–1d) [MEASURED unless marked]
+
+### 7.1 Errata to sections 0–6
+| Where | Was | Correct | Source |
+|---|---|---|---|
+| §3.2, §4.4 | "ρ̄ = ρ/‖X₀,AC‖₂² = 0.073" | **0.0884** for ρ = 0.1. I normalised by the AC X at α = 1, PV = 0 (‖·‖ = 1.172), not by FR R3's annual-mean X₀ (1.0636). | FR R3 table; my `sim2.py` X₀ equals A7's to 1.2·10⁻¹⁰ (`t_sim2.py`) |
+| §3.2 "certification of (ρ, ε)" | (0.1, 0.1) certified, contraction 0.99791 | That test was bank × bank at q = 0, PV = 0. It does **not** cover the true X at the q the controller applies. Against q-dependent truths, (ρ̄, ᾱ) = (0.0884, 0.113) gives **1.00072 (fails)**. | `env.log` (hull B, 16,320 truths) |
+| `sim.py`, family (iii), all §4.2–4.3 (iii) numbers | 5-min DER reconnect delay and q-reset after restoration | They were applied at window minutes 0–4, i.e. one hour **before** restoration, not at the event minute. Post-restoration DER outage was therefore not simulated. Fixed in `sim2.py`; the re-run in §9 supersedes the (iii) numbers. | code review of `sim.py` line `off = [i for i in reconnect if t < 5]` |
+
+### 7.2 Check of A10's numbers (I-037)
+| A10 claim | My check | Verdict |
+|---|---|---|
+| (ρ, ε) = (0.1, 0.1) fails the contraction test (1.00067) | 1.00072 on my 374-vertex bank × 16,320 q-dependent truths; 1.00029 on A6/A7's 110-vertex hull | **Confirmed** (same sign and size; different truth samples) |
+| Truth lies 2–19 % outside the hull at the q used | Exact distance to A6/A7's 110-vertex hull, 300 random hold-out truths: max 16.3 %, p90 4.0 %, median 1.5 % (`exactproj.txt`) | **Confirmed** |
+| A6's 0.57 % at q = 0 was an inexact FISTA projection (exact 0.16 %) | Exact (NNLS), base topology, q = 0, 96 samples, A6/A7 hull: max **0.32 %**, median 0.08 % | **Confirmed in kind**: FISTA overstated it; my exact maximum differs from A10's (different sample of days) |
+| X₀ definitions differ (ρ̄ 0.073 vs 0.088) | See 7.1 | **Confirmed; my error** |
+
+All my earlier fixed-iteration FISTA distances (`deltaout*.py`, `dan.txt`) are upper bounds only and are superseded by the exact values below.
+
+### 7.3 Definitions frozen here [DECLARED]
+- **X₀** (FR R3): AC ∂|V|/∂Q at the 6 DER buses, base topology, annual-mean snapshot of A7's profiles (aggregate load shape mean 0.4731, aggregate PV shape mean 0.1315). ‖X₀‖₂ = **1.0636 (10-MVA p.u.) = 0.1064 p.u./MVAr**. Every distance below is ‖·‖₂/‖X₀‖₂.
+- **Frozen vertex set 𝒱 (`case33bw`), |𝒱| = 613** = X₀ plus 612 AC sensitivities:
+  - 34 configurations: base, T1–T5, the 28 admissible restoration configurations;
+  - × load level α ∈ {0.2, 0.6, 1.0} of nominal;
+  - × PV ∈ {0, rated 0.65 MW per DER};
+  - × common-mode q ∈ {−Q_max, 0, +Q_max}, with Q_max = min(0.44 S, √(S² − p²)) (FR R3).
+  - File: `a5p3/VC612.npy` (+ X₀). 𝓗 = conv(𝒱). σ_𝓗 = max vertex norm = 2.1186.
+- **Projection Π_𝓗:** Wolfe's min-norm-point algorithm (`code/wolfe.py`), exact and finite, warm-started, with a KKT check and a cold restart if the check fails.
+  - **Unit test** (`wolfe_test.txt`): the KKT certificate max_v ⟨v − Π X, X − Π X⟩, normalised, is **2.8·10⁻¹⁶** over 150 exterior points (required ≤ 1e-8). The distance is never larger than CLARABEL's (difference ≤ 4·10⁻¹⁶). Median cold time 0.4 ms.
+  - No FISTA is used anywhere below.
+
+### 7.4 The certificate in three layers
+The OFO map is q ↦ Π_Q[q − α(X̃ᵀ(V − V_ref) + ρq)], with X̃ ∈ 𝓗 (the projected estimate) and X the true AC sensitivity.
+
+**(L1) Estimate and truth both in 𝓗 (vertex-pair form, Colombino 2019).**
+- λ_min(sym(X_iᵀX_j)) ≥ **−0.1122** over all 613² vertex pairs, so ρ̄_need = 0.112.
+- This covers only truths inside 𝓗. **No sampled truth is inside 𝓗** (see 7.5), so L1 alone certifies nothing about the plant.
+
+**(L2) Estimate in 𝓗, truth in a sampled envelope 𝓔 (two-set form; exact at every sample).**
+- λ_min(sym(X̂ᵀX)) is concave in X̂, and ‖I − α(X̂ᵀX + ρI)‖₂ is convex in X̂. Both extrema over 𝓗 are therefore attained at its vertices, for each sampled X.
+- 𝓔 has two parts:
+  - main: 16,320 samples = 34 configurations × 24 days × 4 hours × 5 q-modes (0, +, −, uniform random, random per-inverter sign corners);
+  - hold-out: 4,000 random configurations, days, minutes and q.
+- Result: λ_min = **−0.1169** (main) and −0.1166 (hold-out), so **ρ̄_need = 0.117**.
+
+**(L3) Truths not sampled.** Margin lemma (Weyl): if ‖X − X_s‖₂ ≤ δ for some sampled or hull point X_s, then
+- λ_min(sym(X̂ᵀX)) ≥ λ_s − σ_𝓗δ, and
+- ‖I − α(X̂ᵀX + ρI)‖ ≤ c_s + ασ_𝓗δ.
+
+The measured δ values are:
+- covering radius of 𝓔 (each hold-out truth to its nearest main sample, Frobenius ≥ spectral): max **0.0305**, p99 0.018 (`cover.txt`);
+- hull exit in 𝓔: max **0.0649** (see 7.5);
+- hull exit in closed loop over a year: see 7.6.
+
+**Contraction results** (`twoset*.log`, `twoset_grid.log`, `certCC.txt`; L3 is evaluated with δ = 0.0305 from the samples):
+
+| ρ̄ | ᾱ | L1 vertex pair | L2 main / hold-out | L3 bound, δ = 0.0305 from samples | Verdict |
+|---|---|---|---|---|---|
+| 0.0884 | 0.113 | — | 1.00072 (bank B) | — | **FAIL** (the §3.2 controller) |
+| 0.13 | 0.08 | 0.99974 | 1.00007 / 1.00004 | — | FAIL |
+| 0.15 | 0.10 | 0.99810 | 0.99849 / 0.99845 | λ + ρ̄ ≥ −0.032 (FAIL) | L2 passes, L3 fails |
+| 0.20 | 0.10 | 0.99311 | 0.99351 / 0.99346 | 0.99997, λ ≥ +0.018 | passes; contraction margin 3·10⁻⁵ |
+| 0.20 | 0.15 | 0.99148 | 0.99196 / 0.99188 | 1.0017 | L3 fails |
+| **0.25** | **0.15** | **0.98403** | **0.98451 / 0.98442** | **0.99420, λ + ρ̄ ≥ 0.068** | **PASS with margin** |
+| 0.25 | 0.20 | 0.98167 | 0.98209 / 0.98195 | 0.99501 | PASS |
+
+Note: ᾱ = 0.20–0.30 at ρ̄ = 0.15 fails even L2 (1.00185, 1.01295).
+
+### 7.5 Truth-in-hull distance over the sampled envelope (exact Wolfe, `dout_env.txt`)
+| Truth samples | max | p99 | p90 | median |
+|---|---|---|---|---|
+| main, all 16,320 | **0.0631** | 0.0356 | 0.0141 | 0.0009 |
+| … q = 0 / +Q_max / −Q_max | 0.0033 / 0.0031 / 0.0091 | | | 0.0002–0.0004 |
+| … q uniform random | 0.0420 | | | 0.0053 |
+| … q per-inverter sign corners | **0.0631** | | | 0.0121 |
+| hold-out 4,000 | **0.0649** | 0.0446 | 0.0237 | 0.0084 |
+
+- **No sampled truth is inside 𝓗**, but the gaps are small: q = 0 and common-mode q exits are below 1 %.
+- The exits up to 6.5 % come from mixed-sign per-inverter q, which the common-mode vertices do not span.
+- Via the hull, the margin lemma at δ = 0.0649 needs ρ̄ > 0.1122 + 2.1186·0.0649 = **0.250**. At ρ̄ = 0.25 the λ bound is −0.0003, so **the hull route fails by a hair** for the worst sampled sign-corner truth. Those truths are still certified exactly by L2.
+
+### 7.6 Closed-loop year δ_out
+Full year, base topology, K2 run conditions, exact Wolfe projection (`yr.py`): result in §7.8 (appended when the run finishes).
+
+### 7.7 Final certified values (SLOT-A5-1b/1c/1d) [PROPOSED for freeze]
+| Quantity | Value |
+|---|---|
+| ρ̄ (normalised by the annual-mean AC X₀) | **0.25** (ρ = 0.2828 in 10-MVA p.u.). ρ̄_need = 0.117 (L2); margin 0.133 in λ, which absorbs truths up to 0.0305 from the sampled envelope |
+| ᾱ (OFO step α; ε in Phase 1) | **0.15** (α = 0.1326 in 10-MVA p.u.) |
+| Worst-case contraction, truths in 𝓔 (exact, L2) | **0.98451 per minute**: τ = 64 min; c¹²⁰ = 0.152, so ≥ 85 % of any initial error is guaranteed to decay within W = 2 h |
+| Worst-case contraction, any truth within 0.0305 of 𝓔 (L3 bound) | **0.99420**: τ = 172 min; c¹²⁰ = 0.50 |
+| Nominal pair (X̂ = X = X₀) | 0.96219: τ = 26 min |
+| Lower alternative | ρ̄ = 0.15, ᾱ = 0.10 certifies 𝓔 exactly (0.99849; τ = 11 h, c¹²⁰ = 0.835), but not its 0.0305-neighbourhood. I do **not** recommend it: it is slower than W, which is A10's M-5 objection. |
+
+**ρ̄ = 0.25 > 0.1.** I report it as is (FR R3).
+- **Issue B-1 (I-039):** read literally, K0's "inside a hull certified at ρ̄ ≤ 0.1" cannot be met by the controller certificate on `case33bw` once q-dependence is included. Even the minimum, 0.117, exceeds 0.1. Under the literal reading **no `case33bw` cell, 33-ii-T5 included, is eligible**.
+- My recommendation: apply the bound to A7's G1 identifiability hull, and report the controller certificate's ρ̄ separately. That choice is FR's.
+
+**What the certificate does NOT cover** (state in Methods):
+1. True X farther than 0.0305 from every sampled truth. The covering radius is estimated from 4,000 hold-out points; it is not proved.
+2. Per-inverter mixed-sign q extremes beyond the sampled sign corners. The hull route fails there by 3·10⁻⁴ in λ.
+3. Configurations outside the 34 declared, load outside the sampled profile year, PV above rated.
+4. MV-rural: its (ρ̄ 0.1, ᾱ 0.1) check in §8 used A7's q = 0 vertices only. **The q-densified set and the two-set test have not been run for MV-rural (unresolved).**
+5. The OFO is quasi-static: no inverter dynamics, and a one-tick delay.
+
+**Positioning** (§4.1 unchanged):
+- The L2 two-set form and L3 margin are elementary extensions of Colombino 2019's polytopic argument: vertex extremality and Weyl's inequality.
+- L2 is exact only at samples. Methods must say "certified on a sampled operating envelope (20,320 AC truths) with a measured covering margin", not "for all operating points".
+
+## 8. MV-rural G2 (SLOT-A5-2) [MEASURED; `man_x2_v1025.txt`, `man_x3_v1025.txt`, `man_x2_v1.txt`]
+
+### 8.1 Setup (same definitions as §3; the differences are listed)
+- **Feeder and AC truth:** SimBench `1-MV-rural--0-sw` with lv_RES + PV_MV scaled ×2 (primary) and ×3 (supplementary). A7's feeder class `g1lib.Feeder`, real 2016 per-element profiles, DER buses [28, 17, 80, 12, 74, 82], Q_max = 0.44·1.1·S_n.
+- **Families:** A7's (`fam12_mvrural_x*.pkl`, `fam3_mvrural_x*.pkl`).
+  - ×2: (ii) 7 configurations × 24 days (168 windows); (iii) 89 configurations × 6 days × 4 times (2,136 windows).
+  - ×3: (ii) 168; (iii) 80 configurations × 3 days × 4 times (960).
+  - All event configurations are included. FR R5 later dropped the 2 that lie outside the hull; that changes the means by less than the CI width.
+- **Controller:** ρ̄ = 0.1, ᾱ = 0.1 in MV-rural's own annual-mean X₀ normalisation.
+  - Vertex-pair check on A7's 97-vertex q = 0 bank: contraction 0.99972 (×2) and 0.99101 (×3); vertex-pair λ_min −0.0906 (×2).
+  - **This is not the q-densified certificate of §7** (unresolved, §7.7 item 4).
+- **V_ref:** 1.025 p.u. at the DER buses (the substation set-point is 1.025). With V_ref = 1.0 every OFO arm saturates Q (oracle saturation share 1.00), all estimators coincide, and every ceiling is exactly 0 (`man_x2_v1.txt`).
+  - **Proposed frozen MV-rural reference: V_ref = 1.025 p.u., no deadband** [PROPOSED; A6/A8 to ratify, A8 I-A8-4].
+- **Identifier:** linearised pseudo-measurement model per configuration (v₀, G, D, P from A7's AC model at the annual-mean point). lib_ML identification accuracy is only 5–6 %, so the lib_ML/IMM rows are weak and the step-1 ceilings are generous upper bounds.
+- **Not included:** no OU variability, no dither, no reconnect delay (DERs inside a restored island stay connected). These are the §3 conditions, not the K2 conditions.
+
+### 8.2 Results, W = 2 h, ceiling = best no-learning − oracle bank, % J_nc
+| Feeder × PV | Family | n | Step-1 ceiling: mean [95 % CI] | p90 | max | Configs with mean ≥ 0.5 % | VM per window: no control → controlled | ΔVM ceiling |
+|---|---|---|---|---|---|---|---|---|
+| MV-rural ×2 | (i) per day | 24 | **0.000** | 0.000 | 0.000 | — | 78.2 → 50.0 per day | **0** |
+| | (ii) | 168 | **−0.002 [−0.018, 0.013]** | 0.080 | 0.82 | 0/7 | 5.6 → 0.06 | **0** |
+| | (ii), 18 h | 168 | 0.021 [−0.001, 0.044] | 0.061 | 0.65 | 0/7 | 47.4 → 27.0 | 0 |
+| | (iii) | 2,136 | **0.288 [0.125, 0.473]** | 0.726 | 25.2 | **15/89** | 5.7 → 3.59 | **0** (max 1) |
+| MV-rural ×3 | (i) per day | 24 | 0.000 | 0.000 | 0.000 | — | 168.9 → 95.8 per day | 0 |
+| | (ii) | 168 | −0.032 [−0.063, −0.009] | 0.032 | 0.98 | 0/7 | 5.7 → 0.00 | 0 |
+| | (iii) | 960 | **0.337 [0.245, 0.448]** | 1.073 | 10.8 | 11/80 | 29.6 → 18.5 | **0** |
+
+Further results [MEASURED]:
+- **Step 2 (iii), ×2:** nominal − oracle bank 0.78 % mean (p90 1.26 %). Label-latency value (30-min delayed bank − oracle bank) **0.33 %**.
+- **Largest ×2 (iii) configuration means:** f13-195 3.94 %, f12-195 3.47 %, f21-197 3.06 %, f22-197 2.89 %, f78-199 2.09 %. All lie ≥ 0.28 ‖X₀‖ from base.
+- **VM:** with control, MV-rural VM is non-zero (×2 (i) 50 per day; (iii) 3.6 per window). It is **identical across estimators** (ΔVM ≤ 1 in every window, mean 0.00), because it is Q-capacity-limited, as on `case33bw` at PV ×2.
+
+### 8.3 Verdict [ANALYSIS]
+- **KR-2:** every MV-rural family-level mean is below 0.5 % J_nc, so MV-rural is **not eligible**.
+  - Config-level sub-cells of (iii) exceed the floor (15/89 at ×2). A7's G1 is FAIL for all of them (0/89 configurations above the IV error at 2 h or 24 h). Under FR's K0 ∧ KR-2 rule they are not eligible.
+  - The MV-mix cell is therefore a **predicted null**: OC-8 = null.
+- **VM non-inferiority** applies: the VM ceiling is 0 although VM itself is non-zero.
+- **Caveat:** these MV-rural numbers are under the §3 conditions, with the uncertified q = 0 controller and a weak identifier. A re-run under K2 conditions with a q-densified MV-rural certificate has not been done.

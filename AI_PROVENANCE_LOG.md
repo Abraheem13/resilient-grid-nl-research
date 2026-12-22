@@ -23,4 +23,5 @@ Required for MDPI AI-use disclosure (A2 Gate 1 condition S3; I-003). Every AI-ge
 | 2026-12-18 | A10 | Early Gate 3 critical review of the Phase 3 package (full prompt: AGENT_REPORTS/_prompts/2026-12-18_A10_phase3_early_review.md) | AGENT_REPORTS/phase3/A10_phase3_early_review.md | Orchestrator recorded (I-037, I-038) |
 | 2026-12-19 | Final Researcher | Phase 3 interim rulings R1–R7 (full prompt: AGENT_REPORTS/_prompts/2026-12-19_FR_phase3_interim_rulings.md) | AGENT_REPORTS/phase3/FR_phase3_interim_rulings.md | Orchestrator recorded (D-013) |
 | 2026-12-19 | A1, A3 | Phase 3 wave 3: pre-registration v2; OFO-robustness full readings (full prompt: AGENT_REPORTS/_prompts/2026-12-19_phase3_wave3.md) | AGENT_REPORTS/phase3/ (pending) | Pending |
-| 2026-12-22 | A7 | G-screen of three MV feeders (full prompt: AGENT_REPORTS/_prompts/2026-12-22_A7_gscreen.md) | AGENT_REPORTS/phase3/A7_G_screen.md (pending) | Pending |
+| 2026-12-22 | A7 | G-screen of three MV feeders (full prompt: AGENT_REPORTS/_prompts/2026-12-22_A7_gscreen.md) | AGENT_REPORTS/phase3/A7_G_screen.md | Orchestrator checked against raw gate logs |
+| 2026-12-22 | Final Researcher | Rulings on I-039 (B-1) and I-040 (Q-1..Q-4), blind to A5's pending values (full prompt: AGENT_REPORTS/_prompts/2026-12-22_FR_blind_rulings.md) | AGENT_REPORTS/phase3/FR_blind_rulings_I039_I040.md (pending) | Pending |

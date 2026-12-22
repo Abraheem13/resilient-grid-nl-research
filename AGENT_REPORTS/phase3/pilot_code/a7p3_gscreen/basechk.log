@@ -1,0 +1,7 @@
+MV-rural bus-total top6 [np.int64(28), np.int64(41), np.int64(12), np.int64(17), np.int64(72), np.int64(74)] G1 used [28, 17, 80, 12, 74, 82]
+1-MV-semiurb--0-sw peak, no PV t=33001: V 1.013-1.028, max line 19%, max trafo 7%
+1-MV-semiurb--0-sw max reverse flow t=19631: V 1.024-1.056, max line 73%, max trafo 31%
+1-MV-urban--0-sw peak, no PV t=33001: V 1.011-1.025, max line 32%, max trafo 18%
+1-MV-urban--0-sw max reverse flow t=14059: V 1.022-1.032, max line 57%, max trafo 33%
+1-MV-comm--0-sw peak, no PV t=2056: V 1.006-1.025, max line 29%, max trafo 17%
+1-MV-comm--0-sw max reverse flow t=14063: V 1.023-1.056, max line 53%, max trafo 33%

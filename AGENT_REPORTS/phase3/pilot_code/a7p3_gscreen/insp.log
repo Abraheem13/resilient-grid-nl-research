@@ -1,0 +1,64 @@
+===== 1-MV-semiurb--0-sw sn_mva 1 bus 117 line 121 trafo 2 sgen 121 load 115 ext vm [1.025]
+{'n': {'Biomass_MV': 1, 'Hydro_MV': 1, 'PV_MV': 4, 'Wind_MV': 5, 'lv_RES': 110}, 'sn': {'Biomass_MV': 0.54, 'Hydro_MV': 0.92, 'PV_MV': 1.74, 'Wind_MV': 9.1, 'lv_RES': 11.5}}
+profiles by type: {'Wind_MV': {'WP10': 2, 'WP4': 2, 'WP7': 1}, 'lv_RES': {'lv_semiurb4': 36, 'lv_rural2': 25, 'lv_semiurb5': 23, 'lv_rural3': 18, 'lv_rural1': 6, 'lv_urban6': 2}, 'PV_MV': {'PV4': 2, 'PV1': 1, 'PV3': 1}, 'Biomass_MV': {'BM1': 1}, 'Hydro_MV': {'Hydro1': 1}}
+  Wind_MV: energy share 22-04h = 0.2621, energy/load 0.515
+  lv_RES: energy share 22-04h = 0.0001, energy/load 0.164
+  PV_MV: energy share 22-04h = 0.0000, energy/load 0.026
+  Biomass_MV: energy share 22-04h = 0.2891, energy/load 0.035
+  Hydro_MV: energy share 22-04h = 0.2507, energy/load 0.067
+  peak load 13.40 MW; peak PV(unscaled) 7.44; ratio 0.555; scale s for 2.0 = 3.600
+  open switches 8 {'l': 8}
+    sw 233 et l bus 57 el 113 -> cyclomatic 1->2 MV2.101 loop_line_switch 1.2
+    sw 235 et l bus 116 el 114 -> cyclomatic 1->2 MV2.101 loop_line_switch 2.2
+    sw 237 et l bus 13 el 115 -> cyclomatic 1->2 MV2.101 loop_line_switch 3.2
+    sw 239 et l bus 86 el 116 -> cyclomatic 1->2 MV2.101 loop_line_switch 4.2
+    sw 241 et l bus 75 el 117 -> cyclomatic 1->2 MV2.101 loop_line_switch 5.2
+    sw 243 et l bus 25 el 118 -> cyclomatic 1->2 MV2.101 loop_line_switch 6.2
+    sw 245 et l bus 37 el 119 -> cyclomatic 1->2 MV2.101 loop_line_switch 7.2
+    sw 247 et l bus 46 el 120 -> cyclomatic 1->2 MV2.101 loop_line_switch 8.2
+  DER bus-total rule: [np.int64(69), np.int64(82), np.int64(98), np.int64(56), np.int64(12), np.int64(24)] [np.float64(5.689), np.float64(0.954), np.float64(0.925), np.float64(0.792), np.float64(0.684), np.float64(0.684)]  | G1 largest-sgen rule: [69, 12, 24, 25, 29, 32] DIFFERENT
+  unsupplied base: 0
+===== 1-MV-urban--0-sw sn_mva 1 bus 144 line 147 trafo 2 sgen 134 load 139 ext vm [1.025]
+{'n': {'Hydro_MV': 1, 'lv_RES': 133}, 'sn': {'Hydro_MV': 2.9, 'lv_RES': 10.66}}
+profiles by type: {'lv_RES': {'lv_semiurb5': 50, 'lv_semiurb4': 42, 'lv_urban6': 32, 'lv_rural3': 9}, 'Hydro_MV': {'Hydro3': 1}}
+  lv_RES: energy share 22-04h = 0.0003, energy/load 0.100
+  Hydro_MV: energy share 22-04h = 0.2505, energy/load 0.116
+  peak load 20.98 MW; peak PV(unscaled) 6.18; ratio 0.295; scale s for 2.0 = 6.791
+  open switches 15 {'l': 11, 'b': 4}
+    sw 7 et b bus 4 el 5 -> cyclomatic 0->1 CB MV3.101 Busbar4
+    sw 8 et b bus 6 el 7 -> cyclomatic 0->1 CB MV3.101 Busbar5
+    sw 9 et b bus 8 el 9 -> cyclomatic 0->1 CB MV3.101 Base Station1
+    sw 10 et b bus 9 el 10 -> cyclomatic 0->1 CB MV3.101 Base Station2
+    sw 278 et l bus 18 el 133 -> cyclomatic 0->1 MV3.101 loop_line_switch 1.2
+    sw 280 et l bus 50 el 134 -> cyclomatic 0->1 MV3.101 loop_line_switch 2.2
+    sw 282 et l bus 104 el 135 -> cyclomatic 0->1 MV3.101 loop_line_switch 3.2
+    sw 284 et l bus 118 el 136 -> cyclomatic 0->1 MV3.101 loop_line_switch 4.2
+    sw 286 et l bus 143 el 137 -> cyclomatic 0->1 MV3.101 loop_line_switch 5.2
+    sw 288 et l bus 135 el 138 -> cyclomatic 0->1 MV3.101 loop_line_switch 6.2
+    sw 290 et l bus 114 el 139 -> cyclomatic 0->1 MV3.101 loop_line_switch 7.2
+    sw 292 et l bus 40 el 140 -> cyclomatic 0->1 MV3.101 loop_line_switch 8.2
+    sw 294 et l bus 68 el 141 -> cyclomatic 0->1 MV3.101 loop_line_switch 9.2
+    sw 296 et l bus 110 el 142 -> cyclomatic 0->1 MV3.101 loop_line_switch 10.2
+    sw 298 et l bus 75 el 143 -> cyclomatic 0->1 MV3.101 loop_line_switch 11.2
+  DER bus-total rule: [np.int64(119), np.int64(120), np.int64(121), np.int64(125), np.int64(132), np.int64(134)] [np.float64(1.29), np.float64(1.29), np.float64(1.29), np.float64(1.29), np.float64(1.29), np.float64(1.29)]  | G1 largest-sgen rule: [119, 120, 121, 125, 132, 134] same set
+  unsupplied base: 0
+===== 1-MV-comm--0-sw sn_mva 1 bus 107 line 109 trafo 2 sgen 89 load 98 ext vm [1.025]
+{'n': {'Biomass_MV': 1, 'Hydro_MV': 1, 'PV_MV': 5, 'Wind_MV': 3, 'lv_RES': 79}, 'sn': {'Biomass_MV': 0.04, 'Hydro_MV': 0.65, 'PV_MV': 1.55, 'Wind_MV': 7.6, 'lv_RES': 6.79}}
+profiles by type: {'Wind_MV': {'WP8': 2, 'WP5': 1}, 'lv_RES': {'lv_semiurb4': 23, 'lv_semiurb5': 22, 'lv_urban6': 18, 'lv_rural2': 9, 'lv_rural3': 6, 'lv_rural1': 1}, 'PV_MV': {'PV5': 2, 'PV2': 1, 'PV8': 1, 'PV6': 1}, 'Biomass_MV': {'BM2': 1}, 'Hydro_MV': {'Hydro1': 1}}
+  Wind_MV: energy share 22-04h = 0.2447, energy/load 0.363
+  lv_RES: energy share 22-04h = 0.0002, energy/load 0.077
+  PV_MV: energy share 22-04h = 0.0001, energy/load 0.017
+  Biomass_MV: energy share 22-04h = 0.2873, energy/load 0.002
+  Hydro_MV: energy share 22-04h = 0.2507, energy/load 0.037
+  peak load 14.94 MW; peak PV(unscaled) 4.69; ratio 0.314; scale s for 2.0 = 6.366
+  open switches 8 {'l': 7, 'b': 1}
+    sw 8 et l bus 6 el 0 -> cyclomatic 1->2 MV4.101 BB-RS-line CB Remote Station
+    sw 9 et b bus 5 el 6 -> cyclomatic 1->2 CB-MV4.101-RS1A-RS1B
+    sw 211 et l bus 69 el 101 -> cyclomatic 1->2 MV4.101 loop_line_switch 1.2
+    sw 213 et l bus 82 el 102 -> cyclomatic 1->2 MV4.101 loop_line_switch 2.2
+    sw 215 et l bus 87 el 103 -> cyclomatic 1->2 MV4.101 loop_line_switch 3.2
+    sw 217 et l bus 36 el 104 -> cyclomatic 1->2 MV4.101 loop_line_switch 4.2
+    sw 221 et l bus 5 el 106 -> cyclomatic 1->2 MV4.101 RS-Feeder3_line CB Remote Station
+    sw 225 et l bus 6 el 108 -> cyclomatic 1->2 MV4.101 RS-Feeder7_line CB Remote Station
+  DER bus-total rule: [np.int64(39), np.int64(11), np.int64(21), np.int64(47), np.int64(52), np.int64(79)] [np.float64(7.894), np.float64(1.623), np.float64(1.21), np.float64(1.21), np.float64(1.21), np.float64(1.21)]  | G1 largest-sgen rule: [39, 21, 47, 52, 79, 88] DIFFERENT
+  unsupplied base: 0
