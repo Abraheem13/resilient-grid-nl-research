@@ -3,16 +3,16 @@
 | Field | Value |
 |---|---|
 | Agent | A1, Principal Research Scientist |
-| Date | 2026-12-22 (v2; task prompt 2026-12-19) · **v2.1, 2026-12-22: D-015 applied** (prompt `AGENT_REPORTS/_prompts/2026-12-22_A1_A5_after_D015.md`) |
+| Date | 2026-12-22 (v2; task prompt 2026-12-19) · v2.1, 2026-12-22: D-015 applied (prompt `AGENT_REPORTS/_prompts/2026-12-22_A1_A5_after_D015.md`) · **v2.2, 2026-12-22: final fill, D-016/D-017 and I-043 applied** (prompt `AGENT_REPORTS/_prompts/2026-12-22_phase3_close.md`) |
 | Task | Phase 3 wave 3, section "A1 — Pre-registration v2" (`AGENT_REPORTS/_prompts/2026-12-19_phase3_wave3.md`) |
 | Supersedes | `A1_preregistration_draft.md` (v0.1, 2026-12-18), which is kept unchanged as the record |
-| Binding inputs | `FR_phase3_interim_rulings.md` R1–R7 (D-013, binding); **`FR_blind_rulings_I039_I040.md` (D-015, binding; reverses the part of D-013 R2 that made 33-ii-T5 eligible)**; D-014 (WSL2 approved by the user); `docs/PHASE3_BRIEF.md` (X₀ line amended per R3) |
-| Also read | `A10_phase3_early_review.md`; `A5_G2_value_gate_and_CERT.md` (incl. addenda §7–§8, 2026-12-22); `A7_G_screen.md`; `A6_method_specification.md`; `A7_G1_regime_gate.md` (§3–§4); `A8_software_architecture_and_runplan.md`; `A9_figures_tables_plan.md`; `ISSUE_TRACKER.md` I-033…I-040; `DECISION_LOG.md` D-009…D-015 |
-| Status | **PARTIAL by design.** Every FR R1–R7 edit and every D-015 insert for A1 is applied (checklists §B2, §B2b). SLOT-A5-1 (`case33bw` certificate) and SLOT-A5-2 (MV-rural G2) are filled from A5 §7–§8 (2026-12-22). The open slots are values A5 is still producing; they are marked **[SLOT-A5-n]** and listed in §A17. No number is invented for any slot. |
+| Binding inputs | `FR_phase3_interim_rulings.md` R1–R7 (D-013, binding); **`FR_blind_rulings_I039_I040.md` (D-015, binding; reverses the part of D-013 R2 that made 33-ii-T5 eligible), with its B-6 addendum (D-016)**; **D-017 (values frozen; 0 of 15 cells eligible; F1 empty; confirmatory null)**; I-043 (two reasons for a null kept apart); D-014 (WSL2 approved by the user); `docs/PHASE3_BRIEF.md` (X₀ line amended per R3) |
+| Also read | `A10_phase3_early_review.md`; `A5_G2_value_gate_and_CERT.md` (incl. addenda §7–§13, 2026-12-22, complete); `A7_G_screen.md`; `A6_method_specification.md`; `A7_G1_regime_gate.md` (§3–§4); `A8_software_architecture_and_runplan.md` (incl. §7.6 v3, wolfe2 and re-cost); `A9_figures_tables_plan.md`; `ISSUE_TRACKER.md` I-033…I-040; `DECISION_LOG.md` D-009…D-017 |
+| Status | **Complete for Gate 3 (v2.2).** Every FR R1–R7 edit, every D-015 insert, D-016 and D-017 are applied (checklists §B2, §B2b, §B2c). **All value slots SLOT-A5-1…9 are filled** from A5 §7–§13; no value slot is open and no number is invented. **0 of 15 cells is eligible; F1 is empty; the study is a confirmatory null study** (D-017). What remains before the SHA-256 are decisions and mechanics, not values (§A17). |
 | Not | This is **not** the frozen version. Freeze = A5 + A7 ratification, FR Gate 3, HOD approval, SHA-256 in DECISION_LOG, by **2027-02-26** (KR-6). |
 | HOD status | **PENDING HOD APPROVAL** (this draft is not approved by anyone). |
 
-**Tags.** [FROZEN-CANDIDATE] text proposed for freezing as written. [RULED] text fixed by an FR ruling (cited). [PROPOSED] my design choice, needs A5/A7 ratification. [FACT] from a named report. **[SLOT-A5-n]** value still being produced by A5. Numbers quoted from A5's G2 v1 are labelled "G2 v1": they were measured without dither, without OU variability, without projection and with PV ratio 1.000 (A5 §5), and they are superseded by the re-run [SLOT-A5-3] wherever the re-run exists.
+**Tags.** [FROZEN-CANDIDATE] text proposed for freezing as written. [RULED] text fixed by an FR ruling (cited). [PROPOSED] my design choice, needs A5/A7 ratification. [FACT] from a named report. **[SLOT-A5-n]** value produced by A5 (all filled in v2.2; the tag survives only in §A17 as a record). **N-V / N-I** = the two reasons for a predicted null (§A4.5). Numbers quoted from A5's G2 v1 are labelled "G2 v1": they were measured without dither, without OU variability, without projection and with PV ratio 1.000 (A5 §5), and they are superseded by the K2-condition re-run at the frozen controller (A5 §9–§11) wherever it exists.
 
 **How to read this file.** Part A (§A1–§A18) is the pre-registration document, written so that it can be lifted out and frozen. §A16 is the ID/symbol reconciliation across A6, A8 and A9. §A17 is the one-page freeze checklist. Part B is my report.
 
@@ -30,10 +30,11 @@
 | Direction | C-O2R (D-009): an outcome-neutral, pre-registered benchmark of adaptive sensitivity estimators that feed one fixed, learner-independent, stability-certified projected OFO Volt/VAR controller. |
 | Validation level | SIL, quasi-static (1-min ticks), simulation only. No HIL, no real-time claim. |
 | Real / synthetic | Real: exogenous load and PV profiles (SimBench `1-MV-rural--0-sw`, 2016). Synthetic and declared: `case33bw` PV placement, sub-15-min variability, measurement noise, switching and event schedules, label latency, voltage band (FR2-5; A10 m-8). |
-| **Primary contribution** [RULED: R2, verbatim] | "One primary contribution: a pre-registered, gated evaluation protocol and benchmark for adaptive sensitivity estimation feeding one fixed, learner-independent, stability-certified projected OFO Volt/VAR controller, in which an identifiability gate (G1) and a value-of-information gate (G2) are computed and reported before any learner is evaluated. The pre-registered principal finding is a quantified, physically explained null: on the tested PV-rich radial feeders, perfect sensitivity knowledge is worth at most **[SLOT-A5-3: X] % (CI)** of the no-control cost after topology changes and 0 violation-minutes, because (a) recurring load/PV regimes are scale-type, (b) the certified closed loop is only second-order sensitive to model error, (c) a no-learning AC library identifier recovers most topology value, and (d) residual violations at high PV are reactive-capacity-limited. The NL-derived design point and its classical twins are evaluated as pre-registered methods inside this protocol." |
-| What is predicted [RULED: D-015 Q-2] | No AI "improvement" is predicted anywhere. Every cell is predicted null or tie from the G2 ceilings **before any learner runs**. **The confirmatory family F1 is currently empty:** no screened cell is eligible (0 of 15, §A4.5), and the only K0-active cell still open is **urban-ii (ring 288), pending G2 [SLOT-A5-8]**. **33-ii-T5 is not confirmatory:** it was selected after its G2 value (0.93 %, G2 v1) was known, so it is a pre-specified **exploratory** contrast (OC-3, predicted T) outside F1; any positive result there is labelled exploratory and needs replication. A null K2 is a reported result, not a kill. |
+| **Primary contribution** [RULED: R2, verbatim] | "One primary contribution: a pre-registered, gated evaluation protocol and benchmark for adaptive sensitivity estimation feeding one fixed, learner-independent, stability-certified projected OFO Volt/VAR controller, in which an identifiability gate (G1) and a value-of-information gate (G2) are computed and reported before any learner is evaluated. The pre-registered principal finding is a quantified, physically explained null: on the tested PV-rich radial feeders, perfect sensitivity knowledge is worth at most **0.19 % (95 % CI 0.03–0.47)** of the no-control cost after topology changes and 0 violation-minutes, because (a) recurring load/PV regimes are scale-type, (b) the certified closed loop is only second-order sensitive to model error, (c) a no-learning AC library identifier recovers most topology value, and (d) residual violations at high PV are reactive-capacity-limited. The NL-derived design point and its classical twins are evaluated as pre-registered methods inside this protocol." |
+| Headline scope [D-017; I-043; A1 wording, mandatory with the sentence above] | The figure is the `case33bw` topology family at the frozen controller (33-ii, its K0 unit; A5 §10.2). The sentence is **not** a blanket "learning adds nothing" claim, and no such wording may appear anywhere. Two reasons for a null are kept apart, cell by cell (§A4.5): **N-V, "no value to gain"**: the upper 95 % CI of the G2 ceiling is below the 0.5 % J_nc floor (33-ii family 0.188 [0.029, 0.473]; 33-iii 0.065 [0.042, 0.090]; urban-ii ring 288 −0.002 [−0.225, 0.173]; also MV-rural (ii) and comm-ii). **N-I, "value may exist but is not identifiable"**: K0 is inactive within the declared data budget; where measured, the value is **not** shown to be negligible: **MV-rural ×2 (iii) 0.389 % [0.236, 0.567]**, upper CI above the floor, G1 0/89 (A5 §11). The exploratory 33-ii-T5 sub-cell (0.524 % [0.373, 0.713]) is identifiable and at the floor, but was selected post hoc. "0 violation-minutes" = ΔVM ceiling 0 in every cell except 33-iii (0.003 per window, max 2; A5 §10.2). The ceilings are gaps between A5's untuned no-learning identifiers and the oracle bank, not bounds for every possible learner (§A10.1). |
+| What is predicted [RULED: D-015 Q-2; D-017] | No learning win is predicted in any cell, each for a stated reason (N-V or N-I, §A4.5) fixed **before any learner runs**. **F1 is empty: 0 of 15 cells is eligible** (D-017). **The study is confirmatory for the null, not for a learning win:** its confirmatory tests are TOST equivalence and VM non-inferiority (F2), the mechanism ablation (F3) and the classical value-of-information contrasts (F4). **33-ii-T5 is not confirmatory:** it was selected after its G2 value was known, so it is a pre-specified **exploratory** contrast (OC-3, predicted T, set E); any positive result there is labelled exploratory and needs replication. urban-ii, the only K0-active screen cell, was **not admitted** (ring-288 ceiling −0.002 %, A5 §9.2). A null K2 is a reported result, not a kill. |
 | Prior expectation [RULED: R6] | The null is expected **in principle** from OFO robustness theory and experiment (Colombino et al. 2019/2020; Ortmann et al. 2020; Hauswirth et al. 2024; Zagorowska & Imsland 2025; Chan et al. 2025; He et al. 2026; reconciled with Picallo et al. 2022). The pre-registered question is its **size**, under recurring and topology regimes, with matched budgets and gates. |
-| Denominator and scope [RULED: D-015, multiplicity] | "Cells were admitted by pre-registered gates; results are reported for all 15 cells; an admitted-cell result is conditional on the gate and is not evidence about unscreened feeders." Any K2 result is quoted with its denominator (e.g. "in 1 of 15 screened cells, resting on one configuration of 11"), scoped to that cell, never generalised to a feeder class. |
+| Denominator and scope [RULED: D-015, multiplicity] | "Cells were admitted by pre-registered gates; results are reported for all 15 cells; an admitted-cell result is conditional on the gate and is not evidence about unscreened feeders." Every result is quoted with its denominator (0 of 15 cells eligible; the cells and configurations it rests on), scoped to that cell, never generalised to a feeder class. |
 
 ## A2. Research questions and pre-registered hypotheses [RULED: R1, R2, R6; additions marked]
 
@@ -41,20 +42,20 @@ All hypotheses are stated with their predicted direction **before** any K2 run. 
 
 | ID | Hypothesis (falsifiable form) | Predicted | Basis | OC |
 |---|---|---|---|---|
-| H1 (safety) | (a) With every estimate projected onto 𝓗, no run shows a certificate breach or sustained oscillation (KR-5). (b) **Violation-minutes are non-inferior** to B0 for every certified arm (upper 95 % CI of ΔVM ≤ +1 VM per event/revisit). Violation-minutes are reported for every arm and are not guaranteed to be 0. | Holds | Prop. CERT on the sampled operating envelope with the measured margin (§A5; `case33bw` closed-loop δ_out [SLOT-A5-6]; MV-rural [SLOT-A5-7]); G2 v1: VM = 0 for every certified method on `case33bw` (A5 §4.2) | OC-9, OC-10 |
-| H2 (ceilings bound gains) | In every cell, the measured gain of the best learner over the best no-learning baseline does not exceed the G2 ceiling beyond its CI. **Note (R6):** the null is expected in principle from OFO robustness theory (§A1 list); the pre-registered question is its size. | Holds | Definition of the ceiling (FR1-6) | OC-13 (and all K2 rows) |
-| H3 (33-i, scale-type) | In 33-i every learner **ties** (TOST, §A10.2) with B0 and with the best Tier-1 arm on J_exc. | T | G1 FAIL (directional residual ≤ 0.013 vs IV error 0.049, A7); G2 v1 ceiling −0.02 % J_nc | OC-1 |
-| H4 (KR-4, 33-ii) | N1 (M0 + M1) does **not** beat B5 (Xu-style library identifier) on J_exc in 33-ii. | T or L | G2 v1: no-learning identifiers capture 86 % of the topology value (1.99 of 2.30 % J_nc) | OC-4 |
-| **H5 (33-ii-T5, exploratory)** [RULED: R2, amended by D-015 Q-2] | 33-ii restricted to T5 windows: N3 vs the best label-free Tier-1 arm, J_exc in W; VM non-inferior. **Predicted T.** **Pre-specified exploratory contrast, outside F1:** T5 was selected after its G2 value was known (G2 v1), so it is a post-hoc element; the test is run and reported as specified but is never called a confirmatory win. Any positive result is labelled exploratory and needs replication. The confirmatory eligibility unit for 33-ii is the whole family (all 5 configurations are K0-identifiable), whose mean ceiling (0.31 %, G2 v1) is below the floor. | **T** (written) | G1 PASS 5/5 (A7); G2 v1 T5 mean 0.93 %, p90 2.06 %; K2-condition re-run [SLOT-A5-3] | OC-3 |
-| H6 (MV-mix, stiff feeder) | On MV-rural ×2 (one merged year), all learners tie with the best Tier-1 arm of set R in every family-tagged window. | T | G1 FAIL in all families; dither signature 10–20× below σ_n (A7 §4.2); MV-rural G2 family means 0.000 / −0.002 / 0.288 % J_nc, none eligible (A5 §8.2) | OC-8 |
+| H1 (safety) | (a) With every estimate projected onto 𝓗, no run shows a certificate breach or sustained oscillation (KR-5). (b) **Violation-minutes are non-inferior** to B0 for every certified arm (upper 95 % CI of ΔVM ≤ +1 VM per event/revisit). Violation-minutes are reported for every arm and are not guaranteed to be 0. | Holds | Prop. CERT on the sampled operating envelope with the measured margin (§A5): `case33bw` closed-loop-year δ_out max 0.0125, every minute inside the certified region (A5 §7.8); MV-rural ×2 passes all three layers on its 874-vertex set (A5 §8.4). K2-condition G2: ΔVM ceiling 0 in every cell except 33-iii (0.003 per window) (A5 §9–§11) | OC-9, OC-10 |
+| H2 (ceilings bound gains) | In every cell, the measured gain of the best learner over the best no-learning baseline does not exceed the G2 ceiling beyond its CI. **Note (R6):** the null is expected in principle from OFO robustness theory (§A1 list); the pre-registered question is its size. **Note (D-017):** G2 was measured with A5's untuned identifiers; H2 is therefore checked against the tuned comparator's own measured gap to U1 (and U2) in the K2 runs (§A10.1). | Holds | Definition of the ceiling (FR1-6) | OC-13 (and all K2 rows) |
+| H3 (33-i, scale-type) | In 33-i every learner **ties** (TOST, §A10.2) with B0 and with the best Tier-1 arm on J_exc. | T (**N-I**; value ≈ 0, G2 v1) | G1 FAIL (directional residual ≤ 0.013 vs IV error 0.049, A7); G2 v1 ceiling −0.02 % J_nc | OC-1 |
+| H4 (KR-4, 33-ii) | N1 (M0 + M1) does **not** beat B5 (Xu-style library identifier) on J_exc in 33-ii. | T or L (**N-V**) | K2-condition G2 (A5 §10.2): B0 − U1 1.77 % J_nc, B0 − IMM 1.55 %, so no-learning identifiers capture ≈ 88 % of the topology value; family ceiling 0.188 % [0.029, 0.473] (G2 v1: 86 %) | OC-4 |
+| **H5 (33-ii-T5, exploratory)** [RULED: R2, amended by D-015 Q-2] | 33-ii restricted to T5 windows: N3 vs the best label-free Tier-1 arm, J_exc in W; VM non-inferior. **Predicted T.** **Pre-specified exploratory contrast, outside F1:** T5 was selected after its G2 value was known (G2 v1), so it is a post-hoc element; the test is run and reported as specified but is never called a confirmatory win. Any positive result is labelled exploratory and needs replication. The confirmatory eligibility unit for 33-ii is the whole family (all 5 configurations are K0-identifiable), whose mean ceiling (0.188 % [0.029, 0.473] at the frozen controller) is below the floor with its upper CI. **T5 itself has value and it is identifiable**; it is excluded from F1 only because it was selected post hoc. | **T** (written) | G1 PASS 5/5 (A7); K2-condition G2 (A5 §10.2–§10.3): T5 0.524 % [0.373, 0.713], ratio-of-sums 0.348 %; a W needs N3 within 0.02 % J_nc of the oracle bank. At ρ̄ 0.15: 0.767 % [0.539, 1.046], above the floor (§A10.1). G2 v1: 0.93 % | OC-3 |
+| H6 (MV-mix, stiff feeder) | On MV-rural ×2 (one merged year), all learners tie with the best Tier-1 arm of set R in every family-tagged window. | T (**N-I**) | G1 FAIL in all families (0/89 in (iii)); dither signature 10–20× below σ_n (A7 §4.2). K2-condition G2 at the frozen certificate (A5 §11): (ii) 0.027 % [−0.002, 0.064] (also N-V); **(iii) 0.389 % [0.236, 0.567]: the upper CI is above the floor, so value is not excluded; a tie is predicted because no estimator can identify the configuration within the data budget, not because the value is shown to be negligible**; (i) 0.000 % (G2 v1, §8.2). Post hoc subset ≥ 0.28 ‖X₀‖ from base: 0.737 % [0.524, 0.955], **descriptive only** (selected after the run and by distance, not by K0; cannot be a unit under D-015 Q-2) | OC-8 |
 | H7 (closed-loop identification) | An exploration-free LS estimator in the settled droop loop converges to the controller slope −1/k_q, not to the plant (an instance of Forssell & Ljung 1999). | Holds (deterministic demonstration) | FR §2.3(b) | OC-12 |
-| **H8 (feeder screen)** [RULED: R2, D-015] | Every G-screen candidate feeder (§A4.4) has its G1 and G2 computed and reported, pass or fail. A feeder enters the K2 matrix **only** by the frozen rule (the family's K0-identifiable configurations are K0-active ∧ their G2 mean ceiling ≥ 0.5 % J_nc). All 15 feeder × family cells are reported in one table (§A4.5). | Reported (no direction) | R2, A10 S3; G1 half done (A7 G-screen: 1 of 9 screen cells K0-active, urban-ii) | (Tab. 3; adds a cell only by rule) |
+| **H8 (feeder screen)** [RULED: R2, D-015] | Every G-screen candidate feeder (§A4.4) has its G1 and G2 computed and reported, pass or fail. A feeder enters the K2 matrix **only** by the frozen rule (the family's K0-identifiable configurations are K0-active ∧ their G2 mean ceiling ≥ 0.5 % J_nc). All 15 feeder × family cells are reported in one table (§A4.5). | Reported (no direction) | R2, A10 S3; G1 and G2 done (A7 G-screen; A5 §9): 1 of 9 screen cells K0-active (urban-ii), not admitted (−0.002 %) | (Tab. 3; adds a cell only by rule) |
 | **H9 (identifiability law)** [RULED: R2] | The pooled IV estimator error scales as σ_n/(a_d √N). Feeder stiffness (dither voltage signature vs σ_n) decides whether any learner can see a regime change within the declared data budget; this is the screening rule of H8. | Holds | A7 §4.1–4.2 (measured scaling); FR R1 check | (Fig. 3–4) |
-| H10 (33-iii, predicted null) [PROPOSED, A1 addition] | In 33-iii (label unobservable to the local controller; KR-1 triggered), N3 ties with the best label-free Tier-1 arm of its arm set on J_post; VM non-inferior. The value of a prompt label (B8 vs B7) is reported descriptively. | T | G2 v1 ceiling 0.16 % [0.12, 0.20]; 30-min label delay costs 0.15 % (A5 §4.2) | OC-6, OC-7 |
-| H11 (classical value of information) [PROPOSED, A1 addition] | The classical, non-AI value is positive and measurable: B6 and B7 beat B0 on J_exc in 33-ii; certified B0 beats droop B1 on J_exc and VM. | W (B6/B7 vs B0 in 33-ii; B0 vs B1) | G2 v1 step 2: 2.30 % J_nc mean (ii); droop G2 row [SLOT-A5-3] | OC-11 |
-| H12 (urban-ii, conditional) [RULED: D-015 Q-2; PROPOSED wording, A1] | **Only if urban-ii is admitted** (ring-288 G2 mean ceiling ≥ 0.5 % J_nc, [SLOT-A5-8]): on the ring-288 windows, N3 vs the best label-free Tier-1 arm of set R, J_exc in W; VM non-inferior. Confirmatory (F1). | **T** (written; same reasoning as 33-ii: library identifiers capture most topology value) | A7 G-screen: K0 ratio 3.26 resting on 1 of 11 configurations, through the transformer-loop fallback | OC-14 |
+| H10 (33-iii, predicted null) [PROPOSED, A1 addition] | In 33-iii (label unobservable to the local controller; KR-1 triggered), N3 ties with the best label-free Tier-1 arm of its arm set on J_post; VM non-inferior. The value of a prompt label (B8 vs B7) is reported descriptively. | T (**N-V**) | K2-condition G2 (A5 §10.2): ceiling 0.065 % [0.042, 0.090]; G2-HO 0.088 % [0.049, 0.137]; a 30-min label delay costs 0.17 % [0.09, 0.25]. G2 v1: 0.16 % | OC-6, OC-7 |
+| H11 (classical value of information) [PROPOSED, A1 addition] | The classical, non-AI value is positive and measurable: B6 and B7 beat B0 on J_exc in 33-ii; certified B0 beats droop B1 on J_exc and VM. | W (B6/B7 vs B0 in 33-ii; B0 vs B1) | K2-condition G2 (A5 §10.2): B0 − IMM 1.55 % [0.29, 3.41] (33-ii family), 5.28 % (T5), 0.45 % (33-iii); droop_ref − B0 +46.4 % (33-ii), +44.3 % with ΔVM +1.06 per window (33-iii); both droop rows untuned, so the B1 contrast will shrink after B1 is tuned (A6 §4.2) | OC-11 |
+| ~~H12 (urban-ii, conditional)~~ | **Withdrawn (D-017): urban-ii was not admitted** (ring-288 G2 mean ceiling −0.002 % [−0.225, 0.173]; family 0.031 %; A5 §9.2). Reason **N-V**: the configuration is identifiable (K0 3.26) and matters (B0 − U1 = 1.50 %), but a no-learning hull-centre estimate already captures all of it. Kept as a record; no test. | — | A5 §9.2; A7 G-screen | OC-14 (deleted) |
 
-H10 and H11 are my additions so that every OC row of FR's table maps to a hypothesis; they introduce no new contrast beyond FR's OC-6, OC-7 and OC-11. "P(win) ≤ 1/3" (v0.1 H5) is deleted (R2).
+H10 and H11 are my additions so that every OC row of FR's table maps to a hypothesis (H12 is withdrawn); they introduce no new contrast beyond FR's OC-6, OC-7 and OC-11. "P(win) ≤ 1/3" (v0.1 H5) is deleted (R2).
 
 ## A3. Testbed [FROZEN-CANDIDATE; RULED: R3, R5]
 
@@ -63,8 +64,8 @@ H10 and H11 are my additions so that every OC row of FR's table maps to a hypoth
 | Feeder | Role | Declaration |
 |---|---|---|
 | `case33bw` (pandapower) | **Primary.** K0-active in families (ii) and (iii). | 10-MVA base; peak load 3.715 MW. **Author-added, synthetic PV:** 6 units × 0.65 MW at buses 8, 13, 17, 24, 29, 32, all driven by **one aggregate SimBench PV shape** (A7 layout; **peak PV / peak load = 1.05**; R3 rejects A5's six-shape layout at 1.000, which sits on the FR2-2 boundary). Inverter S_i = 1.1 × 0.65 = 0.715 MVA. **Q limit (R3): Q_max,i(t) = min(0.44 S_i, √(S_i² − p_i(t)²))**, applied identically in G2 re-runs and K2 runs. Load profile: normalised SimBench MV-rural 2016 aggregate load; PV profile: normalised lv_RES + PV_MV aggregate (A7 §3.1). |
-| SimBench `1-MV-rural--0-sw` | **Second feeder: cell MV-mix, one merged predicted-null year, PV ×2** (R5). ×3 only as a supplementary row. | lv_RES + PV_MV scaled ×2 (peak PV / peak load 1.92). DER buses 28, 17, 80, 12, 74, 82. S_i = 1.1 × scaled PV rating; Q limit as above. Tie switches: the 6 open loop switches. 2 of 89 restoration configurations (faults on lines 77, 78 via switch 199) are outside the hull and **dropped from the event set** (R5; A7 §4.3). Controller reference: **V_ref = 1.025 p.u. at the DER buses, no deadband** (the substation set-point is 1.025; with V_ref = 1.0 every OFO arm saturates Q and all ceilings are exactly 0) [FACT, A5 §8.1, `man_x2_v1.txt`; PROPOSED by A5, A6/A8 to ratify (A8 I-A8-4)]. **The MV-rural controller is not yet certified on a q-densified vertex set** (A5 §7.7 item 4): until [SLOT-A5-7] passes, "stability-certified" is **not** used for MV-rural. **Eligibility follows the K0 ∧ KR-2 rule; a high MV G2 ceiling alone does not make the cell eligible while K0 is inactive** (R5). |
-| G-screen candidates | Admitted only by the §A4.4 rule | SimBench `1-MV-semiurb--0-sw`, `1-MV-urban--0-sw`, `1-MV-comm--0-sw` (R2). G1 done (A7 G-screen): only **urban-ii** is K0-active; it awaits G2 [SLOT-A5-8]. Declarations in §A4.4. |
+| SimBench `1-MV-rural--0-sw` | **Second feeder: cell MV-mix, one merged predicted-null year, PV ×2** (R5). ×3 only as a supplementary row. | lv_RES + PV_MV scaled ×2 (peak PV / peak load 1.92). DER buses 28, 17, 80, 12, 74, 82. S_i = 1.1 × scaled PV rating; Q limit as above. Tie switches: the 6 open loop switches. 2 of 89 restoration configurations (faults on lines 77, 78 via switch 199) are outside the hull and **dropped from the event set** (R5; A7 §4.3). Controller reference: **V_ref = 1.025 p.u. at the DER buses, no deadband** (the substation set-point is 1.025; with V_ref = 1.0 every OFO arm saturates Q and all ceilings are exactly 0) [FACT, A5 §8.1, §8.4; **frozen per feeder, D-017**]. **Controller certified at the frozen (ρ̄, ᾱ) = (0.25, 0.15) on A5's q-densified 874-vertex set** (`a5p3/VMV_mvr_x2.npy`; L2 contraction 0.98063 main / 0.98047 hold-out; L3 bound 0.98510 at the measured exit 0.0132; A5 §8.4; D-017). The A5 §8.2 G2 v1 runs used an uncertified (0.1, 0.1) controller and are superseded by A5 §11. **Not modelled on MV-rural:** the DER reconnect delay after restoration (A5 §11.1, §13 item 4). **Eligibility follows the K0 ∧ KR-2 rule; a high MV G2 ceiling alone does not make the cell eligible while K0 is inactive** (R5). |
+| G-screen candidates | Admitted only by the §A4.4 rule | SimBench `1-MV-semiurb--0-sw`, `1-MV-urban--0-sw`, `1-MV-comm--0-sw` (R2). G1 done (A7 G-screen); G2 done (A5 §9.2): urban-ii, the only K0-active screen cell, is **not admitted** (−0.002 %); comm-ii 0.122 % (non-admitting row). **No screen cell enters** (D-017). Declarations in §A4.4. |
 | IEEE-123 (OpenDSS, unbalanced) | Supplementary stretch; runs only after the core matrix is complete and by 2027-04-30 (KR-6) | Certificate checked numerically (vertex pairs, per phase). No three-phase theorem. |
 
 The six SimBench LV feeders are **excluded a priori**: they have 0 open line switches, so families (ii)/(iii) are undefined there and (i) is scale-type [FACT, FR R2, `fr_r2_cands.log`].
@@ -100,11 +101,11 @@ The six SimBench LV feeders are **excluded a priori**: they have 0 open line swi
 | Cell (A9 ID) | Feeder × family | G1 (A7) | Cell status | Regime label: observable/unobservable — to whom, with source |
 |---|---|---|---|---|
 | **33-i** | `case33bw` (i) | FAIL (scale-type) | **Predicted-null cell** (equivalence). J_mix windows inside. | Observable to the simulator; not needed (no topology change). |
-| **33-ii** | `case33bw` (ii) | PASS 5/5 (7 d pooled) | **K0-active, not eligible** (family mean ceiling 0.31 % < floor; the eligibility unit is the family because all 5 configurations are K0-identifiable, D-015 Q-2). Mechanism ablation runs here. **Sub-cell 33-ii-T5 = pre-specified exploratory contrast** (post hoc selection, D-015), outside F1. All 33-ii contrasts predicted T or L. | Operator-known by assumption (commanded switching); **unobservable to a purely local controller** (no topology channel; P3/P4 by design, P5 accepted problem setting; abstract level, A7 §4.5). The labelled banks B7/B8 are reference rows, not comparators (§A10.2). |
-| **33-iii** | `case33bw` (iii) | Marginal PASS (1/28 at a_d = 0.10, 2 h; the pass disappears at σ_n = 2.3·10⁻³, FR R1) | **Predicted-null cell 33-iii** (KR-1 triggered; KR-2 below floor). Reported as a negative result in Results/Discussion; carries no claim. | **Unobservable to a purely local Volt/VAR controller** (no topology channel; P3/P4 by design, P5 accepted problem setting; abstract level). Context only: a DMS may receive the label late (P1, P2), but **no source gives a latency value**, so it is not a premise; latency is swept (§A4.3). Saleh 2019 does not carry this premise. |
-| **MV-mix** | MV-rural ×2, (i) as background, (ii) switch windows and (iii) event windows tagged | FAIL in all families | **Predicted-null cell, one merged year** (A8 C5, accepted by R5). Per-family statistical isolation is knowingly given up; metrics are reported per tagged window type. Role: external-validity null on a stiff feeder. | As for the `case33bw` families. |
-| **urban-ii** (conditional) | SimBench `1-MV-urban--0-sw` (ii), entry unit = ring-288 windows | **K0-active** (ratio 3.26; 1 of 11 configurations, ring 288, via the transformer-loop fallback) | **Pending G2 [SLOT-A5-8]**; enters by rule only (§A4.4). If admitted: one reduced-set cell, confirmatory (F1), §A6.4. If not: reported G2 row. | Operator-known by assumption (commanded switching); unobservable to a purely local controller (as 33-ii). |
-| Other screen cells (8) | semiurb (i)–(iii), urban (i), (iii), comm (i)–(iii) | K0-inactive (§A4.5) | Reported only; comm-ii G2 reported as a non-admitting row [SLOT-A5-9] | — |
+| **33-ii** | `case33bw` (ii) | PASS 5/5 (7 d pooled) | **K0-active, not eligible, reason N-V** (family mean ceiling 0.188 % [0.029, 0.473] at the frozen controller, upper CI < floor; the eligibility unit is the family because all 5 configurations are K0-identifiable, D-015 Q-2). Mechanism ablation runs here. **Sub-cell 33-ii-T5 = pre-specified exploratory contrast** (post hoc selection, D-015), outside F1. All 33-ii contrasts predicted T or L. | Operator-known by assumption (commanded switching); **unobservable to a purely local controller** (no topology channel; P3/P4 by design, P5 accepted problem setting; abstract level, A7 §4.5). The labelled banks B7/B8 are reference rows, not comparators (§A10.2). |
+| **33-iii** | `case33bw` (iii) | Marginal PASS (1/28 at a_d = 0.10, 2 h; the pass disappears at σ_n = 2.3·10⁻³, FR R1) | **Predicted-null cell 33-iii, reason N-V** (KR-1 triggered; KR-2 below floor: 0.065 % [0.042, 0.090]). Reported as a negative result in Results/Discussion; carries no claim. | **Unobservable to a purely local Volt/VAR controller** (no topology channel; P3/P4 by design, P5 accepted problem setting; abstract level). Context only: a DMS may receive the label late (P1, P2), but **no source gives a latency value**, so it is not a premise; latency is swept (§A4.3). Saleh 2019 does not carry this premise. |
+| **MV-mix** | MV-rural ×2, (i) as background, (ii) switch windows and (iii) event windows tagged | FAIL in all families | **Predicted-null cell, one merged year, reason N-I** (A8 C5, accepted by R5). **Value is not excluded in (iii)** (0.389 % [0.236, 0.567], A5 §11.2); the null is predicted because no regime change is identifiable (G1 0/89). Per-family statistical isolation is knowingly given up; metrics are reported per tagged window type. Role: external-validity null on a stiff feeder. | As for the `case33bw` families. |
+| **urban-ii** (not admitted) | SimBench `1-MV-urban--0-sw` (ii), entry unit = ring-288 windows | **K0-active** (ratio 3.26; 1 of 11 configurations, ring 288, via the transformer-loop fallback) | **Not admitted, reason N-V** (ring-288 G2 −0.002 % [−0.225, 0.173]; family 0.031 %; A5 §9.2; D-017). Reported G2 row only. | Operator-known by assumption (commanded switching); unobservable to a purely local controller (as 33-ii). |
+| Other screen cells (8) | semiurb (i)–(iii), urban (i), (iii), comm (i)–(iii) | K0-inactive (§A4.5) | Reported only; comm-ii G2 reported as a non-admitting row (family 0.122 % [−0.059, 0.482]; A5 §9.2) | — |
 
 ### A4.3 Declared budgets, excitation, noise and event processes
 - **Data budgets (A7):** (i), (ii): 7 d pooled multi-visit; (iii): W = 2 h single visit; 24 h reported as an upper-bound sensitivity on restoration-to-repair dwell.
@@ -112,8 +113,8 @@ The six SimBench LV feeders are **excluded a priori**: they have 0 open line swi
 - **Measurement noise:** σ_n = 2·10⁻³ p.u. primary; {5·10⁻⁴, 5·10⁻³} only in the G1/G2 sweeps (A7 table 4.1).
 - **Sub-15-min variability (synthetic):** load ±3 % OU (15 min), PV ±10 % OU (5 min) (A7 §3.5).
 - **Voltage band (declared, unsourced):** 0.95–1.05 p.u. Not changed after the G2 results (A5 §4.4).
-- **33-ii switching schedule** [PROPOSED, A1; mirrors A5's G2 (ii) design (A5 §3.3) so that the G2 re-run [SLOT-A5-3] and the K2 runs share conditions; A5/A7 to ratify, A8 to implement in `schedules.py`]: per schedule draw, each of T1–T5 is assigned to 24 days of the simulated year (120 switch days, assignment and days drawn from the draw's schedule stream); the network switches from base to T_k at 06:00 and returns to base at 24:00. The W = 2 h post-switch window starts at 06:00. Every entry is tagged first-occurrence or repeat.
-- **33-iii event process** (declared, swept; no cited reliability source, X4): fault events at λ_ev = 12 per simulated year (primary; {4, 24} supplementary); faulted line uniform over the admissible configurations; restoration-to-repair dwell **D_r = 2 h primary** (24 h supplementary); after repair, return to the base topology.
+- **33-ii switching schedule** [PROPOSED, A1; mirrors A5's G2 (ii) design (A5 §3.3) so that the G2 re-run and the K2 runs share conditions; **A5 agrees** (A5 §9.1, §10.1; A5's G2 windows start at 05:00 from q = 0, immaterial at τ ≤ 1 h); A7 to ratify, A8 to implement in `schedules.py`]: per schedule draw, each of T1–T5 is assigned to 24 days of the simulated year (120 switch days, assignment and days drawn from the draw's schedule stream); the network switches from base to T_k at 06:00 and returns to base at 24:00. The W = 2 h post-switch window starts at 06:00. Every entry is tagged first-occurrence or repeat.
+- **33-iii event process** (declared, swept; no cited reliability source, X4): fault events at λ_ev = 12 per simulated year (primary; {4, 24} supplementary); faulted line uniform over the admissible configurations; restoration-to-repair dwell **D_r = 2 h primary** (24 h supplementary); after repair, return to the base topology. **MV-mix** [PROPOSED, A1 v2.2; not declared before, needed for the §A10.4 power check]: the same event process (λ_ev = 12 per year, D_r = 2 h) over its 87 admissible configurations, and the §A4.3 switching rule over its 7 (ii) configurations.
 - **Label latency (R1, swept, not sourced):** **L ∈ {0 (= B7), 30 min, ∞}** primary. **L = 2 h is dropped from the primary**: with D_r = 2 h and W = 2 h a 2-h label arrives when the window ends and repair restores the base topology, so B8(2 h) ≡ B8(∞) on J_post. L = 2 h returns only with D_r = 24 h (supplementary). In 33-ii, B8 runs at L = 30 min only (R4).
 - **First vs repeat tag:** every event and every regime entry is tagged first-occurrence (FWT-type) or repeat (BWT-type) (A3 §3.3).
 
@@ -127,50 +128,66 @@ Both gates admit a cell **only** by the frozen rule below; the denominator is al
 - **Ties** [D-015 Q-4]: every open **line** switch (et = 'l') whose closure creates exactly one cycle, including comm's remote-station CB line switches; bus–bus couplers excluded. A loop_line_switch-only sensitivity is reported for comm (ii).
 - **Transformer-loop fallback** [D-015 A-3, disclosure]: Methods state that 6 of 11 urban rings close only through the HV/MV transformers and that the family-(ii) rule was amended mid-run (after a crash, before any (ii) number existed for urban) to find the loop through the transformers, opening lines only. **The sole K0-active configuration (ring 288) is such a ring.** A sensitivity "MV-only loops" is reported (urban-ii is then K0-inactive). Every fallback configuration is AC-validated.
 - **Entry unit** [D-015 Q-2, insert in §A10.2 item 4]: the family's K0-identifiable configurations, fixed by G1 before any G2 value. For **urban-ii the entry test is the ring-288 sub-cell** (its windows only), declared blind to its G2; the family mean is reported alongside. This choice raises the admission chance compared with the family mean, and is disclosed.
-- **Entry rule:** a feeder enters the K2 matrix iff the entry unit of some family is K0-active **and** its G2 mean ceiling is ≥ 0.5 % J_nc. It then runs as **one reduced-set cell (set R, 3 draws × 10 seeds)**, funded by the re-budget ladder (§A6.3; cost in §A6.4).
-- **comm-ii** [D-015 Q-3, insert]: "comm-ii: K0-inactive by 0.6 % (inside the seed spread; flips under rule b). G2 reported for transparency; non-admitting." G2 on the family, ring 221 shown descriptively [SLOT-A5-9]. No extra seeds are added.
+- **Entry rule:** a feeder enters the K2 matrix iff the entry unit of some family is K0-active **and** its G2 mean ceiling is ≥ 0.5 % J_nc. An admitted cell would have run under D-016 (R + B7, 5 draws × 10 seeds, 6-month episode, own 70 CPU-h ceiling outside the core). **Outcome: no screen cell entered** (D-017).
+- **comm-ii** [D-015 Q-3, insert]: "comm-ii: K0-inactive by 0.6 % (inside the seed spread; flips under rule b). G2 reported for transparency; non-admitting." G2 on the family, ring 221 shown descriptively. No extra seeds are added. **Value (A5 §9.2):** family 0.122 % [−0.059, 0.482] (N-I and N-V); ring 221 0.334 % [0.150, 0.553], descriptive (low-J_nc days; ratio-of-sums 0.185 %).
 - Every candidate's G1 and G2 (where computed) are reported, pass or fail (H8), in the 15-cell table (§A4.5).
 - **Time box:** results by **2027-02-12**; otherwise the screen is reported as not done and nothing enters.
-- **Status (2026-12-22):** G1 half complete [FACT, A7 G-screen §7]: semiurb inactive in every family; urban (ii) **K0-active** (ratio 3.26, ring 288 only; next configuration residual 0.054); comm (ii) inactive at ratio 0.994 (flag N-1). G2 for urban-ii and comm-ii: [SLOT-A5-8], [SLOT-A5-9].
+- **Status (2026-12-22, final):** G1 (A7 G-screen §7) and G2 (A5 §9) complete, inside the time box. urban-ii ring 288 **−0.002 % [−0.225, 0.173]** (family 0.031 %, all windows 0.059 %): **not admitted**. comm-ii family 0.122 %: non-admitting. **No screen cell enters the K2 matrix.**
 
 **G2-HO (owner A5).**
-- Closed-loop G2 of 33-iii with a library that misses a **seeded, stratified 7-of-28 hold-out** (stratified by directional residual; the seed is frozen in `prereg/thresholds.yaml`). The held-out configurations stay in 𝓗 (architectural) and are withheld from every arm's offline set and from the offline episodes.
+- Closed-loop G2 of 33-iii with a library that misses a **seeded, stratified 7-of-28 hold-out** (the seed is frozen in `prereg/thresholds.yaml`). **Strata (as run by A5 §10.1):** quartiles of ‖S_k(α = 1) − S_base‖₂, draw counts (2, 2, 2, 1). v2.1 said "stratified by directional residual"; A5's run used the distance from base. I adopt A5's definition because it is the one that produced the value; Gate 3 to note the change (§A17 B-7). The held-out configurations stay in 𝓗 (architectural) and are withheld from every arm's offline set and from the offline episodes.
 - **Entry rule:** it enters as a cell only if its mean ceiling is ≥ 0.5 % J_nc; otherwise it is reported as a G2 result ("library completeness is not binding").
-- Prior expectation [FACT, FR R2 `fr_r2_heldout.log`, static]: withholding one configuration costs a static mean 0.024 % J_nc; 27 of 28 configurations have a near-duplicate. A predicted null a priori. Closed-loop value: **[SLOT-A5-4]**.
+- Prior expectation [FACT, FR R2 `fr_r2_heldout.log`, static]: withholding one configuration costs a static mean 0.024 % J_nc; 27 of 28 configurations have a near-duplicate. A predicted null a priori. **Closed-loop value (A5 §10.2; A5's declared seed 20261222): 0.088 % [0.049, 0.137]**; held-out windows only 0.172 % [0.040, 0.320]; HO − full library 0.023 % [0.000, 0.050] → **not a cell: "library completeness is not binding"** (N-V). **Procedure:** at the freeze the seed is replaced by the `thresholds.yaml` seed and the row is re-run before tuning; the entry rule is then applied mechanically (A5 §13 item 6).
 
 ### A4.5 All 15 feeder × family cells [RULED: D-015 multiplicity; values FACT from the named reports, ratios ANALYSIS from A7's tables]
 
-K0 ratio = (largest directional residual inside the G1 identifiability hull) / (pooled IV error at the budget), at σ_n = 2·10⁻³, a_d = 0.10; K0 active iff > 1. G2 = step-1 mean ceiling vs the oracle bank, % J_nc, W = 2 h (per day for (i)), on the entry unit; family mean in brackets where they differ. "G2 v1" = A5 §4.2 conditions (no dither, no OU, uncertified controller); superseded by [SLOT-A5-3] for `case33bw`.
+K0 ratio = (largest directional residual inside the G1 identifiability hull) / (pooled IV error at the budget), at σ_n = 2·10⁻³, a_d = 0.10; K0 active iff > 1. G2 = step-1 mean ceiling vs the oracle bank U1, % J_nc, W = 2 h (per day for (i)), on the entry unit, **at the frozen controller (ρ̄, ᾱ) = (0.25, 0.15) under the K2 run conditions** (A5 §9–§11) unless marked "G2 v1". 95 % CIs are cluster bootstrap.
 
-| # | Cell | K0 ratio | K0 | G2 mean ceiling (entry unit) | Admission status | Flag |
-|---|---|---|---|---|---|---|
-| 1 | 33-i | 0.27 (0.013 / 0.049) | inactive | −0.02 % (G2 v1) | predicted null | — |
-| 2 | 33-ii | 15.1 (0.739 / 0.049; 5/5 configurations) | **active** | 0.31 % [0.03, 0.64] (G2 v1; unit = family) | **not eligible**; T5 sub-cell exploratory (0.93 %, post hoc) | post-hoc sub-cell (D-015) |
-| 3 | 33-iii | 1.15 (0.636 / 0.553; 1/28, f31 c35) | **active** (fragile: vanishes at σ_n = 2.3·10⁻³) | ≈ 0.35 % for f31 c35 (G2 v1; family 0.16 % [0.12, 0.20]); (iii) numbers superseded by the reconnect-delay fix [SLOT-A5-3] | **not eligible**; predicted null (KR-1) | near-threshold K0 |
-| 4 | MV-rural ×2 (i) | 0.009 (0.005 / 0.582) | inactive | 0.000 % | predicted null (MV-mix) | — |
-| 5 | MV-rural ×2 (ii) | 0.29 (0.166 / 0.582) | inactive | −0.002 % [−0.018, 0.013] | predicted null (MV-mix) | — |
-| 6 | MV-rural ×2 (iii) | 0.21 (1.224 / 5.951) | inactive | 0.288 % [0.125, 0.473] (15/89 configurations ≥ 0.5 %, all K0-inactive) | predicted null (MV-mix) | uncertified controller (§A3.1) |
-| 7 | semiurb (i) | 0.03 | inactive | not computed | not admitted | — |
-| 8 | semiurb (ii) | 0.57 | inactive | not computed | not admitted | — |
-| 9 | semiurb (iii) | 0.12 | inactive | not computed | not admitted | — |
-| 10 | urban (i) | 0.01 | inactive | not computed | not admitted | — |
-| 11 | **urban (ii)** | **3.26** (1/11, ring 288) | **active** | **[SLOT-A5-8]** (ring-288 windows; family mean alongside) | **pending** | 1 of 11 configurations; transformer-loop fallback |
-| 12 | urban (iii) | 0.48 | inactive | not computed | not admitted | 1 of 171 dropped for the hull |
-| 13 | comm (i) | 0.06 | inactive | not computed | not admitted | — |
-| 14 | comm (ii) | 0.994 | inactive (by 0.6 %) | [SLOT-A5-9] (non-admitting) | not admitted, G2 reported | **near-threshold N-1**; flips under DER rule (b) |
-| 15 | comm (iii) | 0.42 | inactive | not computed | not admitted | — |
+**Null reason** [I-043; A1 codes; fixed before any learner runs]:
+- **N-V, "no value to gain":** the upper 95 % CI of the G2 ceiling is below the 0.5 % J_nc floor. The value of perfect sensitivity knowledge over A5's best no-learning identifier is shown to be below the floor.
+- **N-I, "value may exist but is not identifiable":** K0 inactive; no learner can see the regime change within the declared data budget. The value is either not computed, or not shown to be below the floor.
+- Both codes apply when K0 is inactive **and** the upper CI is below the floor.
 
-Sources: rows 1–6 K0 from A7 G1 §4.1, §4.3–4.4; rows 1–3 G2 from A5 §4.2 and FR blind rulings Q-2 (f31 c35); rows 4–6 G2 from A5 §8.2; rows 7–15 from A7 G-screen §3–§7. **Totals: K0-active 3 of 15 (33-ii, 33-iii, urban-ii); eligible 0 so far; urban-ii pending.**
+| # | Cell | K0 ratio | K0 | G2 mean ceiling [95 % CI] (entry unit) | Null reason | Admission status | Flag |
+|---|---|---|---|---|---|---|---|
+| 1 | 33-i | 0.27 (0.013 / 0.049) | inactive | −0.02 % (G2 v1; no K2-condition re-run; CI not reported) | **N-I** (value ≈ 0, G2 v1) | predicted null | — |
+| 2 | 33-ii | 15.1 (0.739 / 0.049; 5/5 configurations) | **active** | **0.188 % [0.029, 0.473]** (unit = family; ρ̄ 0.15: 0.282 [0.047, 0.543]) | **N-V** | **not eligible** | ρ-sensitive upper CI (§A10.1) |
+| 2a | 33-ii-T5 (sub-cell) | (part of row 2) | active | 0.524 % [0.373, 0.713] (ρ̄ 0.15: 0.767 [0.539, 1.046]) | none: value exists and is identifiable | **exploratory (E), outside F1** | post-hoc sub-cell (D-015) |
+| 3 | 33-iii | 1.15 (0.636 / 0.553; 1/28, f31 c35) | **active** (fragile: vanishes at σ_n = 2.3·10⁻³) | **0.065 % [0.042, 0.090]** (family; ρ̄ 0.15: 0.031 [0.009, 0.057]) | **N-V** | **not eligible**; predicted null (KR-1) | near-threshold K0 |
+| 3a | G2-HO (33-iii, 7-of-28 hold-out) | — | — | 0.088 % [0.049, 0.137] (held-out windows 0.172 [0.040, 0.320]) | **N-V** | not a cell | seed re-run at freeze (§A4.4) |
+| 4 | MV-rural ×2 (i) | 0.009 (0.005 / 0.582) | inactive | 0.000 % (G2 v1, uncertified controller; not re-run) | **N-I** (value ≈ 0, G2 v1) | predicted null (MV-mix) | — |
+| 5 | MV-rural ×2 (ii) | 0.29 (0.166 / 0.582) | inactive | **0.027 % [−0.002, 0.064]** | **N-I + N-V** | predicted null (MV-mix) | — |
+| 6 | MV-rural ×2 (iii) | 0.21 (1.224 / 5.951) | inactive (0/89) | **0.389 % [0.236, 0.567]** (p90 0.836) | **N-I only: upper CI above the floor; value not excluded** | predicted null (MV-mix) | value not excluded (I-043); reconnect delay not modelled |
+| 6a | MV-rural ×2 (iii), configurations ≥ 0.28 ‖X₀‖ from base | — | inactive | 0.737 % [0.524, 0.955] | — | **descriptive only, post hoc** (selected after the run, by distance, not by K0; cannot be a unit, D-015 Q-2) | post hoc |
+| 7 | semiurb (i) | 0.03 | inactive | not computed | N-I | not admitted | — |
+| 8 | semiurb (ii) | 0.57 | inactive | not computed | N-I | not admitted | — |
+| 9 | semiurb (iii) | 0.12 | inactive | not computed | N-I | not admitted | — |
+| 10 | urban (i) | 0.01 | inactive | not computed | N-I | not admitted | — |
+| 11 | **urban (ii)** | **3.26** (1/11, ring 288) | **active** | **−0.002 % [−0.225, 0.173]** (ring 288; family 0.031 [−0.006, 0.061]) | **N-V** | **not admitted** (D-017) | 1 of 11 configurations; transformer-loop fallback |
+| 12 | urban (iii) | 0.48 | inactive | not computed | N-I | not admitted | 1 of 171 dropped for the hull |
+| 13 | comm (i) | 0.06 | inactive | not computed | N-I | not admitted | — |
+| 14 | comm (ii) | 0.994 | inactive (by 0.6 %) | **0.122 % [−0.059, 0.482]** (family; ring 221 0.334 [0.150, 0.553], descriptive) | **N-I + N-V** | not admitted, G2 reported | **near-threshold N-1**; flips under DER rule (b) |
+| 15 | comm (iii) | 0.42 | inactive | not computed | N-I | not admitted | — |
+
+Sources: rows 1–6 K0 from A7 G1 §4.1, §4.3–4.4; rows 2–3a G2 from A5 §10.2; rows 4 G2 from A5 §8.2; rows 5–6a from A5 §11.2; rows 7–15 K0 from A7 G-screen §3–§7; rows 11, 14 G2 from A5 §9.2. Rows 2a, 3a and 6a are sub-rows, not cells.
+
+**Totals (15 cells): K0-active 3 (33-ii, 33-iii, urban-ii), each N-V. K0-inactive 12, all N-I; of these, the value is bounded below the floor in 2 (MV-rural (ii), comm-ii), ≈ 0 without a CI in 2 (33-i, MV-rural (i), G2 v1), not computed in 7, and not excluded in 1 (MV-rural (iii)). Eligible: 0 of 15 (D-017).**
 
 ## A5. Shared controller (identical for every OFO arm) [FROZEN-CANDIDATE; RULED: R3, D-015 B-1; values FACT from A5 §7 unless marked]
 
 Interface, fixed for every estimator arm (A6 §2.2): measured data → shared IV front-end F_IV → the arm's estimate X̂ᴸ_t → **exact projection** X̃_t = Π_𝓗(X̂ᴸ_t) → projected OFO step.
 
-1. **Projection:** Π_𝓗(X̂) = argmin_{X∈𝓗} ‖X − X̂‖_F, by the **exact Wolfe min-norm-point algorithm** (A5 `code/wolfe.py`; A6 §2.3), warm-started, with a KKT check and cold restart on failure. **Unit test:** normalised KKT certificate ≤ 1e-8 required; measured **2.8·10⁻¹⁶** over 150 exterior points, never farther than CLARABEL's point (A5 §7.3). Fixed-iteration FISTA is **banned** (A10 R6, M-9; R3). Π_𝓗 is applied to **every** arm's output at every tick; it is the identity when the estimate is already inside 𝓗. No arm skips it by declaration (scaled bank outputs ĉ·X_j can leave 𝓗; §A16 R-A8-6).
+1. **Projection [D-017; A5 §12.1; A8 §7.6]:** Π_𝓗(X̂) = argmin_{X∈𝓗} ‖X − X̂‖_F by the Wolfe min-norm-point algorithm in A8's **`wolfe2`** implementation (`wpatch/wolfe2.py`; A5 owns `wolfe.py` and ratified the fix with two conditions), warm-started from the previous active set and weights. Π_𝓗 is applied to **every** arm's output at every tick; no arm skips it by declaration (scaled bank outputs ĉ·X_j can leave 𝓗; §A16 R-A8-6). Fixed-iteration FISTA is **banned** (A10 R6, M-9; R3).
+   - **Run-time setting:** absolute stop **abst = 1e-6·‖X₀‖₂ of the feeder** (not raw units; 60× tighter than raw on a p.u./MVAr feeder). Interior accuracy ≤ abst; the trajectory difference this causes stays at the tolerance and does not accumulate (A8 §7.6 c: ≤ 1.1·10⁻⁶ Q_max over 10,080 ticks).
+   - **Certificate quantities** (δ_out, ρ̄_need, the L1–L3 checks, the D4 diagnostic of §A9 when quoted as a certificate number) use the **tight solver (abst = 0)**, never the run-time setting.
+   - **A5 condition (a):** the Wolfe gap test is kept, and for exterior points a KKT check with a **cold restart** on failure is kept (an absolute stop alone does not end exterior projections; the `j ∈ S` exit can fire with a residual gap).
+   - **A5 condition (b):** the returned matrix is formed as **Σ w_s v_s from the stored vertices**, never x + X̂; on return the code **asserts w ≥ 0 and |Σw − 1| ≤ 1e-12**, so membership is checkable in the run log. With (b), the output lies in 𝓗 for any stopping tolerance, so the tolerance affects accuracy, not the certificate (A5 §12.1).
+   - **Also required (A8 §7.6 a):** hits of the iteration cap are counted and logged per run, retried cold, and the in-hull point kept; 0/0 in the ratio test is guarded.
+   - **Unit tests:** exterior points farther than abst from 𝓗: normalised KKT certificate ≤ 1e-8 (measured ≤ 5.6·10⁻¹⁴; tight mode agrees with A5's exact Wolfe to ≤ 2.1·10⁻¹⁶); points within abst of 𝓗 (interior or boundary): ‖Π̂ − X̂‖ ≤ abst (measured ≤ 1.0·10⁻⁶ ‖X₀‖; every vertex returns itself); A5's crash case reproduced and fixed (A8 §7.6 b). Projection failures in the 7-day closed-loop check: 0 (A8 §7.6 c).
 2. **𝓗 = conv(𝒱)**, 𝒱 = A5's single frozen vertex set, the same set on which ρ̄ and α are certified and onto which every arm projects.
    - **`case33bw`: |𝒱| = 613** = X₀ + 612 AC sensitivities = 34 configurations (base, T1–T5, the 28 admissible restoration configurations) × load level α_L ∈ {0.2, 0.6, 1.0} of nominal × PV ∈ {0, rated} × common-mode q ∈ {−Q_max, 0, +Q_max} (Q limit per §A3.1). File `a5p3/VC612.npy` (+ X₀); σ_𝓗 = max vertex norm = 2.1186 (A5 §7.3).
-   - **MV-rural ×2:** not yet frozen; the q-densified set and two-set test are **[SLOT-A5-7]**.
-3. **OFO step:** q_c,t+1 = Π_Q[q_c,t − α (X̃_tᵀ(V_t − V_ref) + ρ q_c,t)], Q the inverter box |q_i| ≤ Q_max,i(t) (§A3.1). V_ref = 1 p.u. at the DER buses on `case33bw`; **1.025 p.u., no deadband, on MV-rural** (§A3.1).
+   - **MV-rural ×2: |𝒱| = 874** = X₀ (AC, base topology, annual mean) + every declared configuration (base, A7's (ii) and (iii)) × 3 operating points (peak load without PV, maximum reverse flow, annual mean) × q ∈ {−Q_max, 0, +Q_max}; file `a5p3/VMV_mvr_x2.npy`; σ_𝓗 = 1.995 (A5 §8.4; D-017). MV-rural ×3 (supplementary): 793 vertices.
+3. **OFO step:** q_c,t+1 = Π_Q[q_c,t − α (X̃_tᵀ(V_t − V_ref) + ρ q_c,t)], Q the inverter box |q_i| ≤ Q_max,i(t) (§A3.1). V_ref = 1 p.u. at the DER buses on `case33bw`; **1.025 p.u., no deadband, on MV-rural** (§A3.1). **(ρ̄, ᾱ) = (0.25, 0.15) on every feeder**, each normalised by its own annual-mean X₀ (D-017).
 4. **Dither:** d(t) i.i.d. U(−a_d Q_max, a_d Q_max) per inverter, from the CRN dither stream, added to the applied q in **every** OFO arm (B0, B5–B8, U1, U2 included); B3 replaces it with its built-in excitation at matched RMS. B1 droop has no OFO and no dither.
 
 **Normalisation.** ρ̄ = ρ/‖X₀‖₂² and ᾱ = α‖X₀‖₂² (A5's convention; on `case33bw` ‖X₀‖₂² = 1.1312 in 10-MVA p.u.).
@@ -188,9 +205,9 @@ Interface, fixed for every estimator arm (A6 §2.2): measured data → shared IV
 | Worst-case contraction, any truth within 0.0305 of 𝓔 (L3 bound) | **0.99420**: τ = 172 min; c¹²⁰ = 0.50 | A5 §7.7 |
 | Nominal pair (X̂ = X = X₀) | 0.96219: τ = 26 min | A5 §7.7 |
 | Truth-in-hull distance in 𝓔 (exact Wolfe) | max 0.0631 (main) / **0.0649** (hold-out); median 0.0009 / 0.0084; q = 0 and common-mode q exits < 1 % | A5 §7.5 (`dout_env.txt`) |
-| Closed-loop-year δ_out at the frozen (ρ̄, ᾱ) = (0.25, 0.15) | **[SLOT-A5-6]** (A5's existing year run used ρ̄ = 0.15; A5 to repeat or justify at the frozen values) | A5 §7.6 |
-| Rejected alternative | ρ̄ = 0.15, ᾱ = 0.10 certifies 𝓔 exactly (0.99849; τ = 11 h, c¹²⁰ = 0.835) but not its 0.0305-neighbourhood, and is slower than W (A10 M-5). Not adopted. | A5 §7.7 |
-| MV-rural ×2 ρ̄, ᾱ | **[SLOT-A5-7]**. A5's MV-rural G2 used (ρ̄, ᾱ) = (0.1, 0.1) checked on A7's q = 0 bank only (contraction 0.99972) — **not a certificate** in the sense above. | A5 §8.1 |
+| Closed-loop-year δ_out at the frozen (ρ̄, ᾱ) = (0.25, 0.15) | U2 arm, 527,040 minutes: **max 0.0125**, p99.9 0.0065, p99 0.0042, median 0.0013 (B0 arm, 15-min checkpoints: max 0.0090). True X is never exactly in 𝓗 but always close. Margin lemma at δ = 0.0125: λ_min + ρ̄ ≥ 0.111; contraction ≤ **0.98800** (τ = 83 min; c¹²⁰ = 0.235): **every closed-loop minute of the year is inside the certified region**. Base topology only; families (ii)/(iii) are covered by the G2-window exits (max 0.0191 → contraction ≤ 0.99010) | A5 §7.8, §10.2 (`yr_rb0.25.log`) |
+| Rejected alternative | ρ̄ = 0.15, ᾱ = 0.10 certifies 𝓔 exactly (0.99849; τ = 11 h, c¹²⁰ = 0.835) but not its 0.0305-neighbourhood, and is slower than W (A10 M-5). Not adopted. **It is reported as the ρ sensitivity of the G2 ceilings (§A10.1).** | A5 §7.7, §10.2 |
+| MV-rural ×2 ρ̄, ᾱ | **0.25, 0.15** (frozen controller; ρ̄_need 0.109). Contraction L1 0.98115 / L2 main 0.98063 / L2 hold-out 0.98047; exact hull exit max 0.0126 / 0.0132; covering radius 0.0122; L3 bound c ≤ 0.98510. The old (0.1, 0.1) **fails** (L2 1.00152), so A5 §8.2's MV runs were uncertified | A5 §8.4 |
 
 **Prop. CERT wording (Methods)** — A5 §4.1 wording (R6), with the §7 extension [A5 §7.7 positioning]:
 > "Closed-loop stability does not depend on the learner. Every estimate is projected onto the convex hull of the declared AC sensitivity bank. We then apply the polytopic robust-monotonicity test of Colombino et al. [CDC 2019] to the vertex pairs (S_i, S_j) of that bank, and use a ridge term as in the robust feedback optimisation of Chan et al. [CDC 2025]. For reference we also give two elementary closed-form margins for spectral-norm balls (2√ρ; r* = √(ρ + σ_min²/2)). None of these results is claimed as new."
@@ -200,9 +217,11 @@ Interface, fixed for every estimator arm (A6 §2.2): measured data → shared IV
 1. true X farther than 0.0305 from every sampled truth (the covering radius is estimated from 4,000 hold-out points, not proved);
 2. per-inverter mixed-sign q extremes beyond the sampled sign corners (the hull route fails there by 3·10⁻⁴ in λ);
 3. configurations outside the 34 declared, load outside the sampled profile year, PV above rated;
-4. **MV-rural** until [SLOT-A5-7] passes ("stability-certified" is not used for MV-rural before that);
-5. inverter dynamics (the OFO is quasi-static with a one-tick delay).
-"Stability-certified" for the plant (OC-10) is used for `case33bw` within this scope, and only after [SLOT-A5-6] confirms the closed-loop δ_out at the frozen values.
+4. MV-rural: configurations outside the declared (ii)/(iii) sets; DER loss during (iii) reconnect (not modelled); MV-rural ×3 has a certificate but no K2-condition G2;
+5. inverter dynamics (the OFO is quasi-static with a one-tick delay);
+6. a full closed-loop year exists for the `case33bw` base topology only.
+
+"Stability-certified" for the plant (OC-10) is used for `case33bw` and MV-rural ×2 within this scope (A5 §7.8, §8.4).
 
 ## A6. Methods evaluated (Tier-1, FR1-7) and arm sets per cell [RULED: R3, R4]
 
@@ -235,52 +254,38 @@ Counts: 13 non-NL Tier-1 arms (B0–B10, U1, U2) + 4 NL arms = 17, + B_nc = **18
 - **Set F (18):** B_nc, B0–B10, N0–N3, U1, U2 (B8 at one latency).
 - **Set R (10):** B_nc, B0, B1, B2, B4, B5, B6, N3, U1, U2.
 
-| Cell | Former A8 ID | Arms | Eval. draws × seeds | CPU-h [FACT, FR `fr_r4_budget.py`, A8 cost classes] |
-|---|---|---|---|---|
-| **33-ii** (incl. exploratory sub-cell 33-ii-T5) | C2 | F, B8 at L = 30 min | 5 × 10 | 47.1 |
-| **33-iii** (predicted null) | C1 | R + B7 + B8 at L ∈ {30 min, ∞} (13 arms) | 5 × 10 | 24.9 |
-| **33-i** (predicted null; J_mix windows inside) | C3 | R | 3 × 10 | 12.6 |
-| **MV-mix** (predicted null, merged year) | C5 | R, with U2 refreshed every 15 ticks (A8 ladder step 2) | 3 × 10 | 24.0 |
-| ~~family (iv)~~ | ~~C4~~ | deleted | — | 0 |
-| Tuning TP-1 (`case33bw`), TP-2 (MV-rural) | T1, T2 | 13 + 6 arms × 32 trials × 3 tuning draws × 30 d × 1 seed | — | 9.6 + 6.6 |
-| Validation V | V | AC validation suite, golden hashes | — | 0.1 |
-| **Core total** | | | | **124.9** (≤ 130; cap 150) |
+| Cell | Former A8 ID | Arms | Eval. draws × seeds | CPU-h, FR R4 (v1 cost classes) | **CPU-h, A8 §7.6 central** | CPU-h, A8 §7.6 conservative |
+|---|---|---|---|---|---|---|
+| **33-ii** (incl. exploratory sub-cell 33-ii-T5) | C2 | F, B8 at L = 30 min | 5 × 10 | 47.1 | **50.2** | 72.1 |
+| **33-iii** (predicted null) | C1 | R + B7 + B8 at L ∈ {30 min, ∞} (13 arms) | 5 × 10 | 24.9 | **30.2** | 33.8 |
+| **33-i** (predicted null; J_mix windows inside) | C3 | R | 3 × 10 | 12.6 | **16.0** | 18.2 |
+| **MV-mix** (predicted null, merged year) | C5 | R, with U2 refreshed every 15 ticks (A8 ladder step 2) | 3 × 10 | 24.0 | **24.0** (carried) | 24.0 (carried) |
+| ~~family (iv)~~ | ~~C4~~ | deleted | — | 0 | 0 | 0 |
+| Tuning TP-1 (`case33bw`) | T1 | 13 arms × 32 trials × 3 tuning draws × 30 d × 1 seed | — | 9.6 | **8.8** | 12.3 |
+| Tuning TP-2 (MV-rural) | T2 | 6 arms × 32 trials × 3 tuning draws × 30 d × 1 seed | — | 6.6 | **6.6** (carried) | 6.6 (carried) |
+| Validation V | V | AC validation suite, golden hashes | — | 0.1 | 0.1 | 0.1 |
+| **Core total** | | | | 124.9 | **135.9 ≤ 150** | **167.1 > 150** |
+
+Source: A8 §7.6 (d), `budget_fix.txt`, wolfe2 at abst = 1e-6·‖X₀‖ on A5's 613-vertex set, maximum of the measured CPU-s per day (±30 % host noise). **Central:** N3, B9, B10, N0–N2 cost B2 + 0.30 s/day. **Conservative:** those arms project like IMM (B6 + 0.30 s/day). **MV-mix and TP-2 are carried from FR R4's v1 classes** because they were costed before the MV-rural 874-vertex set was frozen; A8 re-times them at the 874-vertex set (prompt `2026-12-22_phase3_close.md`, A8 section). Which case holds is known only once A6's arms are implemented; it is decided at the 7-day timing checkpoint (§A17 order of work).
 
 - **Mechanism ablation (N0–N2) runs in 33-ii only.** Its post-switch W = 2 h windows are post-event transients, so M2 is still tested there. 33-iii carries N3 only.
 - **Main-text 8 (frozen once, R4):** B0, B1, B2, B5, B6, B9, B10, N3; **U1 and B7 shown as reference lines.** B3, B4, B8, N0–N2 go to supplementary tables. Exception (A9 §3.1): if a cell's selected comparator is not among the 8, it is added to that cell's rows. U2 appears in the G2 figure and as an upper-bound row in Tab. 6 [PROPOSED; R4 is silent on U2's display].
 
 ### A6.3 Reduced-arm escalation, secondaries and re-budget ladder [RULED: R4]
-- **Reduced-arm rule:** in a predicted-null cell, if N3 beats every arm of R, the cell is rerun with F before any claim (≈ 15.7 CPU-h). **The escalation has priority over every secondary.**
-- **Secondaries, in this order while ≤ 150 CPU-h:**
-  1. Unprojected B2 and N3 in 33-ii, draws 0–2: +4.1 → 129.0 ("certified vs uncertified learner" safety evidence, FR §7; A9 Fig. 8).
-  2. a_d = 0.20, 33-iii, set R, 3 draws: +12.6 → 141.6.
-  3. No-dither probe-cost run (B0, B5, B6, U1, U2), 33-ii, draws 0–2: +5.3 → 146.9.
+- **Reduced-arm rule:** in a predicted-null cell, if N3 beats every arm of R, the cell is rerun with F before any claim (≈ 15.7 CPU-h in v1 cost classes; to be re-costed at the checkpoint). **The escalation has priority over every secondary.**
+- **Secondaries** (R4 order): (1) unprojected B2 and N3 in 33-ii, draws 0–2 ("certified vs uncertified learner" safety evidence, FR §7; A9 Fig. 8); (2) a_d = 0.20, 33-iii, set R, 3 draws; (3) no-dither probe-cost run (B0, B5, B6, U1, U2), 33-ii, draws 0–2.
 - Everything else (λ_ev ∈ {4, 24}, D_r = 24 h with L = 2 h, MV ×3, IEEE-123, B0-LDF) is supplementary, after the core.
-- **Re-budget checkpoint (A8 §7.2, outcome-blind):** once A6's arms are implemented, re-time every arm (1 seed × 7 d, both feeders). If the projected core exceeds 150 CPU-h, apply in order: (1) drop the secondaries; (2) on MV-mix, U2 every 15 ticks (already applied); (3) cut tuning trials 32 → 16 (keeps a power of 2 for the Sobol sequence) [PROPOSED; A8's ladder said 30 → 20, written for random search]; (4) shorten MV-mix to 6 months. Each step is logged in DECISION_LOG before any evaluation run. A G-screen cell, if admitted, is funded from this ladder.
+- **Deterministic ladder [RULED: R4; A8 §7.6 d; mechanical form A1 v2.2, PROPOSED where marked].** Applied once, at the 7-day timing checkpoint, from **timing only**, and logged in DECISION_LOG before the freeze:
+  1. Re-time every arm (1 seed × 7 d, `case33bw` and MV-rural ×2, frozen 𝒱 per feeder, wolfe2 run-time setting). The projected core C is the sum of the rows above at the measured maxima.
+  2. **If C ≤ 150:** run the core. Secondaries are added in R4 order, each only if the running total stays ≤ 150 CPU-h; **the first secondary that does not fit ends the list** [PROPOSED: no skipping ahead, so no secondary is chosen]. At A8's central figure: secondary 1 fits (139.6); secondary 2 (155.6) does not, so secondaries 2 and 3 are not run.
+  3. **If C > 150:** apply in order, stopping at the first step that gives C ≤ 150: (i) drop all secondaries; (ii) U2 every 15 ticks on MV-mix (already applied); (iii) tuning trials 32 → 16 on every feeder (keeps a power of 2 for the Sobol sequence) [PROPOSED; A8's ladder said 30 → 20, written for random search]; (iv) MV-mix shortened to 6 months. At A8's conservative figure: (iii) gives ≈ 157.6, (iv) gives **≈ 145.6 ≤ 150**, with no secondaries [ANALYSIS, A8 §7.6 d].
+  4. **If C > 150 after step (iv):** the ladder is exhausted; FR rules before the freeze. No rule is invented here.
+- **Escalation priority:** the reduced-arm escalation has priority over every secondary. Secondaries therefore run **after** all core cells and any escalation [PROPOSED: this is the only order in which "priority" can be honoured, because the escalation trigger is known only after evaluation]. The escalation is funded from the headroom under the cap (central: 14.1 CPU-h before secondaries) and otherwise from the workstation reserve outside the cap; it never cuts a planned cell.
+- **No reallocation because F1 is empty** [RULED: D-016 (d)]: the core is run as planned; the null headline needs every cell (TOST in every cell, VM non-inferiority, F4, the safety pair, F3 and KR-4 in 33-ii, exploratory T5).
 
-### A6.4 If urban-ii is admitted: run-matrix consequence [ANALYSIS; cost is a proxy, not measured]
+### A6.4 urban-ii run-matrix consequence — **SUPERSEDED (D-016, D-017)**
 
-Decided now, blind to urban-ii's G2:
-- **Arms:** set R (10) + **B7 as a reference row** (11 arms) [PROPOSED: B7 for the "no topology channel" wording, as in R2 item 5]. No ablation arms.
-- **Draws × seeds:** **3 × 10** (R2's frozen rule for an admitted screen cell), stratified conditional inference (§A8.4). Note: R5 would give an event-driven cell 5 draws; R2's rule says 3. I keep 3 and flag it (§A17 B-6).
-- **Episode:** one simulated year; switching schedule as in §A4.3 applied to the 11 urban (ii) configurations (each on 24 days, 06:00–24:00) [PROPOSED]; K2 contrast on the ring-288 windows (entry unit), family reported alongside.
-- **Tuning:** a separate feeder tuning row **TP-3** (6 tuned arms of R, 32 trials × 3 tuning draws × 30 d × 1 seed), because tuning is per feeder (A6 §7).
-
-**CPU-h estimate.** No urban timing exists. Proxy: FR's MV-mix figures (R, 3 × 10, U2 every 15 ticks: 24.0 CPU-h; TP-2: 6.6 CPU-h) scaled by the bus count, urban 144 vs MV-rural 97 buses [MEASURED, SimBench 1.6.3, `a1p3w3/nbus.py`], with per-tick cost assumed between linear (×1.48) and quadratic (×2.20) in buses:
-
-| Item | Linear (×1.48) | Quadratic (×2.20) |
-|---|---|---|
-| urban-ii cell, set R, 3 × 10 | 35.6 | 52.9 |
-| B7 reference row (plant class, 2.1 CPU-min/run on MV-rural) | 1.6 | 2.3 |
-| TP-3 tuning | 9.8 | 14.5 |
-| **urban-ii total** | **47.0** | **69.8** |
-| Core 124.9 + urban-ii | 171.9 | 194.7 (cap 150) |
-| Ladder step 1: drop all three secondaries (they sit above the core) | 171.9 | 194.7 |
-| Ladder step 2: U2 every 15 ticks (already in the proxy) | 171.9 | 194.7 |
-| Ladder step 3: tuning 32 → 16 trials on every feeder (saves half of 9.6 + 6.6 + TP-3) | 158.9 | 179.3 |
-| Ladder step 4: MV-mix shortened to 6 months (saves 12.0) | **146.9 ≤ 150** | **167.3 > 150** |
-
-**What is cut if urban-ii enters:** all three secondaries (unprojected B2/N3 safety pair — Fig. 8 falls back to A9 §6.3; a_d = 0.20 in 33-iii; no-dither probe cost), half of every tuning budget, and half of the MV-mix year. Under linear scaling the matrix then fits with 3.1 CPU-h to spare; the escalation reserve (15.7 CPU-h) must come from the workstation reserve outside the cap. Under quadratic scaling the ladder is not enough (17.3 CPU-h over): **a fifth step is needed and is not in the frozen ladder** — FR must rule before the freeze (§A17 B-6). Options, in my order of preference [PROPOSED]: (5a) urban-ii episode shortened to 6 months (saves ≈ 26.5 CPU-h of the cell's 52.9); (5b) urban-ii without B7. A8 must replace the proxy with a measured 7-day urban timing before the freeze, after which only the arithmetic, not the rule, changes.
+v2.1 costed an admitted urban-ii cell with a bus-count proxy (47.0 / 69.8 CPU-h) funded from the core ladder. D-016 replaced that: an admitted gate cell would have been funded **outside** the 150 CPU-h core from the workstation reserve (ceiling 70 CPU-h incl. tuning; R + B7, 5 draws × 10 seeds, 6-month episode, 32 tuning trials; own reduction order U2/15 → 3 draws → "admitted, not run"), and could never trigger cuts in other cells. **D-017: urban-ii was not admitted** (−0.002 %), so no urban-ii cell, TP-3 row or reserve is planned. The v2.1 proxy table is not carried forward; the FR addendum (D-016) records the figures it saw.
 
 ## A7. Matched-budget rule [RULED: R4.1; A6 MB-1…MB-8 adopted]
 
@@ -355,85 +360,117 @@ Ranking (FR1-9): safety metrics and post-event cost first; mean revisit cost is 
 - **K0-active** iff at least one configuration has a directional residual min_c ‖X_k − c X_ref‖₂/‖X₀‖₂ greater than the pooled IV error at σ_n = 2·10⁻³ and the declared a_d and data budget, inside a hull certified at ρ̄ ≤ 0.1 (FR1-5, KR-1). Status per cell = A7's G1 and G-screen (§A4.5).
 - **[RULED: D-015 B-1, insert]** "'Certified at ρ̄ ≤ 0.1' refers to the G1 identifiability hull (family vertices ∪ (i) vertices, q = 0, vertex-pair test). The controller's certified ρ̄ (§A5) is a separate frozen parameter, reported as is; it enters K2 eligibility only through the G2 ceilings recomputed with the frozen controller."
 - **Blinding disclosure (D-015):** B-1 was ruled **after** FR had seen A5's interim certificate values (≈ ρ̄ 0.12 passes, 0.088 fails), so it was **not blind**. FR states that this reading is favourable to a learning win relative to the literal one (the literal reading would make every cell K0-inactive and empty F1). Gate 3 reviewers must examine B-1 specifically. The frozen controller in fact needs ρ̄ = 0.25 (§A5).
-- **G2 ceiling** (FR1-6): step 1 = (J_best no-learning − J_U1)/J_nc (also vs U2); step 2 = (J_B0 − J_library)/J_nc; mean, p90, VM; W = 2 h. **Before the freeze 33-ii (as a family, with T5 reported as exploratory) and 33-iii are re-run under the K2 run conditions** (a_d = 0.10 dither, OU variability, exact projection, frozen certificate (ρ̄, ᾱ) = (0.25, 0.15), Q limit per §A3.1, post-restoration reconnect delay at the event minute), with a droop (B1) row: **[SLOT-A5-3]**. MV-rural G2 (§A4.5 rows 4–6) was measured under the G2 v1 conditions with an uncertified controller; its K2-condition re-run follows [SLOT-A5-7].
+- **G2 ceiling** (FR1-6): step 1 = (J_best no-learning − J_U1)/J_nc (also vs U2); step 2 = (J_B0 − J_library)/J_nc; mean, p90, VM; W = 2 h. **Before the freeze 33-ii (as a family, with T5 reported as exploratory) and 33-iii are re-run under the K2 run conditions** (a_d = 0.10 dither, OU variability, exact projection, frozen certificate (ρ̄, ᾱ) = (0.25, 0.15), Q limit per §A3.1, post-restoration reconnect delay at the event minute), with a droop (B1) row: **done** (A5 §10, §4.5 rows 2–3a). MV-rural ×2 (ii)/(iii) was re-run at the frozen certificate on the 874-vertex set (A5 §11; rows 5–6a); MV-rural (i) has only its G2 v1 value (row 4). urban-ii and comm-ii: A5 §9 (rows 11, 14).
+- **What a G2 ceiling is, and is not [D-017; mandatory in Methods and Limitations].** Each ceiling is the gap between the best of A5's **no-learning arms (B0, Chebyshev centre, lib_ML, IMM), one identifier design per feeder, untuned**, chosen after the run (favourable to admission), and the oracle bank U1. It is **not** a bound on what every possible learner could gain: a better-tuned or differently designed estimator changes the no-learning baseline, and the MV identifiers are weak (linear pseudo-measurement model, A5 §13 item 5), so the MV ceilings are generous. **The operative bound is the gap to the oracle:** in every K2 run the tuned comparator's measured gap to U1 (and to U2) is reported next to the K2 contrast (OC-13), and no learner claim may exceed it. U1 and U2 differ by ≤ 0.013 % J_nc on `case33bw` (A5 §10.2).
+- **Effect of the frozen controller on the ceilings [D-017 disclosure; mandatory in Results].** ρ̄ = 0.25 was set on certificate grounds (A5 §7.7: it certifies the covering neighbourhood and contracts within W; ρ̄ 0.15 does neither). A larger ρ̄ makes the closed loop less sensitive to model error, so it can lower the value ceilings. Under identical K2 run conditions (A5 §10.2; ρ̄ 0.15 / ᾱ 0.10 is L2-certified only, 1 seed in 33-iii):
+
+| Unit | ρ̄ 0.25 (frozen) | ρ̄ 0.15 (sensitivity) | Verdict changes? |
+|---|---|---|---|
+| 33-ii family (K0 unit) | 0.188 [0.029, 0.473] | 0.282 [0.047, 0.543] | No: mean < 0.5 at both. The upper CI crosses the floor at ρ̄ 0.15, so N-V holds only at the frozen ρ̄. |
+| 33-ii-T5 (exploratory) | 0.524 [0.373, 0.713] | **0.767 [0.539, 1.046]: above the floor, lower CI included** | Not for F1: T5 is outside F1 because of post-hoc selection, whatever ρ̄. Reported. |
+| 33-iii | 0.065 [0.042, 0.090] | 0.031 [0.009, 0.057] | No; here the frozen ρ̄ gives the **higher** ceiling |
+| G2-HO | 0.088 [0.049, 0.137] | 0.059 [0.017, 0.108] | No; frozen ρ̄ higher |
+| MV-rural (iii) | 0.389 [0.236, 0.567] | not run (v1 at (0.1, 0.1), uncertified: 0.288) | No: N-I either way |
+
+  So the frozen ρ̄ **lowers** the 33-ii ceilings (family by 0.09, T5 by 0.24 % J_nc) but **raises** those of 33-iii and G2-HO, and on MV-rural (iii) the K2-condition value exceeds the v1 value. The eligibility verdict (0 of 15) is the same at both ρ̄; the null does not hinge on the choice of ρ̄. The exploratory T5 contrast and the 33-ii family upper CI do depend on it, and this is stated where they are reported. Gate 3 should confirm from the A5 record that ρ̄ = 0.25 was fixed (A5 §7.7) before the K2-condition G2 values (A5 §10) existed (§A17 B-7).
 
 ### A10.2 K2 (value of the NL design point) — endpoints, win, tie, eligibility [RULED: R2 items 1–5]
 Changes from v0.1 were made **before any learner run**, justified only by the no-learning G2 results, so they are not outcome hacking; they are logged as such (R2).
 
-1. **Endpoints:** (a) excess cost over U1 — J_post in 33-iii and MV-mix event windows; J_exc in W in 33-ii; J_exc in 33-i and MV-mix background. (b) **VM as a non-inferiority (safety) endpoint** in every cell whose G2 VM ceiling is < 1 VM per event/revisit (all `case33bw` cells; **MV-rural: VM ceiling 0, max 1 per window, although controlled VM is non-zero and Q-capacity-limited, identical across estimators** (A5 §8.2), so NI applies there too; urban-ii per [SLOT-A5-8]). **Criterion:** the upper 95 % CI of ΔVM (arm − B0) ≤ +1 VM per event/revisit. A VM **reduction** of ≥ 1 is required for "win" only in cells whose VM ceiling is ≥ 1.
-2. **Win** (per cell, Holm family F1): relative reduction of the comparator's excess cost over U1 ≥ **Δ_K2 = 15 %** **and** absolute reduction ≥ **0.5 % of J_nc** (cell mean per window), 95 % CI excluding 0 in favour of N3, **and** VM non-inferior. Δ_K2 and the floor are **not** lowered (A5 §4.4).
-3. **Tie** (TOST, Holm family F2): equivalence margin **= max(±Δ_K2/2 of the comparator's excess cost, ±0.25 % of J_nc)**, significance level α_sig = 0.05 per side (90 % CI inside the margin). Reason: in 33-ii the comparator's excess is ≈ 0.31 % J_nc, so a purely relative ±7.5 % margin would be ±0.023 % J_nc and equivalence would be undemonstrable by construction (R2).
-4. **Eligibility for an NL-positive outcome = K0-active ∧ KR-2 mean ceiling ≥ 0.5 % J_nc** (mean, because K2 tests a mean; p90 reported), the ceiling judged on schedule draws disjoint from the K2 runs. **[RULED: D-015 Q-2, insert]** "The eligibility unit is the set of K0-identifiable configurations of the family, fixed by G1 before any G2 value. 33-ii-T5 was selected after its G2 value was known (G2 v1); it is reported as a pre-specified exploratory contrast (OC-3) outside F1. Any positive result there is labelled exploratory and needs replication." Units: 33-ii = the family (all 5 configurations K0-identifiable; mean 0.31 % < floor → not eligible); 33-iii = f31 c35 only (≈ 0.35 % < floor → not eligible); urban-ii = the ring-288 windows [SLOT-A5-8]; MV-rural, semiurb, comm: no K0-identifiable configuration. **Eligible cells now: none.** In a non-eligible cell the only admissible confirmatory outcomes are tie, lose or inconclusive (KR-2 overlay, §A11).
-5. **Comparator:** the best **non-oracle** arm in the cell's information set **among all arms, flagged or not** (R4.1), chosen on the **tuning draws** by the primary endpoint and frozen before evaluation; the test-set rank is also reported (A9 §3.3). In every `case33bw` cell and MV-mix the comparator is **label-free** (labels are unobservable to the local controller, §A4.2): **B7 (L = 0) and B8 are mandatory reference rows, never comparators.** Expected comparator in 33-ii-T5 and urban-ii: B6 or B5. Any positive T5 result (exploratory) or urban-ii win (confirmatory, only if admitted) must be worded "for a controller without a topology channel" and reported next to the B7 gap (FR §6.2: no claim on operator-known labels without the labelled bank).
+1. **Endpoints:** (a) excess cost over U1 — J_post in 33-iii and MV-mix event windows; J_exc in W in 33-ii; J_exc in 33-i and MV-mix background. (b) **VM as a non-inferiority (safety) endpoint** in every cell whose G2 VM ceiling is < 1 VM per event/revisit (all `case33bw` cells; **MV-rural: VM ceiling 0, max 1 per window, although controlled VM is non-zero and Q-capacity-limited, identical across estimators** (A5 §8.2; confirmed at the frozen certificate: VM ceiling 0, controlled VM 3.63 per (iii) window, Q-limited, A5 §11.2), so NI applies there too). **Criterion:** the upper 95 % CI of ΔVM (arm − B0) ≤ +1 VM per event/revisit. A VM **reduction** of ≥ 1 is required for "win" only in cells whose VM ceiling is ≥ 1.
+2. **Win** (per cell, Holm family F1; **F1 is empty under D-017, so no win test is run**; the definition is kept because it defines the "exceeds prediction" pattern of item 9): relative reduction of the comparator's excess cost over U1 ≥ **Δ_K2 = 15 %** **and** absolute reduction ≥ **0.5 % of J_nc** (cell mean per window), 95 % CI excluding 0 in favour of N3, **and** VM non-inferior. Δ_K2 and the floor are **not** lowered (A5 §4.4).
+3. **Tie** (TOST, Holm family F2): equivalence margin **= max(±Δ_K2/2 of the comparator's excess cost, ±0.25 % of J_nc)**, significance level α_sig = 0.05 per side (90 % CI inside the margin). Reason: in 33-ii the comparator's excess was ≈ 0.31 % J_nc (G2 v1; 0.19 % at the frozen controller), so a purely relative ±7.5 % margin would be ±0.023 % J_nc and equivalence would be undemonstrable by construction (R2). **At the frozen values the absolute arm ±0.25 % J_nc binds in every K2 cell** (7.5 % of any measured ceiling is ≤ 0.06 % J_nc). Because the 33-ii family (0.188 %) and 33-iii (0.065 %) ceilings are themselves below 0.25 %, the upper ("N3 better") side of the TOST is nearly guaranteed there; **the informative side is harm** (N3 worse than the comparator by more than 0.25 %), and this is stated with the result. On MV-mix (iii) windows (ceiling 0.389 %) both sides are informative.
+4. **Eligibility for an NL-positive outcome = K0-active ∧ KR-2 mean ceiling ≥ 0.5 % J_nc** (mean, because K2 tests a mean; p90 reported), the ceiling judged on schedule draws disjoint from the K2 runs. **[RULED: D-015 Q-2, insert]** "The eligibility unit is the set of K0-identifiable configurations of the family, fixed by G1 before any G2 value. 33-ii-T5 was selected after its G2 value was known (G2 v1); it is reported as a pre-specified exploratory contrast (OC-3) outside F1. Any positive result there is labelled exploratory and needs replication." Units and frozen values (D-017): 33-ii = the family (all 5 configurations K0-identifiable; 0.188 % → not eligible, N-V); 33-iii = f31 c35 (G2 v1 ≈ 0.35 %; family at the frozen controller 0.065 % → not eligible, N-V); urban-ii = the ring-288 windows (−0.002 % → not admitted, N-V); MV-rural, semiurb, comm: no K0-identifiable configuration (N-I; MV-rural (iii) value not excluded). **Eligible cells: none (0 of 15).** In a non-eligible cell the only admissible confirmatory outcomes are tie, lose or inconclusive (KR-2 overlay, §A11).
+5. **Comparator:** the best **non-oracle** arm in the cell's information set **among all arms, flagged or not** (R4.1), chosen on the **tuning draws** by the primary endpoint and frozen before evaluation; the test-set rank is also reported (A9 §3.3). In every `case33bw` cell and MV-mix the comparator is **label-free** (labels are unobservable to the local controller, §A4.2): **B7 (L = 0) and B8 are mandatory reference rows, never comparators.** Expected comparator in 33-ii-T5: B6 or B5. Any positive T5 result (exploratory) must be worded "for a controller without a topology channel" and reported next to the B7 gap (FR §6.2: no claim on operator-known labels without the labelled bank).
 6. **Lose:** the CI of (a) excludes 0 against N3, or VM non-inferiority fails.
 7. **Inconclusive:** none of the above, or the two 5-draw procedures disagree (§A8.4). Reported as such, never as a tie.
 8. **Mechanism credit (KR-3; 33-ii only):** M1 credited only if the CIs of (N1 − N0) and (N3 − N2) both exclude 0 in favour; M2 likewise with (N2 − N0) and (N3 − N1). Otherwise the mechanism is not claimed.
+9. **"Exceeds prediction" in a non-eligible cell [PROPOSED, A1 v2.2; follows from F1 = ∅]:** if N3 meets the item-2 win pattern in any cell, it is reported as an **unexpected, exploratory** finding (unadjusted CI, never "confirmatory", never "win"), with its G2 ceiling and the comparator's gap to U1 beside it. It triggers, in order, the reduced-arm escalation (if the cell ran set R) and the KR-4 leakage/budget audit, before any wording is chosen. In a 33-ii or 33-iii cell an N3 gain above the measured comparator-to-U1 gap is treated as a defect until the audit clears it.
 
 ### A10.3 Statistical procedure
 - **Unit:** one closed-loop one-year run = (cell, evaluation draw, seed); per-run metrics aggregated over events/entries.
 - **Paired difference:** Δ = m(arm) − m(comparator) on the same CRN triple; relative effects as the ratio of means.
 - **CIs:** per §A8.4 (hierarchical bootstrap + draw-level t in 5-draw cells; stratified, conditional bootstrap in 3-draw cells); BCa as a sensitivity check.
 - **Multiplicity (Holm), families fixed now:**
-  - **F1** = K2 win tests in **confirmatory admitted cells only**, Holm across them [RULED: D-015]. Currently **empty**; urban-ii (OC-14) joins F1 only if admitted by §A4.4. 33-ii-T5 (OC-3) is **not** in F1.
+  - **F1** = K2 win tests in **confirmatory admitted cells only**, Holm across them [RULED: D-015]. **Empty (D-017): 0 of 15 cells eligible; urban-ii not admitted.** No confirmatory test of a learning win is run. 33-ii-T5 (OC-3) is **not** in F1.
   - **E** = pre-specified exploratory contrasts, reported with unadjusted 95 % CIs, never called confirmatory: OC-3 (33-ii-T5). [PROPOSED label "E"; D-015 names no family]
-  - **F2** = equivalence (TOST) tests in every cell where a tie is predicted, **and** the VM non-inferiority tests [PROPOSED: NI tests placed in F2; R2 does not name their family];
+  - **F2** = equivalence (TOST) tests in every cell where a tie is predicted, **and** the VM non-inferiority tests [PROPOSED: NI tests placed in F2; R2 does not name their family]. **F2 is the primary confirmatory family of this study** (confirmatory null, D-016 d, D-017): OC-1, OC-2, OC-6, OC-8 (TOST) and OC-9 (VM NI) per cell, Holm across F2;
   - **F3** = mechanism ablations (4 contrasts, 33-ii);
   - **F4** = classical value-of-information contrasts (OC-11) (R2).
   - G2 ceilings and descriptive comparisons (OC-7, OC-13) are not tested.
 - **Reporting rule [RULED: D-015, insert]:** "Cells were admitted by pre-registered gates; results are reported for all 15 cells; an admitted-cell result is conditional on the gate and is not evidence about unscreened feeders." Every K2 result carries its denominator (cells screened; configurations the result rests on).
 - **Missing or failed runs:** solver non-convergence or a crash is counted and reported per arm; re-executed once with the same seed; never silently dropped; never outlier-trimmed. CERT_BREACH runs are reported (KR-5).
 
-### A10.4 Power and minimum detectable effect
-- The MDE at 10 seeds × 5 draws (33-ii, 33-iii) and 10 × 3 (33-i, MV-mix) depends on the run-to-run variance of J_post, J_exc and VM: **[SLOT-A5-5: run-to-run variance from G2 replicates]**.
-- Rule: if, for a cell, the MDE exceeds the tie margin of §A10.2 item 3, equivalence cannot be shown and "inconclusive" is the reported outcome for that cell, stated in advance.
+### A10.4 Power and minimum detectable effect [FACT: A5 §10.4 variances; ANALYSIS: A1 v2.2 margin check]
+**Inputs (A5 §10.4, from G2 replicates, 80 % power, two-sided 5 %):** SE² = s_b²/N_w + s_w²/(N_w·n_seed), s_b = between-window SD of the IMM excess, s_w = paired IMM − B0 seed SD (proxy for an arm contrast), N_w = distinct event or switch windows.
+
+**Correction to one A5 assumption.** A5 gave 33-iii two cases: events shared across seeds (60 windows) or drawn per seed (600 windows, "A1 §A8.2: the seed fixes the event process"). §A8.2 keys the schedule stream on (feeder, cell, draw), **not** on the seed, so events are **shared across seeds within a draw**. The 60-window case applies; the 600-window case does not.
+
+**Check against the §A10.2 tie margin (±0.25 % J_nc, binding in every cell).** TOST at α_sig = 0.05 per side has 80 % power at a true difference of 0 when margin ≥ (z₀.₉₅ + z₀.₉₀)·SE = 2.93·SE (normal), or ≥ (t₀.₉₅,₄ + t₀.₉₀,₄)·SE = 3.67·SE for the draw-level t-interval with 5 draws (§A8.4 requires both procedures to agree). Required margin = factor × SE:
+
+| Cell | Variance source | N_w | SE | A5 MDE (2.80·SE) | TOST needs (normal / t, df 4) | vs ±0.25 | Verdict |
+|---|---|---|---|---|---|---|---|
+| 33-ii-T5 (E) | measured (T5, 5 seeds) | 24 × 5 = 120 | 0.041 | 0.12 | 0.12 / 0.15 | below | adequately powered |
+| 33-ii family | **proxy:** T5 SDs on all windows (T1–T4 ceilings are smaller) | 120 × 5 = 600 | 0.018 | 0.05 | 0.05 / 0.07 | below | adequately powered, if the proxy holds |
+| 33-iii | measured (2 seeds) | 12 × 5 = 60 (shared events) | 0.030 | 0.08 | 0.09 / 0.11 | below | adequately powered |
+| 33-i | **not measured** (no G2 replicates for (i)) | 3 draws, whole-year J_exc | — | — | — | unknown | **unverified**; the §A10.4 rule decides at analysis |
+| MV-mix, (iii) event windows | **not measured on MV-rural** (A5 §11 ran 1 seed); urban / comm proxies s_b = 0.769 / 1.775, s_w = 0.153 / 0.090 | 12 × 3 = 36 (§A4.3 MV-mix process) | 0.128 / 0.296 | 0.36 / 0.83 | 0.38 / 0.87 | **above** | **TOST likely underpowered**: ≥ 81 / ≥ 431 windows would be needed |
+| MV-mix, (ii) switch windows | not measured | 7 × 24 × 3 | — | — | — | unknown | unverified |
+
+**Caveats.** The draw-level t-interval also carries the between-draw schedule effect s_u, which G2 did not measure (FR R5 used s_u = 1.0 for coverage only); the t column is therefore optimistic in 33-ii and 33-iii. The 33-ii family row rests on a proxy. Paired seed SDs are IMM − B0, not N3 − comparator.
+
+**Rule (stated in advance):** if, for a cell, the realised (post hoc, from the evaluation runs) required margin exceeds ±0.25 % J_nc, equivalence cannot be shown and **"inconclusive"** is the reported outcome for that cell, never "tie". **Expected in advance: MV-mix event windows may end "inconclusive"**; the paper says so, and the MV-mix null then rests on N-I (G1), not on TOST. The 7-day checkpoint prints timing only, so it cannot inform this check; nothing is added after the freeze. Before the freeze FR may choose (§A17 B-8): accept a possibly inconclusive MV-mix TOST, or raise the MV-mix event count (cost through the ladder).
 
 ## A11. Outcome table with predicted outcomes (written before any K2 run) [RULED: R2, verbatim content; H column and basis status added]
 
-Prediction codes (rows OC-1…OC-14; OC-14 conditional): **W** win, **T** tie (TOST, §A10.2 margin), **L** lose, NI non-inferior. Comparator = best non-oracle, label-free arm in the cell's arm set, chosen on tuning draws (§A10.2 item 5), unless named.
+Prediction codes (rows OC-1…OC-13; **OC-14 deleted**, urban-ii not admitted): **W** win, **T** tie (TOST, §A10.2 margin), **L** lose, NI non-inferior. Null reason per §A4.5: **N-V** no value to gain; **N-I** value may exist but is not identifiable. Comparator = best non-oracle, label-free arm in the cell's arm set, chosen on tuning draws (§A10.2 item 5), unless named.
 
 | OC | H | Cell | Contrast | Endpoint | Predicted | Basis (G2 v1 unless stated) |
 |---|---|---|---|---|---|---|
-| 1 | H3 | 33-i | every learner vs B0 and vs best Tier-1 | J_exc (TOST) | T | scale-type; ceiling −0.02 % |
-| 2 | H4 | 33-ii (all windows) | N3 vs best label-free Tier-1 | J_exc in W | T | ceiling 0.31 % < floor |
-| 3 | H5 | 33-ii, T5 windows — **exploratory (E), outside F1** (D-015) | N3 vs best label-free Tier-1 (B7, B8 as reference rows) | J_exc in W; VM NI | **T written**; a positive result is reported as exploratory only and needs replication | T5 chosen after its G2 value (0.93 %, G2 v1) was known; re-run [SLOT-A5-3] |
+| 1 | H3 | 33-i | every learner vs B0 and vs best Tier-1 | J_exc (TOST) | T (N-I) | scale-type, K0 0.27; ceiling −0.02 % (G2 v1); TOST power unverified (§A10.4) |
+| 2 | H4 | 33-ii (all windows) | N3 vs best label-free Tier-1 | J_exc in W | T (N-V) | K2-condition ceiling 0.188 % [0.029, 0.473] < floor (A5 §10.2) |
+| 3 | H5 | 33-ii, T5 windows — **exploratory (E), outside F1** (D-015) | N3 vs best label-free Tier-1 (B7, B8 as reference rows) | J_exc in W; VM NI | **T written**; a positive result is reported as exploratory only and needs replication | T5 chosen after its G2 value (0.93 %, G2 v1) was known; K2-condition 0.524 % [0.373, 0.713] (ρ̄ 0.15: 0.767 %); a W needs N3 within 0.02 % of U1 |
 | 4 | H4 | 33-ii | N1 vs B5 (KR-4) | J_exc | T or L; W → leakage/budget audit before any claim | library sufficiency (86 % of topology value captured) |
 | 5 | — (KR-3) | 33-ii | M1: N1−N0, N3−N2; M2: N2−N0, N3−N1 | J_exc in W | no mechanism credited | KR-3 |
-| 6 | H10 | 33-iii | N3 vs best label-free Tier-1 (its arm set) | J_post; VM NI | T | KR-1 triggered; ceiling 0.16 % [0.12, 0.20]; re-run **[SLOT-A5-3]** |
-| 7 | H10 | 33-iii | B8(30 min), B8(∞) vs B7 | J_post | descriptive (value of a prompt label) | 30-min delay costs 0.15 % |
-| 8 | H6 | MV-mix | N3 vs best Tier-1 in R, per tagged family window | J_exc / J_post | T | G1 fail (K0 inactive); MV-rural G2 family means 0.000 / −0.002 / 0.288 % (A5 §8.2; G2 v1 conditions, uncertified controller) |
-| 9 | H1(b) | all | every certified arm vs B0 | VM (NI, +1 VM) | holds | G2: VM ceiling 0 on `case33bw` and MV-rural (MV-rural controlled VM non-zero but estimator-independent, A5 §8.2) |
-| 10 | H1(a) | all | every projected arm | n_br | 0 | Prop. CERT on the sampled envelope with the measured margin (§A5); `case33bw` closed-loop δ_out [SLOT-A5-6]; MV-rural not certified until [SLOT-A5-7] |
-| 11 | H11 | 33-ii, 33-iii, 33-i | classical value of information: B6 − B0, B7 − B0, B0 − B1 (OFO vs droop) | J_exc, VM | B6/B7 W vs B0 in 33-ii (≈ 2 % J_nc); B0 W vs B1 | A5 step 2; droop G2 row **[SLOT-A5-3]**. Separate Holm family F4. |
+| 6 | H10 | 33-iii | N3 vs best label-free Tier-1 (its arm set) | J_post; VM NI | T (N-V) | KR-1 triggered; K2-condition ceiling 0.065 % [0.042, 0.090] (G2 v1 0.16 %) |
+| 7 | H10 | 33-iii | B8(30 min), B8(∞) vs B7 | J_post | descriptive (value of a prompt label) | 30-min delay costs 0.17 % [0.09, 0.25] (A5 §10.2) |
+| 8 | H6 | MV-mix | N3 vs best Tier-1 in R, per tagged family window | J_exc / J_post | T (**N-I**; not N-V in (iii)) | G1 fail (0/89); K2-condition ceilings (ii) 0.027 % [−0.002, 0.064], **(iii) 0.389 % [0.236, 0.567], value not excluded** (A5 §11.2); (i) 0.000 % (G2 v1). Post hoc ≥ 0.28 subset 0.737 %, descriptive only. TOST likely underpowered on event windows (§A10.4) |
+| 9 | H1(b) | all | every certified arm vs B0 | VM (NI, +1 VM) | holds | K2-condition G2: ΔVM ceiling 0 in every cell except 33-iii (0.003 per window, max 2); MV-rural controlled VM non-zero (3.63 per (iii) window) but estimator-independent (A5 §10.2, §11.2) |
+| 10 | H1(a) | all | every projected arm | n_br | 0 | Prop. CERT on the sampled envelope with the measured margin (§A5); `case33bw` closed-loop-year δ_out max 0.0125 (A5 §7.8); MV-rural ×2 certified on 874 vertices (A5 §8.4) |
+| 11 | H11 | 33-ii, 33-iii, 33-i | classical value of information: B6 − B0, B7 − B0, B0 − B1 (OFO vs droop) | J_exc, VM | B6/B7 W vs B0 in 33-ii (≈ 2 % J_nc); B0 W vs B1 | A5 §10.2: B0 − IMM 1.55 % [0.29, 3.41] (33-ii); droop_ref − B0 +44 to +46 % (untuned droop). Separate Holm family F4. |
 | 12 | H7 | settled droop loop | exploration-free LS slope | −1/k_q | reproduces −1/k_q | FR §2.3(b), Forssell–Ljung instance |
 | 13 | H2 | all | G2 ceilings (U1/U2 vs best no-learning; library vs nominal) | mean, p90, VM | reported, not tested | FR1-6 |
-| 14 | H12 | **urban-ii, ring-288 windows (only if admitted)** | N3 vs best label-free Tier-1 of R (B7 reference row) | J_exc in W; VM NI | T | K0 ratio 3.26 on 1 of 11 configurations; G2 [SLOT-A5-8]; F1 if admitted |
+| ~~14~~ | ~~H12~~ | ~~urban-ii~~ | **Deleted (D-017):** urban-ii not admitted (ring 288 −0.002 % [−0.225, 0.173], N-V). Row kept as the record required by v2.1. | — | — | — |
 
-**KR-2 overlay (kept from v0.1):** any cell or sub-cell whose G2 ceiling, as re-run under the K2 conditions, is below Δ_K2 and the floor becomes predicted-null automatically, whatever is written above. Under D-015 no `case33bw` cell is eligible; if urban-ii is not admitted, **F1 is empty** and the abstract states that **no screened cell (0 of 15) was eligible for a confirmatory NL win**, and that the one exploratory contrast (33-ii-T5) was selected post hoc.
+**KR-2 overlay (kept from v0.1):** any cell or sub-cell whose G2 ceiling, as re-run under the K2 conditions, is below Δ_K2 and the floor becomes predicted-null automatically, whatever is written above. **Applied (D-017): no cell is eligible and F1 is empty.** The abstract states that **no screened cell (0 of 15) was eligible for a confirmatory learning win**, gives the reason per cell group (N-V for the three K0-active cells; N-I for the twelve K0-inactive cells, with MV-rural restoration as the one cell whose value is not excluded), and says that the one exploratory contrast (33-ii-T5) was selected post hoc.
 
-**Cells admitted by §A4.4** (G-screen, G2-HO) enter by rule at the freeze, each with predicted outcome T, set R and 3 draws. Only candidate now: urban-ii (OC-14). If none is admitted, OC-14 is deleted and this sentence records that.
+**Cells admitted by §A4.4** (G-screen, G2-HO): **none.** urban-ii was not admitted (OC-14 deleted, as v2.1 required); G2-HO is a reported G2 row (0.088 %). The G2-HO row is re-run with the frozen seed at the freeze (§A4.4); if it then reached ≥ 0.5 % J_nc it would enter by rule as a 33-iii sub-cell with predicted T, set R, 5 draws [PROPOSED: v2.1 said 3; 33-iii and D-016's logic give 5], the amendment logged before any K2 run.
 
 ## A12. Kill / redirect rules (FR §5, with status)
 
 | ID | Trigger | Action | Status on 2026-12-22 |
 |---|---|---|---|
 | KR-1 | G1 fails for family (iii), or no citable premise for label latency to the local controller | No resilience/reconfiguration/restoration wording in title, abstract, keywords or claims; report the failure | **Triggered (FR interim R1, 2026-12-19; D-013).** Family (iii) runs as predicted-null cell 33-iii; no resilience wording in title/abstract/keywords/claims. |
-| KR-2 | G2 ceiling below Δ_K2 and the floor in a cell | Cell runs as predicted-null; ceiling reported | **Applied:** 33-i, 33-ii (family unit), 33-iii (unit f31 c35) predicted null (G2 v1; re-run [SLOT-A5-3]); MV-mix predicted null (A5 §8.2; K0 inactive in any case); 33-ii-T5 exploratory (D-015); urban-ii pending [SLOT-A5-8]. |
+| KR-2 | G2 ceiling below Δ_K2 and the floor in a cell | Cell runs as predicted-null; ceiling reported | **Applied to every cell (D-017):** 33-i (N-I), 33-ii family 0.188 % (N-V), 33-iii 0.065 % (N-V), MV-mix (N-I; (iii) 0.389 %, value not excluded), urban-ii −0.002 % (N-V, not admitted), comm-ii 0.122 % (non-admitting); 33-ii-T5 exploratory (D-015). **F1 empty.** |
 | KR-3 | N3 loses to or ties the best Tier-1 twin in every pre-registered cell | NL contribution killed; Tier 2 cannot rescue it; null reported with TOST; mechanism credited only by ablation CI | Pre-registered (OC-5); testable after freeze |
 | KR-4 | M1 on library-modelled regimes | Predicted null vs Xu-style identifier; a win triggers a leakage/budget audit first | Pre-registered (OC-4) |
-| KR-5 | Sustained oscillation or certificate breach in a projected learner | Stop and audit; every violation by the certified architecture reported, never filtered | Pre-registered (P6, OC-10); `case33bw` certificate frozen at (0.25, 0.15) on the sampled envelope (§A5); [SLOT-A5-6], [SLOT-A5-7] open |
-| KR-6 | Time box | G1 + G2 by **2027-02-12**; freeze (SHA-256 in DECISION_LOG) by **2027-02-26**; core matrix ≤ 150 CPU-h by **2027-04-30** (IEEE-123 only if this holds); draft **2027-05-31**; audit/QA/FR **2027-06-25**, then HOD; SI deadline **2027-07-15** | G1 done (A7, 2026-12-18); `case33bw` certificate re-derived and MV-rural G2 done (A5 §7–§8, 2026-12-22); G-screen G1 done (A7, 2026-12-22); still running: K2-condition re-run, closed-loop δ_out, MV-rural certificate, urban-ii/comm-ii G2, G2-HO (A5); all due 2027-02-12 |
+| KR-5 | Sustained oscillation or certificate breach in a projected learner | Stop and audit; every violation by the certified architecture reported, never filtered | Pre-registered (P6, OC-10). Certificates frozen at (0.25, 0.15): `case33bw` (613 vertices; closed-loop year inside the certified region) and MV-rural ×2 (874 vertices) (A5 §7.8, §8.4; D-017). |
+| KR-6 | Time box | G1 + G2 by **2027-02-12**; freeze (SHA-256 in DECISION_LOG) by **2027-02-26**; core matrix ≤ 150 CPU-h by **2027-04-30** (IEEE-123 only if this holds); draft **2027-05-31**; audit/QA/FR **2027-06-25**, then HOD; SI deadline **2027-07-15** | **G1 and G2 complete on 2026-12-22**, inside the time box (A7 G1, G-screen; A5 §7–§13). Remaining before the freeze: Gate 3, implementation, 7-day timing checkpoint (§A17 order of work). |
 
-Not a kill: a null K2. The direction fails (back to Phase 1) only if AC truth cannot be validated or the core matrix cannot run within ≤ 150 CPU-h plus the workstation.
+Not a kill: a null K2, nor an empty F1 (D-016 d). The direction fails (back to Phase 1) only if AC truth cannot be validated or the core matrix cannot run within ≤ 150 CPU-h plus the workstation.
 
 ## A13. Frozen figure and table set [FACT: A9 §3–§4 adopted, with the edits below]
 
 A9's 10 main figures, 7 main tables and supplementary items are adopted by ID, purpose, data source, axes, comparators and reference lines. Edits required by R1–R5 (for A9 to apply in its plan):
-1. Cells are **33-i, 33-ii (with 33-ii-T5 sub-rows marked "exploratory, post hoc"), 33-iii, MV-mix**, plus **urban-ii only if admitted** (not MV-i/ii/iii); outcome rows **OC-1…OC-14**. In **Fig. 6 and Tab. 7, OC-3 is drawn in a separate "exploratory" block** (open markers, no Holm adjustment, caption: "selected after its G2 value was known; needs replication"); confirmatory rows (F1) are shown only for admitted cells [RULED: D-015 Q-2].
+1. Cells are **33-i, 33-ii (with 33-ii-T5 sub-rows marked "exploratory, post hoc"), 33-iii, MV-mix** (not MV-i/ii/iii); urban-ii was not admitted; outcome rows **OC-1…OC-13**. Every cell row carries its null reason (N-V / N-I). In **Fig. 6 and Tab. 7, OC-3 is drawn in a separate "exploratory" block** (open markers, no Holm adjustment, caption: "selected after its G2 value was known; needs replication"); there are **no F1 rows** (F1 empty, D-017); the confirmatory panel is the TOST/NI panel (F2) [RULED: D-015 Q-2].
 2. **Fig. 6:** the TOST band is the §A10.2 margin, max(±Δ_K2/2 relative, ±0.25 % J_nc), drawn in % J_nc; the VM side panel shows the **+1 VM non-inferiority line**, not a win threshold.
-3. **Fig. 5 / Tab. 3:** carry **all 15 feeder × family cells** (§A4.5) with K0 ratio, G2 where computed and admission status, near-threshold cells flagged (33-iii, comm-ii), plus the G2-HO row; hatch predicted-null cells (KR-2) [RULED: D-015].
+3. **Fig. 5 / Tab. 3:** carry **all 15 feeder × family cells** (§A4.5) with K0 ratio, G2 [95 % CI] where computed, **null reason (N-V / N-I)** and admission status, near-threshold cells flagged (33-iii, comm-ii), MV-rural (iii) flagged "value not excluded", plus the G2-HO row and the post hoc MV-rural ≥ 0.28 row marked "descriptive, post hoc"; a ρ̄-sensitivity column (ρ̄ 0.15) for the `case33bw` rows (§A10.1); hatch predicted-null cells (KR-2) [RULED: D-015].
 4. **Main-text 8** = B0, B1, B2, B5, B6, B9, B10, N3; references U1 and B7 (R4). A9's list (B4 in place of B9; U2 as a reference) is superseded.
 5. **Fig. 8** uses secondary item 1 (unprojected B2 and N3, 33-ii, draws 0–2); if not run, A9 §6.3's fallback applies.
-6. **Abstract template (A9 §6.1):** must state that every cell was predicted null or tie from the G2 ceilings **before any learner ran** (R2), carry no resilience wording (R1), and include the D-015 sentence "Cells were admitted by pre-registered gates; results are reported for all 15 cells; an admitted-cell result is conditional on the gate and is not evidence about unscreened feeders." The positive variant (A9 §6.2) may be used **only** for a confirmatory admitted cell, never for 33-ii-T5. The certificate sentence reads "stability certified on a sampled operating envelope", never "for all operating points". Keyword slot 10 = "PV-rich distribution networks" (KR-1 triggered).
+6. **Abstract template (A9 §6.1, replaced by the confirmatory-null template below) [D-017; I-043; R1, R2, D-015].** Only the null variant exists; **A9's positive variant (§6.2) is withdrawn** because F1 is empty. Bracketed items are filled from the K2 results; nothing else may change without an amendment.
+   > "We report a pre-registered, gated benchmark of adaptive sensitivity estimators feeding one fixed, learner-independent projected online-feedback-optimisation Volt/VAR controller, stability-certified on a sampled operating envelope, in PV-rich distribution networks. Before any learner ran, an identifiability gate and a value-of-information gate were computed for 15 feeder × regime-family cells. **No cell was eligible for a confirmatory learning win.** In the three cells where a regime change was identifiable, perfect sensitivity knowledge was worth at most 0.19 % of the no-control cost per cell (95 % CI upper limit 0.47 %) over a no-learning identifier, so there was little value to gain. In the other twelve cells the change was not identifiable within the declared data budget. In one of these, post-fault restoration on the rural feeder, the value of perfect knowledge (0.39 %, CI to 0.57 %) could not be shown to be negligible: there, learning was limited by identifiability, not by a lack of value. The study is therefore confirmatory for the null: across [n] cells and [N] closed-loop years, [the NL design point and its classical twins were equivalent to the best no-learning or classical estimator within ±0.25 % of the no-control cost / result per cell], violation-minutes were [non-inferior] to the nominal model, and [mechanism ablation result]. Classical information mattered: [the certified controller reduced cost by [x] % against tuned droop; a topology-aware identifier reduced it by [y] % against the nominal model]. One exploratory comparison, on a sub-cell selected after its value (0.52 %) was known, [result; needs replication]. Cells were admitted by pre-registered gates; results are reported for all 15 cells; an admitted-cell result is conditional on the gate and is not evidence about unscreened feeders."
+   - **Mandatory:** the two reasons for a null are named separately; **no blanket wording** ("learning adds nothing", "no value in learning", "AI cannot help") anywhere in the paper. The value figures are A5's untuned-identifier ceilings (§A10.1) and are described as such in Methods. The ρ̄ sensitivity (§A10.1) is in Results.
+   - Carries no resilience wording (R1). The certificate sentence reads "stability certified on a sampled operating envelope", never "for all operating points". Keyword slot 10 = "PV-rich distribution networks" (KR-1 triggered). If a pre-registration DOI exists (§A17 C-6), the registration code is added.
 7. **Fig. 7 representative event** (result-blind rule): A9's 33-iii rule stands (33-iii is kept); a second panel for the first 33-ii-T5 entry in draw 0, seed 0 is [PROPOSED], labelled exploratory (it shows the largest topology change, chosen by regime distance, not by outcome).
 8. **SI "measurable improvements" table:** the resilience row reads "post-fault restoration cell: measured negative result", never "resilience".
 9. **Methods/Limitations text [RULED: D-015 Q-2, plain words]:** "The T5 sub-cell of the 33-bus topology family was singled out after its value ceiling was known. We therefore report it as a pre-specified exploratory comparison, not as a confirmatory test; any positive result there would need replication." Plus the A-3 disclosure (§A4.4) and the certificate scope list (§A5).
@@ -446,7 +483,7 @@ After freezing, any change is an **amendment**: dated, reasoned, logged in DECIS
 - **α = OFO step size** (ε in A5's reports); **α_sig = significance level** (0.05; A9 used α); **ε, ε_abs** = T_ε tolerances; **CPS** = compute per step (was κ); κ_t, ν_t = F_IV key and target (A6); h_c, c_k = memory query key and slot keys (A6).
 - k_q = droop slope; learning level ℓ with update period τ_ℓ, chunk length C_ℓ, step size η_ℓ, retention β_ℓ; K = number of memory slots in N1/N3 (A6; the number of learning levels is written in words).
 - Terms: OFO (not FO); SIL (never HIL); "stability-certified" (never "Safe"); "PV-rich" (not "inverter-dominated"); "update period" (never "frequency"); "regime label observable/unobservable (to whom, with source)".
-- IDs: cells 33-i / 33-ii / 33-ii-T5 (exploratory) / 33-iii / MV-mix / urban-ii (conditional) / comm-ii (reported row); Holm families F1–F4 and exploratory set E; outcome rows OC-n; tuning rows TP-n; topologies T1–T5; hypotheses H1–H12; arm sets F, R; figures/tables Fig. n / Tab. n / Fig. Sn / Tab. Sn; gates G1, G2, G-screen, G2-HO; kill rules KR-n. Full reconciliation in §A16.
+- IDs: cells 33-i / 33-ii / 33-ii-T5 (exploratory) / 33-iii / MV-mix / urban-ii (not admitted; reported row) / comm-ii (reported row); null reasons N-V (no value to gain) / N-I (value may exist, not identifiable); Holm families F1–F4 and exploratory set E; outcome rows OC-n; tuning rows TP-n; topologies T1–T5; hypotheses H1–H11 (H12 withdrawn); arm sets F, R; figures/tables Fig. n / Tab. n / Fig. Sn / Tab. Sn; gates G1, G2, G-screen, G2-HO; kill rules KR-n. Full reconciliation in §A16.
 
 ## A16. ID and symbol reconciliation across A5, A6, A8, A9 and A1 v0.1 [R3, R4; A10 §3 K1–K22]
 
@@ -465,8 +502,10 @@ After freezing, any change is an **amendment**: dated, reasoned, logged in DECIS
 | ID-7 | A1 v0.1 H5, A9 H-K2b | K2 test arm in (iii) = "NL M0+M2" (N2) | **N3** in every K2 contrast; N2 only in the ablation | A10 K10 |
 | ID-8 | A8 §4 | evaluation draw ids 0, 1, 2 | **0–4** in 33-ii, 33-iii; 0–2 in 33-i, MV-mix; tuning ≥ 1000 | R5 |
 | ID-9 | A8 `configs.py` | regime sets (i)–(iv) | **(i)–(iii)** | R4 |
-| ID-10 | A9 §2.1, A6 §5.4, A1 v0.1; A1 v2 (2026-12-22 first version) | "(iii) = the only NL-positive-possible cell"; then "33-ii-T5 = the only eligible sub-cell" | **No eligible cell; 33-ii-T5 = exploratory contrast (E)**; urban-ii pending; 33-iii predicted null | R1, R2, **D-015** |
+| ID-10 | A9 §2.1, A6 §5.4, A1 v0.1; A1 v2 (2026-12-22 first version) | "(iii) = the only NL-positive-possible cell"; then "33-ii-T5 = the only eligible sub-cell" | **No eligible cell (0 of 15); 33-ii-T5 = exploratory contrast (E)**; urban-ii not admitted; 33-iii predicted null; F1 empty | R1, R2, **D-015, D-017** |
 | ID-11 | A7 G-screen | cells semiurb/urban/comm (i)–(iii) | IDs **semiurb-i…comm-iii**; only **urban-ii** and **comm-ii** carry rows beyond Tab. 3 | D-015 |
+| ID-12 | A1 v2.1 | H12, OC-14 (urban-ii, conditional) | **withdrawn / deleted** (urban-ii not admitted) | D-017 |
+| ID-13 | A1 v2.1 "predicted null" (one reason) | — | **N-V** (no value to gain) / **N-I** (value may exist, not identifiable), per cell | I-043 |
 
 ### A16.2 Arms, sets and budgets
 
@@ -484,11 +523,11 @@ After freezing, any change is an **amendment**: dated, reasoned, logged in DECIS
 | R-A6-10 | A6 §7 | optional held-out-library condition | **G2-HO gate** (§A4.4) | R2 |
 | R-A6-11 | A6 §4.5 | "MFF-RLS" | "MFF-RLS (two-rate RLS, MFF family)" with A6's naming note | A6 §9 |
 | R-A8-1 | A8 C1 | F + 3 latencies = 20 arms | R + B7 + B8{30 min, ∞} = 13 arms | R4 |
-| R-A8-2 | A8 §7.2 | core 130.0 CPU-h | **124.9 CPU-h** | R4 |
+| R-A8-2 | A8 §7.2; FR R4 | core 130.0 → 124.9 CPU-h | **135.9 central / 167.1 conservative** (A8 §7.6, wolfe2; MV-mix and TP-2 carried) | R4; A8 §7.6 |
 | R-A8-3 | A8 S1/S2 order; `budget3_setupfix.txt` (reverse) | a_d first, probe second | unprojected B2/N3 → a_d = 0.20 → probe (A10 m-4 moot) | R4 |
 | R-A8-4 | A8 ladder step 3 | trials 30 → 20 | 32 → 16 (power of 2 for Sobol) | [PROPOSED] |
 | R-A8-5 | A8 `budget.py` | ±5 % check on FLOPs vs N3 | ±5 % check on n_float and n_write (MB) | R4.1 |
-| R-A8-6 | A8 §2 loop | projection "identity" by declaration for B5–B8, U1; 30-iteration FISTA proxy | exact Wolfe applied to every arm; scaled bank outputs ĉ·X_j can leave 𝓗 | R3; A10 M-9 |
+| R-A8-6 | A8 §2 loop | projection "identity" by declaration for B5–B8, U1; 30-iteration FISTA proxy | Wolfe applied to every arm (now **wolfe2**, §A5 item 1); scaled bank outputs ĉ·X_j can leave 𝓗 | R3; A10 M-9; D-017 |
 | R-A8-7 | A8 C5 | U2 every tick | U2 every 15 ticks in MV-mix (ladder step 2, pre-applied) | R4 |
 | R-A9-1 | A9 §3.1 | main-8 B0, B1, B2, B4, B5, B6, B10, N3; refs U1, U2, B7 | **B0, B1, B2, B5, B6, B9, B10, N3; refs U1, B7** (A1 v0.1's list also superseded) | R4 |
 
@@ -504,10 +543,10 @@ After freezing, any change is an **amendment**: dated, reasoned, logged in DECIS
 | S-6 | A9 §7.3 (K = number of learning levels); A6 (K = slots) | two uses | **K = number of memory slots** (A6, budget-fixed); number of learning levels written in words | [PROPOSED] |
 | S-7 | A5 (S_i vertex sensitivities); A6 (X_v); A9 (X_j) | three names | **X_v** = vertex v ∈ 𝒱; **X_j** = regime j; S_i = inverter rating only | [PROPOSED] |
 | S-8 | A6 (set R, Θ₀ = [X₀, R₀]; fast state F) vs FR (sets F, R) | collision | sets always written "set F", "set R"; R₀, F local to A6 (scoping rule) | [PROPOSED] |
-| S-9 | A5 (|q| ≤ min(0.44 S, √(S² − p²))) vs A7/A6/A8/A9 (fixed 0.44 S) | two Q limits | **min(0.44 S_i, √(S_i² − p_i(t)²))** everywhere | R3 |
+| S-9 | A5 (\|q\| ≤ min(0.44 S, √(S² − p²))) vs A7/A6/A8/A9 (fixed 0.44 S) | two Q limits | **min(0.44 S_i, √(S_i² − p_i(t)²))** everywhere | R3 |
 | S-10 | A5 (six PV shapes, ratio 1.000) vs A7 (one shape, 1.05) | two layouts | **A7 layout, 1.05** | R3 |
 | S-11 | A5 (U2 unprojected) vs A6 (projected) | two U2 | **projected onto 𝓗**; unprojected logged as diagnostic | R3 |
-| S-12 | A5 G2 (no dither, no OU, no projection) vs K2 runs | different conditions | G2 re-run under K2 conditions [SLOT-A5-3] | R2/FR §8-3 |
+| S-12 | A5 G2 (no dither, no OU, no projection) vs K2 runs | different conditions | G2 re-run under K2 conditions: done (A5 §9–§11) | R2/FR §8-3 |
 | S-13 | A1 v0.1 §A10.2; A9 floor row | win needs cost floor **and** ≥ 1 VM reduction | VM non-inferiority (+1 VM) where VM ceiling < 1; VM reduction ≥ 1 needed only where ceiling ≥ 1 | R2 |
 | S-14 | A1 v0.1; A9 Fig. 6 | TOST ±Δ_K2/2 relative | **max(±Δ_K2/2 relative, ±0.25 % J_nc)** | R2 |
 | S-15 | A9 N-4; FR §2.3b | k (droop) | **k_q** | A9 N-4 |
@@ -516,42 +555,56 @@ After freezing, any change is an **amendment**: dated, reasoned, logged in DECIS
 | S-18 | A9 §7.3 N_d ≥ 3 | draws | **N_d = 5** (33-ii, 33-iii), **3** (33-i, MV-mix) | R5 |
 | S-19 | A9/A1 title and keyword rows | FR-A-R if G1 passes; keyword "resilience of power systems" if KR-1 passes | FR-A final; keyword slot 10 = "PV-rich distribution networks" | R1 |
 | S-21 | A5 §7 | ᾱ (normalised step) | **ᾱ = α‖X₀‖₂²**, reported with ρ̄; raw α only in Appendix B | A5 convention |
-| S-22 | A8 pilot (V_ref 1.0, MV-rural), A1 v2 §A5 | MV-rural reference | **V_ref = 1.025 p.u., no deadband** on MV-rural [PROPOSED by A5] | A5 §8.1 |
-| S-20 | A6 §2.3; I-035 | truth outside 𝓗 by 0.57 % | FISTA artefact (exact 0.16 % at q = 0); superseded by A5's exact audit on the 613-vertex 𝒱 (envelope max 0.0649, §A5) and the closed-loop year [SLOT-A5-6] | A10 R6, C-1 |
+| S-22 | A8 pilot (V_ref 1.0, MV-rural), A1 v2 §A5 | MV-rural reference | **V_ref = 1.025 p.u., no deadband** on MV-rural (substation set-point; all three SimBench feeders) | A5 §8.1, §8.4; D-017 |
+| S-20 | A6 §2.3; I-035 | truth outside 𝓗 by 0.57 % | FISTA artefact (exact 0.16 % at q = 0); superseded by A5's exact audit on the 613-vertex 𝒱 (envelope max 0.0649, §A5) and the closed-loop year (max 0.0125, A5 §7.8) | A10 R6, C-1 |
+| S-23 | A5 `wolfe.py` (exact Wolfe, relative stop, warm start keeps S not w); A8 `wtest.py` | crash on hull-interior estimates (I-042) | **wolfe2**: abst = 1e-6·‖X₀‖₂ at run time, tight (abst = 0) for certificate quantities; A5 conditions (a), (b) | A5 §12.1; A8 §7.6; D-017 |
+| S-24 | A1 v2.1 §A4.4 | G2-HO strata = directional residual | **quartiles of ‖S_k(α = 1) − S_base‖₂** (as run) | A5 §10.1 |
+| S-25 | A5 §10.4 (600-window case) | 33-iii events drawn per seed | **shared across seeds within a draw** (§A8.2 stream key) | §A10.4 |
 
 ## A17. Freeze checklist (what remains before the SHA-256)
 
-**A. Values A5 is still producing (the only open slots in this document)**
+**0. Order of work (binding) [D-017; close prompt]**
+1. **Gate 3** (FR) on this document (v2.2) and the reports it cites.
+2. **Implementation** (Phase 4 code, A8 layout; A6's arms; wolfe2 with A5's conditions (a), (b); AC validation suite).
+3. **7-day timing checkpoint:** every arm, 1 seed × 7 d, `case33bw` and MV-rural ×2, frozen 𝒱 per feeder, on a dedicated timing draw disjoint from the tuning and evaluation draws [PROPOSED: id 2000]. **It may print timing only:** CPU-s per simulated day per arm, projection iterations, cap hits, projection failures, assertion results. No J, VM, J_exc, J_post or other outcome metric is computed for output, printed or stored. The deterministic ladder (§A6.3) is applied to the timing, and the result is logged in DECISION_LOG.
+4. **Freeze:** lift Part A into `prereg/`, generate ROOT and the G2-HO seed into `prereg/thresholds.yaml`, record the SHA-256 of the frozen files in DECISION_LOG (by 2027-02-26). Then re-run the G2-HO row with the frozen seed and apply its entry rule mechanically (§A4.4).
+5. **Tuning** (TP-1, TP-2 on tuning draws ≥ 1000; 32 Sobol trials, or 16 if the ladder applied), comparators chosen on tuning draws and frozen.
+6. **Evaluation** (core cells; escalation if triggered; then secondaries per §A6.3).
 
-Filled on 2026-12-22 from A5 §7–§8: SLOT-A5-1a (`case33bw` vertex set 𝒱, 613 vertices; envelope truth-in-hull distance), 1b (ρ̄ = 0.25), 1c (ᾱ = 0.15), 1d (contraction 0.98451 / 0.99420 per minute), SLOT-A5-2 (MV-rural ×2 G2; V_ref = 1.025 p.u.). Still open:
+**A. Value slots: all filled (v2.2)**
 
-| Slot | Content | Feeds | Owner, due |
-|---|---|---|---|
-| SLOT-A5-3 | K2-condition G2 re-run at (ρ̄, ᾱ) = (0.25, 0.15): 33-ii as a family (T5 exploratory) and 33-iii (reconnect-delay fix), with a droop (B1) row; gives the [X] % of the primary contribution | §A1, §A10.1, OC-2, OC-3, OC-6, OC-11, §A4.5 rows 1–3 | A5 |
-| SLOT-A5-4 | G2-HO row (closed loop, 7-of-28 seeded hold-out) | §A4.4 | A5 |
-| SLOT-A5-5 | Run-to-run variance of J_post, J_exc, VM from G2 replicates (MDE) | §A10.4 | A5 |
-| SLOT-A5-6 | Closed-loop-year δ_out at the frozen (0.25, 0.15) (existing run used ρ̄ = 0.15) | §A5, OC-10, "stability-certified" for `case33bw` | A5 |
-| SLOT-A5-7 | MV-rural q-densified vertex set + two-set certificate (ρ̄, ᾱ); then MV-rural G2 under K2 conditions | §A3.1, §A5, OC-8, OC-10; "stability-certified" for MV-rural | A5 |
-| SLOT-A5-8 | urban-ii: certificate, then G2 on the ring-288 windows (entry unit) with the family mean alongside → admission yes/no | §A4.4, §A4.5 row 11, §A6.4, OC-14, F1 | A5, by 2027-02-12 |
-| SLOT-A5-9 | comm-ii G2 (family; ring 221 descriptive), non-admitting | §A4.4, §A4.5 row 14 | A5 |
+| Slot | Value (source) | Where used |
+|---|---|---|
+| SLOT-A5-1a–d | `case33bw` 𝒱 = 613; ρ̄ 0.25, ᾱ 0.15 on every feeder; contraction 0.98451 (𝓔) / 0.98800 (closed-loop year) / 0.99420 (L3) (A5 §7.7–§7.8, §13) | §A5 |
+| SLOT-A5-2 | MV-rural ×2: (ii) 0.027 %, (iii) 0.389 % [0.236, 0.567], VM ceiling 0; V_ref 1.025 (A5 §11, §13) | §A3.1, §A4.5, H6, OC-8 |
+| SLOT-A5-3 | 33-ii family 0.188 % [0.029, 0.473]; T5 0.524 % (E); 33-iii 0.065 %; droop rows (A5 §10.2) | §A1 (X = 0.19 %), §A4.5, §A10, OC-2/3/6/11 |
+| SLOT-A5-4 | G2-HO 0.088 % [0.049, 0.137]; held-out windows 0.172 % (A5 §10.2) | §A4.4 (re-run with the frozen seed at the freeze) |
+| SLOT-A5-5 | Seed SDs; MDE T5 ≈ 0.12 %, 33-iii ≈ 0.08 % (A5 §10.4) | §A10.4 |
+| SLOT-A5-6 | Closed-loop-year δ_out max 0.0125; every minute certified (A5 §7.8) | §A5, OC-10 |
+| SLOT-A5-7 | MV-rural ×2: 874 vertices; L2 0.98063; L3 0.98510 (A5 §8.4); K2-condition G2 (A5 §11) | §A3.1, §A5, OC-8, OC-10 |
+| SLOT-A5-8 | urban-ii ring 288 −0.002 % [−0.225, 0.173] → not admitted (A5 §9.2) | §A4.4, §A4.5, H12/OC-14 deleted |
+| SLOT-A5-9 | comm-ii family 0.122 % [−0.059, 0.482]; ring 221 0.334 % descriptive (A5 §9.2) | §A4.4, §A4.5 |
 
-**B. Decisions needed (not slots; nothing in the text is invented for them)**
+**B. Decisions needed (not values; nothing in the text is invented for them)**
 
 | # | Item | Who |
 |---|---|---|
 | B-1 | **Ruled (D-015):** K0's ρ̄ ≤ 0.1 = G1 identifiability hull. Ruled after FR had seen interim certificate values (not blind); **Gate 3 reviewers must examine it specifically.** | Gate 3 reviewers |
-| B-2 | Ratify my [PROPOSED] items: 33-ii (and urban-ii) switching schedule (§A4.3, §A6.4); w_v = 1 % J_nc/VM (§A7 item 6); NI tests in F2 and the exploratory set "E" (§A10.3); ladder step 32 → 16 trials; library vs 𝒱 split (R-A6-3); H10–H12; B7 reference row in urban-ii; U2 display; Fig. 7 second panel; MV-rural V_ref = 1.025; symbol choices S-6, S-7, S-8, S-21, R-A6-7 | A5 + A7 (FR1-4), A9 for notation |
-| B-3 | A5 + A7 ratification of the K2 text (§A10.2) as amended by D-015 | A5, A7 (FR §8-6) |
-| B-4 | urban-ii admission by the frozen rule once [SLOT-A5-8] exists; OC-14 kept or deleted accordingly | A5 (value), rule mechanical |
-| B-5 | A6: recompute the §6.2 budget table if the library set changes; A9: apply the §A13 edits (exploratory block, 15-cell table) and ID-3/ID-11/S-5/S-6 | A6, A9 |
-| B-6 | **If urban-ii is admitted:** (a) A8 measures urban per-tick cost (7-day run) to replace the bus-count proxy of §A6.4; (b) if the four-step ladder does not bring the core to ≤ 150 CPU-h (quadratic proxy: 167.3), FR rules a fifth step before the freeze (my proposal: 6-month urban-ii episode); (c) FR confirms 3 draws (R2 rule) rather than 5 (R5 logic for event-driven cells) for urban-ii | A8, FR |
+| B-2 | Ratify my [PROPOSED] items: 33-ii switching schedule (§A4.3; A5 agrees); MV-mix event process (§A4.3); w_v = 1 % J_nc/VM (§A7 item 6); NI tests in F2 and the exploratory set "E" (§A10.3); the "exceeds prediction" rule (§A10.2 item 9); ladder step 32 → 16 trials and "first misfit ends the list" (§A6.3); escalation before secondaries; library vs 𝒱 split (R-A6-3); H10, H11; U2 display; Fig. 7 second panel; timing draw id 2000; symbol choices S-6, S-7, S-8, S-21, R-A6-7 | A5 + A7 (FR1-4), A9 for notation |
+| B-3 | A5 + A7 ratification of the K2 text (§A10.2) as amended by D-015 and D-017 | A5, A7 (FR §8-6) |
+| B-4 | **Closed (D-017):** urban-ii not admitted; OC-14 deleted | — |
+| B-5 | A6: recompute the §6.2 budget table if the library set changes; A9: apply the §A13 edits (no F1 rows; null-reason column; ρ̄ column; confirmatory-null abstract; positive variant withdrawn) and ID-3/ID-11/S-5/S-6 | A6, A9 |
+| B-6 | **Closed (D-016, D-017):** urban-ii funding rule recorded in §A6.4; not needed | — |
+| B-7 | **Gate 3 checks [new, v2.2]:** (a) that ρ̄ = 0.25 (A5 §7.7) was fixed before the K2-condition G2 values (A5 §10) existed; (b) the G2-HO stratification change (S-24); (c) the 33-ii family upper CI crosses the floor at ρ̄ 0.15 (0.543), so its N-V code is ρ-dependent | FR |
+| B-8 | **MV-mix TOST power [new, v2.2]:** with urban/comm variance proxies, the MV-mix event-window TOST is likely underpowered (§A10.4). Accept "possibly inconclusive" (the null then rests on N-I), or raise the event count before the freeze (cost via the ladder) | FR |
+| B-9 | A8 re-times MV-mix and TP-2 on the 874-vertex set (in progress); A5 ratifies A8's wolfe2 implementation and the KKT-test wording (A8 §7.6, status of I-042) | A8, A5 |
 
 **C. Freeze mechanics**
 
 | # | Item | Who |
 |---|---|---|
 | C-1 | Generate and record ROOT and the G2-HO hold-out seed in `prereg/thresholds.yaml` (never chosen after seeing results) | orchestrator / A8, at freeze |
-| C-2 | `run_matrix.yaml` matching §A6.2 (124.9 CPU-h) — or §A6.4 if urban-ii is admitted — with secondaries in R4 order | A8 |
+| C-2 | `run_matrix.yaml` matching §A6.2 after the checkpoint's ladder outcome (central 135.9 / conservative 167.1 → ≈ 145.6), with secondaries in R4 order | A8 |
 | C-3 | Lift Part A into `prereg/preregistration.md`, resolve all slots, remove all [PROPOSED]/[SLOT] tags | A1 |
 | C-4 | FR Gate 3, then HOD approval (D-013 and D-015 are both PENDING HOD APPROVAL) | FR, HOD |
 | C-5 | SHA-256 of the frozen files in DECISION_LOG, by **2027-02-26** | orchestrator |
@@ -560,10 +613,11 @@ Filled on 2026-12-22 from A5 §7–§8: SLOT-A5-1a (`case33bw` vertex set 𝒱, 
 **D. Not blocking the freeze, but blocking later steps**
 - Phase 4 start: workstation physical core count (U5); WSL2 install commands to the user at Phase 5 start (D-014).
 - Discussion text: A3's full readings of Picallo 2022 and Ortmann 2020 (R6; `A3_ofo_robustness_positioning.md` now exists, not re-read for this revision).
-- Snapshot A5's G2 and certificate scripts into `pilot_code/a5p3/` (A10 m-1).
+- Snapshot A5's G2 and certificate scripts (incl. `wolfe.py`, `gs5_*.py`, `an3.py`, `yr.py`) and A8's `wpatch/wolfe2.py` into `pilot_code/` (A10 m-1).
+- Supplementary, not core: MV-rural ×3 K2-condition G2; MV-rural (iii) reconnect delay; closed-loop years for families (ii)/(iii) (A5 §13).
 
 ## A18. Slots table (v0.1 §A13) — status
-v0.1 slots S-A6, S-A8, S-A9 and S-FR are **filled** (A6 §2–§7; A8 §3–§7 with R4/R5 changes; A9 §3–§4 with §A13 edits; FR R1–R7 and D-015). S-A5 is split into SLOT-A5-1…9; 1 and 2 are filled, 3–9 open.
+v0.1 slots S-A6, S-A8, S-A9 and S-FR are **filled** (A6 §2–§7; A8 §3–§7 with R4/R5 changes; A9 §3–§4 with §A13 edits; FR R1–R7 and D-015). S-A5 is split into SLOT-A5-1…9; **all are filled (v2.2)**.
 
 ---
 
@@ -576,7 +630,7 @@ Rewrite the pre-registration (v0.1 kept unchanged) to apply every A1 edit in FR'
 
 | FR § | Edit | Where in v2 | Applied |
 |---|---|---|---|
-| A1 | Title final FR-A; new primary-contribution paragraph | §A1 | yes (verbatim; [X] = SLOT-A5-3) |
+| A1 | Title final FR-A; new primary-contribution paragraph | §A1 | yes (verbatim; [X] = SLOT-A5-3 = 0.19 % [0.03, 0.47], v2.2, with the mandatory scope row) |
 | A2 | H5 rewritten (33-ii-T5); H8, H9; H2 note; "P(win) ≤ 1/3" deleted | §A2 | yes (+ H10, H11 as marked additions) |
 | A3.1 | PV 1.05 layout; Q limit formula; MV-rural ×2 as MV-mix + eligibility sentence | §A3.1 | yes |
 | A3.3 | X₀ single definition; LinDistFlow removed; ‖X₀‖₂ per feeder × scaling | §A3.3 | yes (MV ×2 = 0.01786, from A7 `gate.log`) |
@@ -612,13 +666,38 @@ No FR edit was left unapplied.
 
 No "only eligible" or "confirmatory" wording for 33-ii-T5 remains, except in §A16 ID-10, which records the superseded text.
 
+## B2c. Final-fill checklist (close prompt; D-016, D-017; I-043) — all applied
+
+| Item | Where in v2.2 | Applied |
+|---|---|---|
+| SLOT-A5-3…9 filled from A5 §8.3–§13 (incl. §11 MV-rural, now in the report) | §A1, §A2, §A3.1, §A4.2–§A4.5, §A5, §A10, §A11, §A12, §A17 A | yes; no slot open |
+| F1 empty, 0 of 15; confirmatory null (TOST, VM NI, F3/F4); abstract template | §A1, §A10.2 items 2, 9, §A10.3 (F2 primary), §A11, §A13 item 6 | yes; positive abstract variant withdrawn |
+| ρ̄ 0.25 vs 0.15 disclosure (0.282 / 0.767 / 0.031); T5 above floor at 0.15 | §A10.1 table; H5; §A4.5 rows 2–3 | yes, with the direction correction (§B4) |
+| Ceilings = one untuned identifier design; bound = gap to the oracle | §A10.1; H2; §A1 scope row | yes |
+| MDE vs tie margin per cell; where TOST may be underpowered | §A10.4 | yes (MV-mix event windows; 33-i and MV-mix (ii) unverified) |
+| wolfe2 setting; A5 conditions (a), (b) | §A5 item 1; S-23 | yes |
+| Budget A8 §7.6 135.9 / 167.1 with deterministic ladder | §A6.2, §A6.3 | yes |
+| Order of work: Gate 3 → implementation → 7-day timing checkpoint (timing only) → freeze → tuning → evaluation | §A17 0 | yes |
+| D-016: urban-ii funding; §A6.4 superseded; OC-14/H12 deleted | §A6.4; §A2; §A11 | yes |
+| I-043: N-V vs N-I per cell; no blanket wording; post hoc ≥ 0.28 row descriptive | §A1 scope row; §A4.5 (column and totals); H3–H6, H10; OC-1, 2, 6, 8; §A13 items 3, 6 | yes |
+
 ## B3. Method
 Read the binding rulings, A10's review and every Phase 3 report named in the header; took numbers only from named reports or preserved logs (one new lookup: MV-rural ×2 ‖X₀‖₂ = 0.01786 from `pilot_code/a7p3/gate.log` line 44). No simulations were run; no pilot was needed. No A5 interim scratchpad files were used.
 
 ## B4. Results / verdict
-**v2.1 (D-015):** SLOT-A5-1 and -2 are filled; seven A5 slots remain (3–9). F1 is empty unless urban-ii is admitted. Readiness for the freeze: **about 85 %** of the document. The rest is A5's certificate fix and G2 runs, FR's answer on B-1, and A5/A7 ratification.
+**v2.2 (final fill):** every value slot is filled; **0 of 15 cells eligible; F1 empty; the document reads as a confirmatory null study** with the two reasons for a null kept apart (N-V in the 3 K0-active cells; N-I in the 12 K0-inactive cells, MV-rural (iii) being the one whose value is not excluded). **Readiness for Gate 3: ready.** Readiness for the SHA-256: blocked only by decisions and mechanics (§A17 B-2, B-3, B-7…B-9; C-1…C-5) and the order of work, not by values.
+
+**Inconsistencies found and how they are handled:**
+1. **The frozen ρ̄ does not lower every ceiling.** Under identical K2 conditions it lowers 33-ii (0.282 → 0.188) and T5 (0.767 → 0.524) but **raises** 33-iii (0.031 → 0.065) and G2-HO (0.059 → 0.088); A5's "lowers every ceiling" compares with v1, under other conditions. I disclose both directions (§A10.1). The verdict (0 of 15) holds at both ρ̄.
+2. **The 33-ii family upper CI crosses the floor at ρ̄ 0.15** (0.543): the N-V code for 33-ii is ρ-dependent (B-7 c).
+3. **A5's 600-window 33-iii MDE case misreads §A8.2**: events are shared across seeds; the 60-window case applies (S-25). The TOST is still adequately powered.
+4. **G2-HO strata:** v2.1 said directional residual; A5 ran distance from base. Adopted as run; flagged (S-24, B-7 b).
+5. **The R2 verbatim "0 violation-minutes"** is 0.003 per window in 33-iii; qualified in the scope row.
+6. **MV-mix's event/switch process was not declared**, so its power could not be checked; I proposed one (§A4.3, B-2), and with proxy variances its TOST is likely underpowered (B-8).
+7. **MV-mix and TP-2 costs are still v1-class figures** (A8 re-time pending, B-9).
 
 ## Issues identified
+- **(v2.2)** See §B4 items 1–7. Earlier issues below are kept for the record; 0 and 0b are closed by D-016/D-017 (urban-ii not admitted; MV-rural ×2 certified).
 0. **(v2.1) urban-ii cost is unmeasured.** If admitted, the core rises to ≈ 172–195 CPU-h before the ladder and ≈ 147–167 after it (bus-count proxy, §A6.4); the quadratic case breaches the 150 cap and needs an FR ruling. All three secondaries (including the certified-vs-uncertified safety pair behind Fig. 8) are lost either way.
 0b. **(v2.1) The `case33bw` certificate is a sampled-envelope certificate**, not a proof over all operating points, and MV-rural has none yet: the manuscript's "stability-certified" claim is scoped accordingly (§A5).
 1. **B-1 — RULED (D-015)**, not blind; see §A10.1. Original text kept for the record: **B-1 (Major, new).** If A5's frozen certificate needs ρ̄ > 0.1 (A10's passing point gives 0.106, R3), the K0 definition (FR1-5: "inside a hull certified at ρ̄ ≤ 0.1") read literally makes every cell K0-inactive, so 33-ii-T5 would lose eligibility and F1 would be empty. FR must say which hull the bound refers to before the freeze.
@@ -629,15 +708,17 @@ Read the binding rulings, A10's review and every Phase 3 report named in the hea
 6. **R2 does not assign the VM non-inferiority tests to a Holm family**; I placed them in F2 [PROPOSED].
 
 ## Open questions
-1. FR: B-6 (fifth ladder step and urban-ii draws), only if urban-ii is admitted.
-2. A5/A7: ratify the §A17-B2 list.
-3. A9: accept the symbol choices S-5…S-8 and ID-3.
+1. FR: B-7 (ρ ordering, G2-HO strata, ρ-dependent 33-ii code) and B-8 (MV-mix TOST power) before the freeze.
+2. A5/A7: ratify the §A17 B-2 list.
+3. A9: apply §A13 (null-reason and ρ̄ columns; no F1 rows; confirmatory-null abstract) and the symbol choices S-5…S-8, ID-3.
 
 ## What I could not do
-- Fill SLOT-A5-3…9 (A5 still running). Measure urban per-tick cost (A8's job; I used a bus-count proxy).
-- Verify the G-screen candidates or G2-HO (owners A7/A5).
+- Verify from timestamps that ρ̄ = 0.25 was fixed before A5's §10 values existed (B-7 a).
+- Check TOST power for 33-i and MV-mix (ii) windows: no replicate variance exists for them.
+- Re-cost MV-mix/TP-2 (A8's task, in progress).
 
 ## Sources consulted
+- (v2.2) `A5_G2_value_gate_and_CERT.md` §8.3–§13; `A8_software_architecture_and_runplan.md` §7.6; `FR_blind_rulings_I039_I040.md` addendum (D-016); DECISION_LOG D-016, D-017; coordinator note on I-043. TOST power arithmetic in-line (§A10.4), no simulation.
 - (v2.1) `FR_blind_rulings_I039_I040.md`; `A5_G2_value_gate_and_CERT.md` §7–§8; `A7_G_screen.md`; DECISION_LOG D-015; SimBench 1.6.3 bus counts (`/tmp/claude-0/s/127954732872/scratchpad/a1p3w3/nbus.py`, venv `a7/venv_grid`).
 - Project files listed in the header; `pilot_code/a7p3/gate.log` (MV-rural ‖X₀‖₂); `pilot_code/a1p3/share33.out` (share table, v0.1); FR evidence logs as cited by FR (`pilot_code/frp3/`), not re-run.
 - No external references were added; every cited paper is as verified in A3's master CSV, A5 §4.1 or FR R6.

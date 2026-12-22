@@ -50,3 +50,4 @@
 - A8 run plan v2: urban timing done; blocker I-042 (projection cost). Orchestrator prototype removes the cause on synthetic points; sent to A8 for closed-loop confirmation.
 - D-017: frozen controller and vertex sets; 0 of 15 cells eligible; F1 empty. Orchestrator matched the 33-ii family, T5, T1–T4 and 33-iii ceilings to an3_33_rb0.25_ab0.15.txt. I-042 resolved. A8 found four defects in the orchestrator's prototype (units, 0/0 weights, silent iteration cap, checkpointing); all fixed in wolfe2.py.
 - A5 complete (§7–§13). MV-rural ×2 K2-condition re-run: (ii) 0.027%, (iii) 0.389% [0.236, 0.567]; orchestrator matched both to an3_mvr_x2.txt. Verdict unchanged (G1 inactive, mean < floor), but I-043 opened: the (iii) null rests on identifiability, not on proven negligible value.
+- A1 v2.2: all slots filled, null reasons coded per cell. D-017a corrects the orchestrator's statement on ρ. Gate 3 reviews opened (A5, A6, A7, A10; A8 after its timing).
