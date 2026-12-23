@@ -48,3 +48,4 @@ Required for MDPI AI-use disclosure (A2 Gate 1 condition S3; I-003). Every AI-ge
 | 2026-12-23 | FR; A10; A7 | B-23 and comparison rulings; independent pre-freeze reviews (full prompts: _prompts/2026-12-23_FR_B23_A10_review.md) | phase4/FR_ruling_B23.md; A10_prefreeze_review.md; A7_prefreeze_review.md (pending) | Coverage claim re-simulated by orchestrator |
 | 2026-12-23 | A3; A5; A6 | Apply D-026 (full prompts: _prompts/2026-12-23_D026_apply.md) | A3_1547_ranges.md; control/droop.py; protocol/ (pending) | Ruling read in full by orchestrator |
 | 2026-12-23 | FR; A8; A5; A6 | Close A10's findings (full prompts: _prompts/2026-12-23_A10_findings_fix.md) | FR_ruling_A10_findings.md; tuning and analysis drivers (pending) | B-2, B-3, F-1, F-2, F-4 reproduced by orchestrator |
+| 2026-12-23 | FR; A5; A8 | Close A7's findings (full prompts: _prompts/2026-12-23_A7_findings_fix.md) | same files as for A10's findings (pending) | B-2 re-simulated by orchestrator |
