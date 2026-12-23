@@ -31,6 +31,13 @@ def _hp(arm, cell, hps):
     return hp
 
 
+def _loadavg() -> float:
+    try:
+        return float(open("/proc/loadavg").read().split()[0])
+    except OSError:
+        return float("nan")
+
+
 def time_all(arms, method, a, hps, out):
     from cvvbench.data import seeds
     from cvvbench.runner import offline, run_one, world
@@ -61,12 +68,18 @@ def time_all(arms, method, a, hps, out):
                                            timing_only=True)
                 off_cpu = time.process_time() - t0
                 kw["offline_state"] = str(out / f"off_{f}_{arm}_{method}")
-            xs, hl = [], []
+            xs, hl, parts, load = [], [], [], []
             for _ in range(a.repeats):
+                load.append(_loadavg())
                 r = run(RunSpec(f, c, seeds.TIMING_DRAW, 0, arm, days=a.days, hp=hp, **kw))
                 xs.append(r["cpu_loop_s_per_day"]); hl.append(r["projection"] or {})
+                parts.append({k: v / max(r["days"], 1) for k, v in r["cpu_parts_s"].items()})
+                load.append(_loadavg())
             key = f"{f}/{c}/{arm}"
-            res[key] = dict(median=statistics.median(xs), max=max(xs), runs=xs, method=method, offline_init_cpu_s=off_cpu)
+            res[key] = dict(median=statistics.median(xs), min=min(xs), max=max(xs), runs=xs, method=method,
+                            offline_init_cpu_s=off_cpu, setup_cpu_s=r["cpu_setup_s"],
+                            parts_median_s_per_day={k: statistics.median(p_.get(k, 0.0) for p_ in parts) for k in set().union(*parts)},
+                            loadavg_1min=load)
             health[key] = {k: sum(int(h.get(k, 0)) for h in hl) for k in ("calls", "cap_hits", "nonconverged", "kkt_restarts")}
             print(f"[{method}] {f:10s} {c:7s} {arm:4s} median {statistics.median(xs):.3f}  max {max(xs):.3f} CPU-s/day"
                   f"  cap_hits {health[key]['cap_hits']}  nonconv {health[key]['nonconverged']}"

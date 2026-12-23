@@ -3,6 +3,7 @@ from cvvbench.estimators.registry import ARMS
 from cvvbench.protocol import budget as B
 FIXED = {
   "all_fiv_arms": {"lambda_Gamma": "1 - 1/1440", "Gamma_refresh_ticks": 15, "pinv_rtol": 1e-10, "e_kappa_tau_ticks": 60},
+  "no_fiv_arms": ["B_nc", "B0", "B1", "B2", "B3", "U1", "U2"],   # D-024: no F_IV front-end, no Gamma_0 (pinned to uses_fiv by tests/test_equal_start.py)
   "OE": {"E_off": 200, "N_pass": 3, "dwell_min": [120, 360], "bootstrap_block_ticks": 60},
   "key": {"d_h": 8, "r_fingerprint": 4, "lambda_fp": "1e-6 tr(S_fp)/n"},
   "B3": {"a_x": "calibrate so RMS(xi) = a_d Qbar/sqrt(3) (after the freeze, R-10)"},

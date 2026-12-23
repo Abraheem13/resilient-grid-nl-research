@@ -28,6 +28,17 @@ def _rec(tmp_path, name="rec", draw_class="timing", draw=D, cell="REC", seed=0):
     return rm, offline.write_gamma0(rp), rp
 
 
+def test_declared_no_fiv_arms_match_code():
+    """D-024: configs/methods/arms.yaml `fixed.no_fiv_arms` is pinned to A6's `uses_fiv` over set F."""
+    import pathlib
+    import yaml
+    cfg = yaml.safe_load(pathlib.Path(__file__).resolve().parents[1].joinpath("configs/methods/arms.yaml").read_text())
+    declared = set(cfg["fixed"]["no_fiv_arms"])
+    code = {a for a in matrix.SET_F if not getattr(run_one.estimator_class(a), "uses_fiv", False)}
+    assert declared == code == {"B_nc", "B0", "B1", "B2", "B3", "U1", "U2"}
+    assert declared.isdisjoint(matrix.fiv_arms()) and declared | matrix.fiv_arms() == set(matrix.SET_F)
+
+
 def test_fiv_arm_set():
     assert matrix.fiv_arms() == FIV
     reg = run_one._registry()

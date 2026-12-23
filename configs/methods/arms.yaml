@@ -35,6 +35,14 @@ fixed:
     Gamma_refresh_ticks: 15
     pinv_rtol: 1.0e-10
     e_kappa_tau_ticks: 60
+  no_fiv_arms:
+  - B_nc
+  - B0
+  - B1
+  - B2
+  - B3
+  - U1
+  - U2
   OE:
     E_off: 200
     N_pass: 3

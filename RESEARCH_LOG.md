@@ -78,3 +78,4 @@
 - FR addendum §8 received and checked; one stale interval (MV-mix (ii)) corrected in the A1 prompt. Commit history shows the 0.5 % floor was fixed about five hours before the first G2 values (I-072).
 - A8 follow-ups reviewed: equal start enforced (I-070), applied-q rule, energised buses, centroid hash. All 265 fast package tests pass. Portability check: with AVX-512 disabled in NumPy, all 11 golden hashes and the centroid hash are unchanged. A1 v2.6 reviewed; timing paragraph matches the commit history. New budget gap I-073.
 - D-024: FR §9 received. Orchestrator: abstract counted (199 words); exempt list corrected to include B2 and B3; A8's escalation code must follow the 'next is still considered' rule.
+- I-073 measured by A8: C ≈ 180 / 188 CPU-h against the cap of 150. The orchestrator recomputed the library line (34.7 against 34.8) and withdrew its +5.6 estimate. The learning arms may add up to about 19 more. Cap and ladder sent to FR.

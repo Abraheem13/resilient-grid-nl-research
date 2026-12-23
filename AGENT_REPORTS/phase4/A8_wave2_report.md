@@ -228,6 +228,109 @@ test_runner + test_golden + test_equal_start + test_d023:   53 passed in 67.97s
 test_ac_solver + test_data + test_speedups + test_projection + test_estimator_contract:  38 passed, 1 deselected in 46.14s
 ```
 
+## 12. I-073: timing of the classical library arms, rebuilt C, ladder; D-024 matrix changes
+
+Prompt: `_prompts/2026-12-23_close_open_points.md` (A8). Only B0, B2, B5, B6, B7, B8 and U1 were run, all on timing draw 2000; the output is timing only. No learning arm was run.
+
+### 12.1 Timing (`scripts/run_timing.py`, 7 d × 3 repeats, wolfe3, production libraries 110 / 97)
+- First the timing recording (36 REC days, B0) and Γ̂₀ were made on draw 2000 for each feeder. B5–B8 ran with that Γ̂₀ (I-070).
+- Raw output: `phase4/pilot_code/a8w2/timing.json`.
+- Projection health: 0 cap hits and 0 non-converged in every run, so the decision stays wolfe3.
+- The script now also records the median CPU parts per day and the 1-min load average around each run.
+
+| Feeder / arm | median CPU-s/day | max/min | est | proj | D4 | budget_v4 prior (cuts 1–4) |
+|---|---|---|---|---|---|---|
+| case33bw B0 | 0.218 | 1.01 | 0.034 | 0.001 | 0.048 | 0.136 |
+| case33bw B2 | 0.552 | 1.02 | 0.077 | 0.274 | 0.051 | 0.509 |
+| case33bw B5 | **0.817** | 1.02 | 0.143 | 0.464 | 0.051 | 0.241 |
+| case33bw B6 | **1.335** | 1.01 | 0.242 | 0.880 | 0.049 | 0.665 |
+| case33bw B7 | **0.871** | 1.00 | 0.144 | 0.522 | 0.049 | 0.241 |
+| case33bw B8 | **0.917** | 1.15 | 0.152 | 0.549 | 0.051 | 0.241 |
+| case33bw U1 | **0.542** | 1.14 | 0.073 | 0.257 | 0.052 | 0.241 |
+| MV B0 | 0.266 | 1.23 | 0.035 | 0.001 | 0.052 | 0.328 |
+| MV B2 | 0.612 | 1.04 | 0.085 | 0.265 | 0.055 | 0.735 |
+| MV B5 | **0.766** | 1.05 | 0.148 | 0.352 | 0.056 | 0.484 |
+| MV B6 | **0.911** | 1.02 | 0.256 | 0.373 | 0.058 | 0.674 |
+| MV B7 | **0.818** | 1.23 | 0.161 | 0.376 | 0.058 | 0.484 |
+| MV B8 | **0.786** | 1.20 | 0.154 | 0.364 | 0.057 | 0.484 |
+| MV U1 | **0.435** | 1.11 | 0.071 | 0.101 | 0.058 | 0.484 |
+
+**Spread and load.**
+- The host has 4 cores. The 1-min load average was 1.5–4.5 during the timing, because another agent was running tests. I used one process at nice 10 and ran nothing else of my own.
+- The max/min of the 3 repeats is 1.00–1.15 on `case33bw` and 1.02–1.23 on MV. The MV runs fell in the period of higher load (3.0–4.5).
+- These are container figures. The checkpoint re-times them on the production host.
+
+**Why the library arms cost more than budgeted.**
+- `budget_v4` costed B5, B7, B8 and U1 as B0. B0's output is the constant X₀, a hull vertex, so its projection is nearly free.
+- A library output c·X_j is not a vertex, so every tick pays the projection: 0.26–0.55 s/day on `case33bw`. Every tick also pays the bank scoring: est +0.04–0.21 s/day.
+- B6 is also dearer than its 68-entry prior (0.665 → 1.335 on `case33bw`). Its projection is 0.88 s/day, the level of the pilot's wolfe2 rather than its wolfe3 (0.42). The 110 production entries project less cheaply than the 68 pilot vertices.
+- Library cost per arm-day on `case33bw`: +0.25 (U1) to +0.63 (B8) s/day. An alternative attribution, relative to B0 on both bases, gives +0.22 to +0.59.
+
+### 12.2 C rebuilt (`phase4/pilot_code/a8w2/cost_rebuild.py`; run counts from `runner/matrix.py`; CPU-h)
+
+| Part | central | conservative |
+|---|---|---|
+| Evaluation runs (33-ii 900, 33-iii 650, 33-i 300, MV-mix 300; 366 d), loop at the v4 basis | 106.6 | 112.6 |
+| Safety pair (60 runs, unprojected) | 2.7 | 3.2 |
+| Tuning TP-1/TP-2 at 32 trials (incl. B_nc/U1 references) | 11.7 | 12.5 |
+| 64-trial parity for N0–N3 (loop + set-up + D4) | 3.8 | 4.2 |
+| Offline initialisation (per state: every tuning trial once, plus the evaluation states) | 8.2 | 9.2 |
+| Step 0 recording (36 B0 days per feeder) and Γ̂₀ | 0.0 | 0.0 |
+| D4, **measured** (0.048–0.058 s/day on every arm-day) | 11.9 | 11.9 |
+| Set-up per run (cached build) | 1.3 | 1.3 |
+| **Library cost, measured (B5–B8, U1)** | **36.5** | **36.5** |
+| **C** | **179.6** | **188.4** |
+| C without the library line (v4 basis + measured D4) | 143.1 | 151.9 |
+
+**Flag:** the orchestrator's upper bound was +5.6 CPU-h. The measured library cost is **+36.5 CPU-h**, so **C is about 180 / 188, not 146 / 155**. It comes almost entirely from projecting non-vertex outputs every tick. Of the 36.5, 34.8 is in evaluation and 1.7 in tuning. The alternative attribution changes it by about ±3 CPU-h.
+
+**Why my earlier 92.2 + 35.8 differed from FR's 140 / 149:**
+1. My `PRIOR_COST` included cut 5 (seed-batched plant solve, −19.7 on the v4 core), which FR's basis does not use.
+2. It had no D4 cost. FR added about 7; measured, it is 11.9.
+3. It had no library cost.
+4. Its tuning figure counted `offline_init` once per tuning **row** (3 draws) instead of once per trial state. That is a bug, now fixed in `matrix.cost_cpu_h`: tuning 35.8 → 19.8 on the old table.
+
+FR's 140 / 149 = 116.8 / 123.6 (v4, cuts 1–4, which includes TP) + safety 4.0 / 4.5 + parity 3 / 3.5 + D4 about 7 + offline 8 / 9 + ≤ 0.9. My v4-basis rebuild gives 143.1 / 151.9. The +3 comes from measured D4 (+4.9), partly offset by a smaller safety pair (2.7 vs 4.0).
+
+### 12.3 What the D-019 ladder does at C ≈ 180 / 188
+Steps are taken in order, stopping at the first that gives C ≤ 150:
+- (i) Drop secondaries 2–3: they are not in C, so no change.
+- (ii) U2 every 15 ticks on MV-mix: already applied.
+- (iii) MV-mix 6 months: **169.7 / 178.5**, still > 150.
+- (iv) **Seeds 10 → 8 in every core cell, for every arm: 140.6 / 148.1 ≤ 150. The ladder stops here.**
+
+So, on these container priors, the ladder would cut seeds to 8 everywhere. This is the step D-019 wanted to avoid, because it costs power on the harm-side and VM contrasts.
+
+Options outside the ladder, for FR, not applied:
+- (a) Adopt cut 5. It was measured as exact in phase 3, at −19.7 on the v4 basis, and would bring C to about 160 / 168 before the ladder, so (iii) and (iv) would still be needed.
+- (b) Make the projection of library outputs cheaper. This is a code change: B5/B7/B8 outputs are c·X_j; a warm start or a cached active set per entry are exact-preserving candidates and would need A5's test.
+- (c) Re-time on the production host first. The container is shared, though the spread here is small.
+
+I did not change the ladder or any arm.
+
+### 12.4 D-024 matrix changes (FR §9)
+- **Ceiling 80 CPU-h:** `ESCALATION_CEILING_CPU_H = 80.0`.
+- **RL-15:** `escalation_plan` keeps the fixed order. A cell that does not fit is "triggered, not run", and the next cell is still considered. Tests: 50/40/25 runs 33-iii and MV-mix and skips 33-i; 90/20 skips 33-iii and runs 33-i; an unknown cell raises.
+- **No-F_IV arms declared:** I added `fixed.no_fiv_arms: [B_nc, B0, B1, B2, B3, U1, U2]` through A6's generator (`configs/methods/_generate.py`, one entry in FIXED) and regenerated `configs/methods/arms.yaml`. The only diff is the new key, and A6's `test_methods_config_equals_code` passes. These are A6-owned files, edited at the coordinator's request. The new test `test_declared_no_fiv_arms_match_code` pins the list to `uses_fiv` over set F, and it is disjoint from, and complements, the F_IV set.
+- **Escalation costs on the new table** (central; the checkpoint replaces them):
+
+| Cell | CPU-h |
+|---|---|
+| 33-iii | 24.8 |
+| 33-i | 20.4 |
+| MV-mix (incl. 15.2 for TP-2 tuning) | 39.3 |
+| **All three** | **84.5** |
+
+  All three exceed 80. Under RL-15, 33-iii and 33-i run (45.2 CPU-h) and MV-mix (39.3 > the remaining 34.8) is "triggered, not run". The §11 figures (20.3 / 13.3 / 43.9) are superseded.
+
+**Portability (orchestrator's run, recorded here):** with AVX-512 disabled in NumPy, all 11 golden hashes and the centroid hash are unchanged on this container.
+
+**Tests (touched plus runner, 2 parallel parts):**
+```
+test_wave2 + test_d022:                                                        56 passed in 39.54s
+test_runner + test_equal_start + test_d023 + test_methods_config_equals_code:  44 passed in 75.00s
+```
+
 ## 10. Sources
 
 A1 v2.3 §A6.2, §A6.3, §A7, §A8; A5 report §3.3, §14.9(c) and code `certC2.py`, `certC3.py`, `mvr_cert2.py`, `sim2.py` (l. 72–82), `run_g2b.py` (l. 9); A6 wave-1 report §4 (IR-1…IR-3), A6 spec §2.3, §3.5, §6.2; A7 G1 `fam12.py`, `fam3.py` and pickles; `gate3/A7_addendum_year_length.md`; FR D-020, D-022 (`FR_ruling_tuning_schedules.md`), D-023 (`FR_ruling_outcome_rules.md` §3 P-14, §4, RL-6, RL-11); I-070 prompt; `phase3/pilot_code/a8p3_v2/budget_v4.py`; `A6_tuning_schedules.md` §1–§4, §6; `protocol/metrics.py` (`tick_violation`, `run_metrics`); ISSUE_TRACKER I-064; coordinator messages on D-021, D-022 and I-064.
