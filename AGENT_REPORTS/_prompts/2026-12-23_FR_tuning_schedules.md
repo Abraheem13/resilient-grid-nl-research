@@ -1,0 +1,9 @@
+# FR — ruling on A6_tuning_schedules.md (D-020 item 6)
+Read AGENT_REPORTS/phase4/A6_tuning_schedules.md against constraints (a)–(f) of D-020 item 6. Output AGENT_REPORTS/phase4/FR_ruling_tuning_schedules.md: verdict, exact text changes, whom each ruling favours. No outcome value exists for any learning arm. The orchestrator's view is given so that you can reject it.
+1. J_tune: equal weight per family, or window count? View: equal weight, as drafted.
+2. J_mix: 52 visits, 4 h, 09:00–13:00, and the 33-i masks. View: acceptable; predicted null.
+3. **Offline recording (orchestrator's finding).** §1.6 records ONE day, profile day s_1000, which by §1.2 always lies in days 0–111 (January to late April). All 200 offline days reuse that one excitation pattern. PV varies little on a winter day, so the p-columns of κ may be weakly excited, and every offline arm (B4, B9, B10, N0–N3) would start with poor [X, R] information. That would favour the predicted null. View: record one day from each of the three tuning draws (three seasons) and cycle E_off over them; nearly the same CPU. State whether a single day is defensible.
+4. Tuning density: 28 events in 30 days against 12 a year in evaluation. All arms get the same, but memory and forgetting parameters may be tuned to a density that evaluation does not have. Is disclosure enough, or should the rule change (for example fewer events, or an evaluation-density check that is reported, not used)?
+5. Tuning and evaluation share the same 2016 profile year. View: disclose.
+6. Budget: the orchestrator checked that your 124 / 132 already holds the 64-trial parity (Gate 3 decision, item 3), so the total is about 140 / 149 CPU-h with measured offline initialisation (+8.0 / +9.0) and D-020 item 1. Confirm. The conservative branch has almost no margin: is the D-019 ladder still right as it stands?
+HOD status stays pending. No git. Reply <150 words.

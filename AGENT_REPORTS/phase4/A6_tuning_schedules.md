@@ -116,11 +116,69 @@ D-020 item 3 applies: an onset whose interval [t, t + max(W, D_r)) passes the ep
 - **Settings:** m = 6, n = 12, N_b and knobs from `protocol/budget.KNOBS`, E_off = 200, N_pass = 3 where iterative and 1 for exact accumulators (D-020 item 8).
 - **Method:** `time.process_time`, 1 BLAS thread, `nice`, on a shared host (load average about 6). Median of 3 calls.
 
-TIMING_TABLE
+| Arm | Feeder knobs | C2 = 15: three calls (s) | median s/init | C2 = 10: median s/init |
+|---|---|---|---|---|
+| B4 | `case33bw` | 0.1, 0.1, 0.0 | **0.1** | — |
+| B9 | `case33bw` | 18.8, 17.5, 17.0 | **17.5** | — |
+| B10 | `case33bw` | 197.0, 179.6, 231.9 | **197.0** | — |
+| N0 | `case33bw` | 25.8, 22.9, 21.4 | **22.9** | 16.3 |
+| N1 | `case33bw` | 100.5, 75.3, 98.5 | **98.5** | 110.1 |
+| N2 | `case33bw` | 29.5, 26.6, 31.5 | **29.5** | 36.8 |
+| N3 | `case33bw` | 141.6, 108.1, 88.2 | **108.1** | 130.4 |
+| B4 | MV-rural | 0.0, 0.1, 0.0 | **0.0** | — |
+| N3 | MV-rural | 73.1, 83.5, 98.4 | **83.5** | not timed (scaled ×1.21 from `case33bw`) |
+
+- **Reading:**
+  - The total is dominated by B10 (BPTT) and the keyed arms N1/N3 (k-means plus Python-level per-tick slot reads).
+  - C2 is a tuned choice in {10, 15, 20}, so the central figure uses C2 = 15 and the conservative figure uses max(C2 = 10, C2 = 15).
+  - The spread between calls (up to ±25 %) is load noise on a shared host.
+- **Unit cost:** about 0.11–0.23 ms per estimator tick for the NL and B10 arms. FR's assumption was 0.1 ms.
 
 ### 3.2 Tuning CPU-h per arm
 
-TUNING_TABLE
+- **Assumptions:**
+  - 3 draws × 30 days × 1 seed per trial.
+  - A8's median per-day costs (`budget_v4.txt`, no reductions).
+  - Setup of 8.6 s / 20 s per run.
+  - Learning arms cost B2 + 0.30 s/day (central) or max(B2, B6) + 0.30 s/day (conservative).
+  - Offline initialisation is once per trial, from §3.1.
+
+| TP-1 `case33bw` | Trials | Closed-loop CPU-h, central / conservative | `offline_init` CPU-h, central / conservative |
+|---|---|---|---|
+| B1 | 32 | 0.34 | 0 |
+| B2, B3, B4 | 32 each | 0.74 each | 0 (B4 < 0.01) |
+| B5, B8 | 32 each | 0.42 each | 0 |
+| B6 | 32 | 1.12 | 0 |
+| B9 | 32 | 0.98 / 1.36 | 0.16 |
+| B10 | 32 | 0.98 / 1.36 | **1.75** |
+| N0 | 64 | 1.96 / 2.72 | 0.41 |
+| N1 | 64 | 1.96 / 2.72 | **1.75 / 1.96** |
+| N2 | 64 | 1.96 / 2.72 | 0.52 / 0.65 |
+| N3 | 64 | 1.96 / 2.72 | **1.92 / 2.32** |
+| B_nc and U1 references | — | 0.02 | — |
+| **TP-1 total** | | **14.4 / 18.1** | **6.5 / 7.2** |
+
+| TP-2 MV-rural | Trials | Closed-loop CPU-h | `offline_init` CPU-h, central / conservative |
+|---|---|---|---|
+| B1 | 32 | 0.80 | 0 |
+| B2, B4, B6 | 32 each | 1.17 each | 0 |
+| B5 | 32 | 0.92 | 0 |
+| N3 | 64 | 2.83 | **1.48 / 1.79** |
+| References | — | 0.05 | — |
+| **TP-2 total** | | **8.1** | **1.5 / 1.8** |
+
+- **Step 0:**
+  - B3 calibration (at most 32 trials × 3 passes × 30 days): ≤ 0.74 CPU-h.
+  - The recording takes 1 day, which is negligible.
+- **Evaluation:** offline initialisation once per (arm, feeder) costs 0.14 + 0.03 CPU-h.
+
+**Budget effect [ANALYSIS]:**
+- Measured offline initialisation adds **+8.0 CPU-h (central) / +9.0 (conservative)**, plus ≤ 0.9 for Step 0 and evaluation initialisation.
+- On FR's post-D-020 figure (about 131 / 139 median), that gives about **140 / 149**. This is below 150, with almost no margin on the conservative branch.
+- **Possible double count or gap, which FR or A8 should check:**
+  - My closed-loop TP-1 total at 32 trials for every arm is 10.5. That matches A1 §A6.2's 10.4 "(32 trials)".
+  - The 64-trial parity for N0–N3 (D-019 item 5) adds **+3.9 CPU-h**.
+  - If FR's 124 / 132 baseline was built on the 32-trial row, the totals are about **144 / 153**, and the conservative branch exceeds 150. D-019's ladder then applies, with no trial cut allowed.
 
 ## 4. Exact accumulators versus iterative components (D-020 item 8)
 
@@ -154,14 +212,17 @@ The numbers R-2 and R-5 were never assigned in the wave-1 report: the list skips
   - `needs_offline`, `offline_signature`, `require_offline` and `OfflineStateError` are added.
   - `_log*` state keys are not counted as memory (S unchanged: B3 S = 274).
 - `estimators/meta.py` and `estimators/nl.py`: `offline_init` records `offline_sig`.
-- `tests/test_estimators_a6.py`: 15 new tests (D-020 items 8, 9, 11). **A6, metamorphic and contract test files: 103 passed.** The full suite result is under "What I could not do" or in the reply.
+- `tests/test_estimators_a6.py`: 15 new tests (D-020 items 8, 9, 11). - **Test results:**
+  - The A6, metamorphic and contract test files: **103 passed**.
+  - The full fast suite: **199 passed and 2 failed**. The failures were `test_golden[…/U2]`, while `tests/golden/timing_draw2000.json` was being rewritten during the run (another agent, apparently I-058).
+  - Re-run alone, `tests/test_golden.py` gives 10 passed. U2 does not use any file I changed.
 - **Runner side (A8):**
   - Call `require_offline` before tick 0.
   - Apply ξ from `B3.excitation()` as q = q_c + ξ, in place of the dither, and re-apply `B3.scale_to_box(ξ, a_d·Q_max(t))` at the application tick.
   - Use the (1 − a_d) box for B3.
 
 ## Issues identified
-- **A6-T1 (Major, budget):** offline initialisation in tuning was unbudgeted. It is now measured (§3); see the total.
+- **A6-T1 (Major, budget, I-059):** offline initialisation in tuning was unbudgeted. Measured, it adds +8.0 / +9.0 CPU-h. Depending on whether the 64-trial parity is already in FR's baseline, the core lands at about 140 / 149 or 144 / 153 (§3.2).
 - **A6-T2 (Minor):** J_mix needs changes to the 33-i exogenous generation and to the 33-i J_exc/J_ss masks (A8 `schedules.py`/`exo.py`; A5 metrics).
 - **A6-T3 (Minor):** new seed-tree keys (Sobol 300 + arm, OE 200 + arm) must be added to `seeds.py` and frozen with it (A8).
 - **A6-T4 (Minor, item 11):** `require_offline` is **not** called inside `step()`, because the orchestrator's `tests/test_metamorphic_nl.py` steps offline arms without `offline_init`. The arm-level guard is the runner's call. If FR wants `step()` itself to raise, that test needs an `offline_init` call (orchestrator's file).
