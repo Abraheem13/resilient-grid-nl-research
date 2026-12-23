@@ -1,9 +1,16 @@
-# prereg/thresholds.yaml -- DRAFT (A1 v2.6, 2026-12-23). NOT FROZEN.
+# prereg/thresholds.yaml -- DRAFT (A1 v2.7, 2026-12-23). NOT FROZEN.
 # Every pre-registered number the code reads, with the section of prereg/preregistration.md that fixes it.
-# Values are copied from that text; none is new. Six fields are null PLACEHOLDERS, filled at the freeze (never before,
-# never after seeing results) and recorded in the SHA-256 manifest (preregistration.md A17 C-1, C-5):
-#   seeds.root_entropy, seeds.g2_ho_holdout_seed, statistics.analysis_entropy, tuning.schedules_document_sha256,
-#   statistics.bootstrap_3draw.B, statistics.bootstrap_33i.B (the text fixes no B for these; D-023 P-5 freezes B with ROOT).
+# Values are copied from that text; none is new. Seven fields are null PLACEHOLDERS (one more null, the escalation ceiling, is null by rule), filled at the freeze (never before,
+# never after seeing results) and recorded in the SHA-256 manifest (preregistration.md A17 C-1, C-5). Every null below,
+# with who fills it and when:
+#   seeds.root_entropy               orchestrator / A8, at the freeze (C-1), with the audit branch
+#   seeds.g2_ho_holdout_seed         orchestrator / A8, at the freeze (C-1); the G2-HO row is then re-run (A4.4)
+#   statistics.analysis_entropy      orchestrator / A8, at the freeze, with root_entropy (STATS_ENTROPY, P-5)
+#   tuning.schedules_document_sha256 orchestrator, at the freeze (C-5), SHA-256 of A6_tuning_schedules.md as ruled
+#   budget.expected_core_cpu_h.checkpoint   A8, at the 7-day timing checkpoint (median of 3, production host); logged before the freeze
+#   budget.wall_time_h_checkpoint           A8, at the checkpoint (measured worker count and memory per worker)
+#   budget.ladder_step_applied              A8, at the checkpoint, from timing only; logged in DECISION_LOG
+#   budget.escalation.ceiling_cpu_h  stays null by rule (D-025 §3: no ceiling; bound KR-6)
 # prereg/SHA256SUMS is NOT part of this draft: only the orchestrator writes it, at the freeze; its existence unlocks
 # the tuning and evaluation draws in src/cvvbench/data/seeds.py.
 
@@ -99,7 +106,7 @@ statistics:              # A10.2-A10.4
   vm_win_reduction_where_ceiling_ge_1: 1.0
   ci_level: 0.95
   bootstrap_5draw: {B: 10000, scheme: paired_hierarchical_draws_then_seeds, robustness: draw_t_interval_df4}
-  bootstrap_3draw: {scheme: two_stage_windows_then_seeds_draws_as_strata, B: null}   # PLACEHOLDER: fixed at the freeze with ROOT
+  bootstrap_3draw: {scheme: two_stage_windows_then_seeds_draws_as_strata, B: 10000}   # MV-mix (D-024 item 3)
   eligibility: "K0-active and per-window mean G2 ceiling >= floor on the pre-declared unit"
   null_codes: {N-V: "upper bootstrap CI < floor", N-V_marginal: "N-V and t-interval upper > floor", N-I: "K0 inactive",
                KR-2: "K0-active and mean < floor <= upper CI (value not excluded)"}
@@ -113,7 +120,7 @@ statistics:              # A10.2-A10.4
   exceeds_prediction: {claim_ci_level: 0.90, claim_ci: one_sided_5pct, audit_and_escalation_trigger: point_estimate}
   tie_margin_relative_source: comparator_per_window_mean_excess_on_tuning_draws   # frozen before evaluation (P-11)
   half_ceiling_tost: {family: E, margin_factor: 0.5, ceiling: "frozen controller, primary weighting", requires: "ceiling lower CI > 0 and A10.4 power rule", else: not_powered}
-  bootstrap_33i: {B: null, block_days: 7, blocks: 52, last_block_joins_days: [364, 365], paired_across: [seeds, arms], then: seeds_within_draw, draws: strata}
+  bootstrap_33i: {B: 10000, block_days: 7, blocks: 52, last_block_joins_days: [364, 365], paired_across: [seeds, arms], then: seeds_within_draw, draws: strata}
   holm_p: {bootstrap: percentile_from_own_resamples, draw_level: student_t, combine: max_over_procedures, normal_approximation: false}
   bootstrap_streams: "one per (cell, contrast, endpoint) tag from analysis_entropy"
   mc_se_report_within: 1.0          # CI limit within 1 Monte-Carlo SE of a threshold is reported as such (P-5)
@@ -136,6 +143,7 @@ tuning:                  # A7 items 4-6, 11-12
   all_trials_infeasible: no_feasible_configuration   # excluded from comparator choice; counts as not beating it
   sparse_density_check: {top_trials: 4, episode_days: 90, draw: 1003, events_per_year: 12, use: reported_only}
   sparse_density_episode: {start_day: "U{0..276}", switch_days_per_config: 6, events: 3, configs: uniform}   # S-T (RL-10)
+  no_fiv_arms_exempt_from_gamma0: [B_nc, B0, B1, B2, B3, U1, U2]   # D-024 item 5; configs/methods/arms.yaml fixed.no_fiv_arms
   recording: {cell: REC, draw: 1000, seed: 0, days: 36, day_rule: "10*r + U{0..9}, r = 0..35", gamma0: pooled_over_days, oe_day_rule: "e mod 36", E_off: 200}
   schedules_document_sha256: null   # PLACEHOLDER: recorded at the freeze
 
@@ -145,13 +153,18 @@ matched_budget:          # A7
   mvrural_x2_knobs: {N3_K: 82, N3_k_w: 40, B9_K_GP: 9, B9_C_GP: 23, B10_d_a: 10}
 
 budget:                  # A6.2, A6.3, A12
-  cap_cpu_h: 150
-  cap_raised_cpu_h: 170  # ladder step (v), only with >= 14 days of KR-6 margin
-  kr6_margin_days: 14
-  escalation: {funded: outside_cap_workstation_reserve, ceiling_cpu_h: 70, order: ["33-iii", "33-i", "MV-mix"],
-               mv_mix_first_tunes: [B3, B7, B8, B9, B10, N0, N1, N2], beyond_ceiling: triggered_not_run}   # in-cap reserve deleted
+  cap_cpu_h: 250        # C = core + tuning; raised once from 150 (D-025); any further change before the freeze is an amendment
+  wall_time_h_max: 72    # production host, measured worker count; resumable sessions allowed
+  wall_time_h_checkpoint: null   # PLACEHOLDER: A8 at the checkpoint
+  ladder: ["0: exact speed-ups (a), (b) only if validated and ratified before the checkpoint", "1: U2 every 15 ticks on MV-mix (applied)", "2: MV-mix 6 months, counts scaled", "3: seeds 10 -> 8, every core cell and arm", "4: seeds 8 -> 5, every core cell and arm", "5: KR-6 (no cap raise)"]
+  ladder_step_applied: null      # PLACEHOLDER: A8 at the checkpoint
+  secondaries: outside_C_first_misfit_ends_list   # against 250 CPU-h and the remaining wall time
+  escalation: {funded: outside_cap, ceiling_cpu_h: null, bound: KR-6, every_triggered_runs: true,
+               rl15_order_if_kr6_projection_fails: ["33-iii", "33-i", "MV-mix"], not_fitting: triggered_not_run_next_considered,
+               worst_case_in_checkpoint_projection: all_three, mv_mix_first_tunes: [B3, B7, B8, B9, B10, N0, N1, N2]}   # D-025 §3
   timing_statistic: median_of_3_runs_per_arm_7_days   # C includes offline_init, Step 0 and D4
-  expected_core_cpu_h: {central: 140, conservative: 149}   # with measured offline_init (I-059); confirmed at the checkpoint
+  escalation_costs_cpu_h_central: {"33-iii": 24.8, "33-i": 20.4, "MV-mix": 39.3, all_three: 84.5}   # A8 12.4; re-costed at the checkpoint
+  expected_core_cpu_h: {central: 179.6, conservative: 188.4, checkpoint: null}   # A8 12.2, learning arms on pilot priors (up to ~19 CPU-h more); checkpoint fixes C
 
 dates:                   # A12 KR-6
   g1_g2: 2027-02-12

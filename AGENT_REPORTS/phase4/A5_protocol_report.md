@@ -319,7 +319,7 @@ New issue for A8 (code reading, not my file): `data/seeds.root()` reads `th["roo
 
 | Ruling | Code | Test |
 |---|---|---|
-| O-1: triggers (ii), (iii) at the 90 % CI (one-sided 5 %), every procedure | `item9_trigger="ci90"`. The audit (`Contrast.audit`) and the reduced-arm escalation (`Contrast.escalation`, with the 70 CPU-h order 33-iii, 33-i, MV-mix in its flag) are set on the point form of (ii)/(iii). The point-only flag is attached only when the CI trigger is false. | `test_item9_at_90_percent_and_point_audit`: a contrast that triggers at 90 % but not at 95 %; point-only audit; point-only escalation; CI escalation |
+| O-1: triggers (ii), (iii) at the 90 % CI (one-sided 5 %), every procedure | `item9_trigger="ci90"`. The audit (`Contrast.audit`) and the reduced-arm escalation (`Contrast.escalation`) are set on the point form of (ii)/(iii). The escalation flag follows D-025: the escalation runs outside the cap with no CPU ceiling, and the RL-15 order (33-iii, 33-i, MV-mix) applies only if the KR-6 projection fails. The earlier 70 CPU-h text is removed. The point-only flag is attached only when the CI trigger is false. | `test_item9_at_90_percent_and_point_audit`: a contrast that triggers at 90 % but not at 95 %; point-only audit; point-only escalation; CI escalation |
 | O-2: T with flag; qualified label; flagged-T count | `worse_inside_margin="T_flag"`; `Contrast.worse`; `outcome_label()`; `summarise_ties()` ("k of n T were 'statistically worse'"; the count in label cells) | `test_labels_d023` |
 | O-3 | `vm_fail="harm_shown"`: L only if the lower 95 % limit > +1 VM under every procedure; otherwise "inconclusive", and never T | `test_vm_noninferiority_not_shown_vs_harm` |
 | Item 2: T needs both F2 tests after Holm | `vm_holm_link="inconclusive"`. `apply_family("F2")` builds each contrast's own VM test (key = cell, contrast) unless one is passed in. A T whose VM test passed unadjusted but failed Holm becomes "inconclusive", flagged "VM non-inferiority passed unadjusted, not after Holm". | `test_vm_holm_link_ruled`, `test_holm_f2_includes_vm_noninferiority_tests` |
@@ -330,7 +330,7 @@ New issue for A8 (code reading, not my file): `data/seeds.root()` reads `th["roo
 | P-11 | `Contrast.excess_from` must be `"tuning"`; anything else raises. | in `test_labels_d023` |
 | P-12 | Unchanged (maximum over procedures, own resample distribution, no normal approximation). | existing tests |
 | §8 G-1 | `weakest_null(codes)` (KR-2 < N-V (marginal) < N-V). The pooled 33-ii values code as FR says: 0.349 [0.057, 0.482], t upper 0.480 → N-V; 0.495 [0.042, 0.697] → KR-2. | `test_weakest_null` |
-| §8 G-2, G-3, labels | A **label cell** is one where 0.25 % ≥ the ceiling under any reported weighting (`Contrast.ceiling`, `other_weightings`). There, "tie" and "practically equivalent" are never printed, and `claim_name()` returns "non-inferiority at 0.25 % J_nc". Percentages of the ceiling are printed only if the ceiling's lower 95 % CI is > 0; otherwise the label carries "no positive value demonstrated in this cell (G2 ceiling x % [CI])". `MANDATORY_SENTENCE` holds §8 (2) verbatim. | `test_labels_d023` (33-ii, 33-iii, 33-i, MV (ii), MV (iii), a cell that is a label cell only under another weighting) |
+| §8 G-2, G-3, labels | A **label cell** is one where 0.25 % ≥ the ceiling under any reported weighting (`Contrast.ceiling`, `other_weightings`). There, "tie" and "practically equivalent" are never printed, and `claim_name()` returns "non-inferiority at 0.25 % J_nc". Percentages of the ceiling are printed only if the ceiling's lower 95 % CI is > 0; otherwise the label carries "no positive value demonstrated in this cell (G2 ceiling x % [CI])". `MANDATORY_SENTENCE` holds §8 (2) as amended by D-024 item 1(a): "passes the test at ±0.25 % of the no-control cost" and "pre-specified value gate (rule fixed before the values were computed)". I also wrote "0.25 % of the no-control cost" instead of "J_nc" at its other two places, following item 1(a)'s abstract rule; A1 should confirm. Bootstrap B is 10,000 for MV-mix and 33-i (D-024 item 3; `stats.B_3DRAW`, `B_33I`). Test: `test_d024_d025_texts`. | `test_labels_d023` (33-ii, 33-iii, 33-i, MV (ii), MV (iii), a cell that is a label cell only under another weighting) |
 | §8 (3) family-E half-ceiling TOST | `e_half_ceiling(cell, cost, ceiling)`: margin ½ × ceiling (frozen controller, primary weighting). It returns "not applicable" where the ceiling's lower CI ≤ 0 and "not powered" where the §A10.4 rule fails under any procedure; otherwise "pass" or "not shown". | `test_e_half_ceiling_and_fr_power_figures` |
 
 **One wording I composed (FR or A1 to confirm).** §8 gives the "statistically worse" text for G-2 cells, but not the text for an unflagged T in a G-2 cell. I print "T: within ±0.25 % J_nc, a margin larger than the entire value of perfect sensitivity knowledge in this cell; Δ = …; no positive value demonstrated in this cell (G2 ceiling x % [CI])".
@@ -387,4 +387,33 @@ Scripts: `scratchpad/a5p4/block_cov.py`, `block_cov2.py` → `block_cov.txt`, `b
 - **Whom it favours:** under-coverage favours the null (easier T).
 
 ### 7.5 Tests
-62 tests pass (`.venv/bin/python -m pytest -q -p no:cacheprovider tests/test_protocol_*.py`, about 50 s).
+63 tests pass (`.venv/bin/python -m pytest -q -p no:cacheprovider tests/test_protocol_*.py`, 79 s), including `test_d024_d025_texts`.
+
+## 8. RL-16: which buses my G2 violation counts used (`_prompts/2026-12-23_close_open_points.md`, A5)
+
+**Answer.** My G2 VM and VI on the SimBench feeders were taken over **every node of my AC solver vector**: the non-slack nodes of pandapower's internal ppc for each configuration (`gs5_sim.py` line 52, `Vm = |Vn|`). That is the same defect A8 found.
+
+| Feeder | Real pandapower buses | My solver nodes | Auxiliary (open-line-end) nodes | Fused pairs counted once |
+|---|---|---|---|---|
+| MV-rural ×2 | 97 | 100 (95 configurations), 101 (base), 95 (one) | 5 / 6 / 0 | 2 |
+| urban | 144 | 149 / 150 | 10 / 11 | 5 |
+| comm | 107 | 110 / 111 | 6 / 7 | 3 |
+
+Source: `scratchpad/a5p4/rl16_map.py`, `rl16_map_gs5.py` → `rl16_ridx_*.pkl`. Every configuration of my bank was rebuilt, and Y and the node order were asserted equal to the bank. No bus is unsupplied in any configuration. `case33bw` is unaffected: 32 non-slack buses, the tie switches are lines, and there are no auxiliary nodes.
+
+**Re-run.** I re-ran the three D-018 box runs unchanged: MV-rural 2,304 windows, urban 360, comm 264. They now also record VM/VI over the real buses (A8's definition: fused pairs twice, slack at |V_s|).
+- **Regression:** the new pickles reproduce J and the old VM flags exactly (max |ΔJ| 0, 0 flag mismatches).
+- **Files:** `scratchpad/a5p3/resK2_*_box_rl16.pkl`; analysis `scratchpad/a5p4/rl16_an.py` → `rl16_mvr_x2.txt`, `rl16_gs5.txt`.
+
+| Cell | ΔVM ceiling (mean, max per window): old → real buses | VM per window B0 / droop: old → real | Window × arm VM counts that differ | VI per window B0 / droop: old → real |
+|---|---|---|---|---|
+| MV-rural ×2 (ii) | 0, 0 → **0, 0** | 0.095 / 5.583 → 0.095 / 5.577 | 3 of 1,848 (droop, by 1) | 0.00010 / 0.0197 → 0.00010 / 0.0159 |
+| MV-rural ×2 (iii) | 0, 0 → **0, 0** | 3.736 / 5.743 → 3.736 / 5.743 | 0 of 23,496 | 0.2926 / 0.4478 → 0.2925 / 0.4474 |
+| urban (ii) | 0 → **0** | 0 / 0 → 0 / 0 | 0 of 3,960 | 0 → 0 |
+| comm (ii) | 0 → **0** | 0 / 1.773 → 0 / 1.773 over all (ii) windows; the reported cell (family, first seed): 2.786 → 2.786 | 0 of 2,904 | 0 / 0.0037 → 0 / 0.0028 |
+
+**Conclusion.**
+- **ΔVM = 0 holds on the real buses in every cell.** No reported VM value changes at the precision printed in §14, prereg H1 or RERUN-15 (MV (ii) droop 5.58, (iii) 3.74 / 5.74, comm 0.00 / 2.79).
+- **Only droop's VI on MV (ii) and comm falls**, by 20–23 %, because auxiliary nodes duplicated violating line ends. VI was not reported in §14.
+- **Nothing to correct in A1.** The real-bus pickles are available if A1 wants VI.
+- My scratch simulators keep the old counters for reproducibility, and add `VMr`/`VIr` when `RIDX` is set (backups in `code/bak_pre_rl16/`).

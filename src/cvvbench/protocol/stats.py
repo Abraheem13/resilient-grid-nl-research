@@ -36,7 +36,8 @@ from scipy import stats as _st
 
 ALPHA = 0.05
 B_MAIN = 10_000
-B_G2 = 2_000
+B_G2 = 2_000                # G2 ceilings only (A5's an3/an4 rule; unchanged by D-024 item 3)
+B_3DRAW = B_33I = B_MAIN    # D-024 item 3: MV-mix two-stage and 33-i block bootstrap also B = 10,000
 DELTA_K2 = 0.15
 FLOOR = 0.5                 # % J_nc
 TIE_ABS = 0.25              # % J_nc
@@ -294,7 +295,7 @@ def block_bootstrap(br: BlockRatio, B: int, rng: np.random.Generator) -> np.ndar
     return out
 
 
-def block_intervals(br: BlockRatio, rng: np.random.Generator, B: int = B_MAIN) -> list[Interval]:
+def block_intervals(br: BlockRatio, rng: np.random.Generator, B: int = B_33I) -> list[Interval]:
     bt = block_bootstrap(br, B, rng)
     return [Interval("block7", br.estimate(), percentile_ci(bt, .95), percentile_ci(bt, .90), float(bt.std(ddof=1)), None, bt)]
 

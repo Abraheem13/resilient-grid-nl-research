@@ -338,3 +338,16 @@ def test_ruled_rates_o1_detection_and_false_alarm():
     assert _sim(O.RULED, 0.19, true=0.03).get("T", 0) >= 0.95
     r = _sim(O.RULED, 0.19, vm_sd=1.5)
     assert r.get("L", 0) <= 0.05
+
+
+def test_d024_d025_texts():
+    assert "passes the test at ±0.25 % of the no-control cost" in O.MANDATORY_SENTENCE
+    assert "pre-specified value gate (rule fixed before the values were computed)" in O.MANDATORY_SENTENCE
+    assert "equivalence test" not in O.MANDATORY_SENTENCE and "J_nc" not in O.MANDATORY_SENTENCE
+    R = {"B5": [iv(-0.02, 0.05), iv(-0.02, 0.06, df=4, proc="draw_t")]}
+    e = C([iv(0.0, 0.05), iv(0.0, 0.06, df=4, proc="draw_t")], vs_R=R)
+    assert e.escalation and not any("CPU-h" in f for f in e.flags) and any("KR-6" in f for f in e.flags)
+    assert S.B_3DRAW == S.B_33I == S.B_MAIN == 10_000
+    import inspect
+    assert inspect.signature(S.block_intervals).parameters["B"].default == 10_000
+    assert inspect.signature(S.intervals).parameters["B"].default == 10_000

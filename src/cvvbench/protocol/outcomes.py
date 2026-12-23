@@ -44,10 +44,11 @@ RULES = dict(RULED)            # D-023; the other values are kept only to reprod
 NULL_ORDER = ("KR-2", "N-V (marginal)", "N-V")   # weakest first (D-023 §8 G-1)
 FLAG_WORSE = "statistically worse"
 FLAG_HOLM_VM = "VM non-inferiority passed unadjusted, not after Holm"
-MANDATORY_SENTENCE = ("In cells where the entire value of perfect sensitivity knowledge is below the 0.25 % J_nc margin, "
-                      "any estimator performing between the no-learning baseline and the oracle passes the equivalence "
-                      "test; there the null rests on the pre-registered value gate, and the test shows only that "
-                      "learning cost no more than 0.25 % J_nc.")
+MANDATORY_SENTENCE = ("In cells where the entire value of perfect sensitivity knowledge is below the 0.25 % margin, "
+                      "any estimator performing between the no-learning baseline and the oracle passes the test at "
+                      "±0.25 % of the no-control cost; there the null rests on the pre-specified value gate (rule fixed "
+                      "before the values were computed), and the test shows only that learning cost no more than 0.25 % "
+                      "of the no-control cost.")   # D-023 §8 (2) as amended by D-024 item 1(a)
 
 
 def _rule(rules, k):
@@ -216,7 +217,8 @@ def _item9(c: Contrast) -> list:
     c.audit = bool(trig) or point_ii or point_iii
     c.escalation = point_iii and not c.eligible
     if c.escalation:
-        c.flags.append("reduced-arm escalation triggered (point form, §A6.3; ceiling 70 CPU-h, order 33-iii, 33-i, MV-mix)")
+        c.flags.append("reduced-arm escalation triggered (point form, §A6.3; runs outside the cap with no CPU ceiling; "
+                       "the RL-15 order 33-iii, 33-i, MV-mix applies only if the KR-6 projection fails, D-025)")
     return trig
 
 
