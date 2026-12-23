@@ -127,4 +127,30 @@
 
 No ruling here adds core CPU. Analysis-side costs (block bootstrap, Holm) are negligible. The escalation moves outside the cap (item 4). C stays at about 140 / 149 CPU-h.
 
+## 8. Addendum (2026-12-23, 09:21 UTC): G-1 to G-3, and what the TOST proves
+
+This section supersedes §6's "N-V (marginal) under each" and the parts of §2 named below. It is still blind: no learner value exists.
+
+| Gap | Decision | Whom it favours |
+|---|---|---|
+| **G-1** | **The text is corrected.** Every weighting is coded by the unchanged rule. At the frozen controller, pooled 0.349 [0.057, 0.482] with t upper 0.480 is **plain N-V**. At (0.15, 0.10), pooled 0.495 [0.042, 0.697] gets the **KR-2 code** ("predicted null by KR-2; value not excluded"). One-seed 0.187 is N-V (marginal). The third weighting is coded by the same rule. **Where weightings disagree, the cell row shows every code, and the headline and abstract use the weakest null claim** (order: KR-2 < N-V (marginal) < N-V). At the frozen controller that is N-V (marginal), as the headline already says. | It works against the null (the weakest claim is reported). The correction itself is neutral. |
+| **G-2** | **A percentage is printed only if the ceiling's lower 95 % CI is > 0.** Otherwise the line reads "no positive value demonstrated in this cell (G2 ceiling x % [CI])". On the current values, 33-ii and 33-iii get percentages; 33-i (−0.006) and MV-mix (ii) (0.025 [−0.002, 0.061]) get the sentence. | Neutral. It prevents a meaningless or exploding ratio. |
+| **G-3** | **The proposal is accepted, and extended.** In label cells the flagged T reads "**statistically worse, within ±0.25 % J_nc, a margin larger than the entire value of perfect sensitivity knowledge in this cell ([c] %)**". In G-2 cells it reads "**statistically worse, within ±0.25 % J_nc, in a cell with no positive value demonstrated**". "Practically equivalent" survives only where the margin is below the ceiling (at present MV-mix (iii)). | It works against the null (the banned word cannot return). |
+
+**What the TOST proves in label cells.**
+
+In those cells, the upper side of the TOST is structural. Any estimator that performs between B0 and U1 passes it. Passing therefore shows **only that the learner did not cost more than 0.25 % J_nc against the comparator**: a non-inferiority result. It says almost nothing about whether the learner learned.
+
+Rulings:
+- (1) **The order of the claim.** In label cells, the confirmatory null rests **first on the pre-registered G2 ceiling**, which is the value at stake, with its codes and CIs. It rests **second on the F2 test**, which Results and the abstract call "non-inferiority at 0.25 % J_nc", never "equivalence" or "tie". The F2 code letter and Holm are unchanged.
+- (2) **One sentence in the abstract and Results, mandatory:** "In cells where the entire value of perfect sensitivity knowledge is below the 0.25 % J_nc margin, any estimator performing between the no-learning baseline and the oracle passes the equivalence test; there the null rests on the pre-registered value gate, and the test shows only that learning cost no more than 0.25 % J_nc."
+- (3) **A reported discriminating test (family E, unadjusted, never confirmatory).**
+  - It is a TOST at margin = ½ × the G2 ceiling, for every label cell whose ceiling has a lower CI > 0, run only where the §A10.4 power rule holds.
+  - Otherwise it is printed as "not powered".
+  - At the current SEs this is powered in 33-ii (half-ceiling 0.094 against the required ≈ 0.054) and not powered in 33-iii (0.038 against ≈ 0.086).
+  - The constant is fixed now: "half-ceiling, ceiling at the frozen controller, primary weighting".
+  - It adds no runs.
+
+**Whom it favours.** (1) to (3) all work against the null. They limit what a T can be said to prove, and they add the one test that can tell a learner apart from B0.
+
 *FR — PENDING HOD APPROVAL.*

@@ -75,3 +75,4 @@
 - A8 wave 2 reviewed: 233 package tests and 47 protocol tests pass on the orchestrator's run. Orchestrator edits: GitHub Actions made manual-only; WSL2 guide corrected (file transfer by download, memory limit, administrator's permission for a self-hosted runner).
 - Slow MV-rural AC validation passes (1 test, 59 s). A6 answered six readings; one exposed an unequal start between classical and learning arms (I-070), confirmed in the runner code. No run is affected: no arm has been evaluated.
 - D-023: FR ruled on the outcome rules, P-1 to P-14 and RL-2/6/10/11. Orchestrator checked the ruling against the stored values; three gaps and one framing issue (I-071) returned to FR.
+- FR addendum §8 received and checked; one stale interval (MV-mix (ii)) corrected in the A1 prompt. Commit history shows the 0.5 % floor was fixed about five hours before the first G2 values (I-072).
