@@ -8,11 +8,11 @@
 - **Supersedes:** the abstract in FR_ruling_outcome_rules.md §9 (D-024). All other parts of D-024 stand.
 
 ## 1. B-24 — ruled abstract template
-Template, with every clause present. Its count is **198 words by `wc -w`**: a placeholder counts as 1 word, and so does the number that replaces it.
+Template (amended by §5, D-028 §5), with every clause present. Its count is **196 words by `wc -w`**: a placeholder counts as 1 word, and so does the number that replaces it.
 
-> We benchmark adaptive sensitivity estimators feeding one fixed online-feedback-optimisation Volt/VAR controller, stability-certified on a sampled operating envelope, in PV-rich distribution networks. In none of 15 feeder–regime cells did adaptive estimation pass both an identifiability gate and a pre-specified value gate. Where topology changes were identifiable (33-bus), perfect sensitivity knowledge is worth on average 0.18–0.35 % of the no-control cost by weighting (95 % CIs within 0.03–0.48; t-interval limit 0.58, marginal; controller-dependent), mostly in one post hoc configuration (0.52 %, exploratory); where value is larger (MV feeder after faults, 0.37 %), changes are not identifiable. Versus the best tuned non-oracle method, adaptive and droop included, our nested-learning estimator was non-inferior at 0.25 % of the no-control cost in [a] of [n] cells ([k] statistically worse); inconclusive in [b]; worse in [c] ([x] %); better than predicted in [d] ([y] %, exploratory, audited). Violation-minutes were non-inferior in [m1] cells, inconclusive in [m2], higher in [m3]. Where perfect knowledge is worth under 0.25 %, any estimator between baseline and oracle passes, so the null rests on the value gate. Versus tuned local droop (local voltage only; not designed for this cost), the nominal-model controller changed cost [±x] % and violation-minutes [±v]/day.
+> We benchmark adaptive sensitivity estimators feeding one fixed online-feedback-optimisation Volt/VAR controller, stability-certified on a sampled operating envelope, in PV-rich distribution networks. None of 15 feeder–regime cells passed both gates for adaptive estimation: identifiability and a pre-specified value gate. Where topology changes were identifiable (33-bus), perfect sensitivity knowledge is worth on average 0.18–0.35 % of the no-control cost by weighting (95 % CIs within 0.03–0.48; t-interval limit 0.58, marginal; controller-dependent), mostly in one post hoc configuration (0.52 %, exploratory); where value is larger (MV feeder after faults, 0.37 %), changes are not identifiable. Versus the best tuned non-oracle method, adaptive and droop included, our nested-learning estimator was non-inferior at 0.25 % of the no-control cost in [a] of 6 comparisons ([k] statistically worse), inconclusive in [b], worse in [c] ([x] %); [d] were unexpectedly better ([y] %; exploratory, audited). Violation-minutes were non-inferior in [m1] of 6, inconclusive in [m2], higher in [m3]. Where perfect knowledge is worth under 0.25 %, any estimator between baseline and oracle passes, so the null rests on the value gate. Versus tuned local droop (local voltage only; not designed for this cost), the nominal-model controller changed cost [±x] % and violation-minutes [±v]/day.
 
-### 1.1 Fill rules. Nothing may be added, so nothing is invented after the results.
+### 1.1 Fill rules (items 2, 3 and 8 amended by §5; where they conflict, §5 wins). Nothing may be added, so nothing is invented after the results.
 1. **Who and what is compared**
    - **"our nested-learning estimator"** = N3, the only arm tested in F2.
    - "Learners" is withdrawn.
@@ -123,3 +123,68 @@ Template, with every clause present. Its count is **198 words by `wc -w`**: a pl
    - every rejection is logged (A8), and the count is reported per arm and feeder in Tab. S-ALL.
    - "The same 64 trials" in §2.3 means these 64 admissible trials.
    - **Favours:** the baseline, because tuning parity is kept. Losing rejected candidates would have given droop fewer trials than D-019 allows.
+
+
+## 5. Amendment: closing the D-028 gaps (D-028 §5; prompt 2026-12-23_FR_D028_gaps.md, read at 14:14 UTC, ruled at 14:15 UTC)
+- **Status:** HOD status PENDING HOD APPROVAL.
+- **Values seen:** none new. No learner outcome exists.
+- **Effect:** the abstract in §1 is replaced in place. Where this section conflicts with §1.1, this section wins.
+
+### 5.1 "Unexpectedly better" is plan item 9, and nothing else
+- **The §1.1 item 3 definition is withdrawn** (the 90 % CI beyond +0.25 %). One label has one definition, so the plan wins.
+- **When a comparison counts in [d]:** item 9 is triggered by its **CI form**, under every procedure, through any of:
+  - (i) the item-2 win pattern;
+  - (ii) the 90 % CI of N3 − U1 lies below 0;
+  - (iii) the 90 % CI of N3 − arm lies below 0 for every arm of C⁻.
+- **What does not count:** a point estimate alone ("point estimate only, not significant"). It does not enter [d]. It still drives the audit and the escalation, as the plan says.
+- **[y]:** the point estimate of N3's gain over the cell's F2 comparator C, in % of the no-control cost. If [d] > 1, give it as a range.
+- **Audit wording:**
+  - "audited" means the audit (a)–(d) passed;
+  - if any audited comparison failed, write "exploratory; audit failed in [f]";
+  - "triggered, not run" escalations are written "exploratory; not audited".
+- The wording is "unexpectedly better", the plan's "unexpected finding". It is never called "confirmatory" or "win".
+- **Favours:** the null. A single plan definition is stricter than an ad hoc one.
+
+### 5.2 Counting comparisons, not cells
+- **The unit is the F2 test.** There are 6 cost comparisons: 33-i, 33-ii, 33-iii, and MV-mix background, (ii) and (iii). There are also 6 violation-minute (VM) tests on the same slots.
+- **[n] is therefore fixed at 6 now**, and the abstract says "6 comparisons". The roster is frozen (§A10.3), so there is nothing left to choose.
+- There is no rule turning MV-mix's three outcomes into one. Every test is reported.
+- **Cost classes are a partition, so [a] + [b] + [c] = 6:**
+  - **[a] = T:** the TOST and the slot's VM non-inferiority both pass after Holm.
+  - **[c] = loss (L):** under the D-023 O-3 harm criterion.
+  - **[b] = everything else.** This includes "VM NI passed unadjusted, not after Holm" and run-failure cases (D-027 §4).
+  - **[k] ⊆ [a]:** the O-2 flag.
+- **[d] is an overlay, not a class.** A comparison that is T (or inconclusive) and also triggers item 9 is counted in its class **and** in [d]. The abstract therefore puts [d] in a separate clause ("[d] were unexpectedly better"). A loss cannot also trigger item 9.
+- **Escalated cell:** the code comes from the F comparator, in the same F2 slot (plan §A6.3). The counts do not change.
+- **VM classes are a partition, so [m1] + [m2] + [m3] = 6:**
+  - **[m1]:** non-inferiority holds, upper 95 % limit ≤ +1 under every procedure, and it passes Holm in F2.
+  - **[m3]:** harm, lower limit > +1 under every procedure.
+  - **[m2]:** everything else.
+  - The flag "statistically more violation-minutes than B0" goes in the tables only.
+- **Favours:** neither side. It removes a free choice in both directions.
+
+### 5.3 Gate sentence
+- **New sentence:** "None of 15 feeder–regime cells passed both gates for adaptive estimation: identifiability and a pre-specified value gate."
+- It is now about the cells, not about an estimator that was run.
+- **Favours:** neither side; it is an accuracy fix.
+
+### 5.4 Tuning-run failures (A8 question 1)
+- **Learning or baseline arm:** a trial that ends in SOLVER_FAIL or CRASH after its one retry is **infeasible** (J_tune = +∞).
+  - It counts toward the arm's parity count and is **not replaced**. Replacing it would make the number of evaluated trials depend on outcomes, whereas the §4.3 screen is applied before the run.
+  - Each failure is logged.
+  - The per-arm count is reported in Tab. S-ALL. If ≥ 10 % of an arm's trials fail, the arm is marked "tuning failures: k".
+  - D-022's all-trials-infeasible rule still applies.
+- **Reference arm, i.e. any arm that J_tune normalises against:** a failure **stops the tuning** of every arm that depends on it.
+  - A code fix goes through the D-027 §5 bug-fix amendment procedure. The affected tuning is then rerun in full, with the same seeds.
+  - There is no partial reuse.
+- **Favours:** neither side. It is symmetric across arms; a fragile arm pays for its own failures.
+
+### 5.5 J_tune family (i) mask (A8 question 2)
+- **Confirmed.** Family (i) uses the ticks outside [t, max(end, t + W)) of every entry, the same mask as the MV-mix background endpoint. Tuning then targets what is evaluated.
+- **A8 test:** a unit test asserts that both masks come from one function and are equal on a fixture with overlapping entries.
+- **Favours:** neither side.
+
+### 5.6 Word counts by `wc -w`
+- All clauses present: 196.
+- Every comparison non-inferior, with [d] = 0, VM "non-inferior in all 6": 172.
+- The banned-word grep is rerun on the amended text: no hit.

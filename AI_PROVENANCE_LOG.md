@@ -53,3 +53,4 @@ Required for MDPI AI-use disclosure (A2 Gate 1 condition S3; I-003). Every AI-ge
 | 2026-12-23 | FR | Abstract patterns and droop ranges (full prompt: _prompts/2026-12-23_FR_B24_B25.md) | phase4/FR_ruling_B24_B25.md (pending) | - |
 | 2026-12-23 | FR; A6; A8 | Droop screen and curve centre (full prompts: _prompts/2026-12-23_droop_screen.md) | FR_ruling_B24_B25.md; control/droop.py; runner/tuning.py (pending) | Screen checked by orchestrator on real vertex sets |
 | 2026-12-23 | FR; A8 | Close the gaps in D-028 (full prompts: _prompts/2026-12-23_FR_D028_gaps.md) | FR_ruling_B24_B25.md (amended); runner/tuning.py, scripts/freeze.py (pending) | Gaps found by orchestrator |
+| 2026-12-23 | A1; A5; A8 | Apply D-028 (full prompts: _prompts/2026-12-23_A1_v29.md) | plan v2.9; abstract counts; tuning failures (pending) | Abstract recounted by orchestrator |
