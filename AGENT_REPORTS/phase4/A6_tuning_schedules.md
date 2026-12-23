@@ -252,6 +252,65 @@ No table assumes 299. The budget therefore stands as long as A8 confirms that th
 - **Code:** no change. No reading showed an error in A6 code.
 - **Runner (A8):** the RL-5 correction is a runner change.
 
+## 8. D-026: stronger B1 droop, with A3's widening and A10 F-5
+
+**Code (A6):**
+- `control/droop.py`:
+  - `RANGES` is the single source of the space (5 dimensions).
+  - `D_S_MAX = 0.18` and the curve-centre band (±0.05) sit next to it.
+  - `hp_from_unit` maps a Sobol point and enforces δ_s ≤ 0.18 by a conditional width, so no trial is lost.
+  - `DroopParams` gains `d_c` and `T_v_s` and validates against `RANGES`.
+  - The stateful controller `Droop` holds L, which is checkpointed.
+  - The screens are `admissible` (unchanged, plus an optional `patterns`) and `admissible_adaptive`.
+- `runner/run_one.py`: the DroopParams build line builds `Droop`. **I also made two small edits to A8's lines:** the checkpoint save adds `droop=…` and the resume adds `dP.load_state_dict(…)`. This was needed for "T_v state in the checkpoint". A8, please review.
+- `protocol/budget.py`: TUNED_DIMS B1 3 → 5 (64 trials).
+- `configs/methods/_generate.py` and `arms.yaml`:
+  - the B1 entry is generated from `droop.RANGES`, with scales, the map, `d_s_max` and `L_band`;
+  - B7 has `own_trials: 0, config_from: B8 (L30)` and B8 has `reused_by` (A10 F-5);
+  - A8's `no_fiv_arms` entry is kept.
+- **Tests:** `tests/test_droop_d026.py`, 10 tests on synthetic plants only. The pre-D-026 droop is reproduced bit for bit, and the golden B1 hash is unchanged (`test_golden[case33bw/33-iii/B1]` passes).
+
+**Ranges (A3, widened by the D-026 rule):**
+
+| Dimension | Range | Scale |
+|---|---|---|
+| δ_db | [0, 0.03] | lin |
+| δ_s − δ_db | [0.01, 0.18 − δ_db], δ_s ≤ 0.18 | lin |
+| γ_r | [0.05, 1] per minute | log |
+| δ_c | [−0.05, 0.05] | lin |
+| T_v | {∞} ∪ [300, 5000] s | inf_or_log |
+
+- The adapted centre is kept in 0.95–1.05 p.u.: L is clipped to the band shifted by −δ_c.
+
+**Stability [ANALYSIS + tests]:**
+- **Washout:** with V_c following V, the steady-state support decays to the δ_c offset term, and to 0 inside the dead band.
+- **The existing screen does NOT cover the slow state.** Scalar counterexample inside the box: γ_r = 0.99, a = 1, T_v = 300 s. The old norm is 0.98, but an eigenvalue is < −1.
+- **New screen:** a contraction of (q_c, L) in one weighted norm diag(I, cI), max over the vertices < 1. It is exact in 1-D over the whole widened box (test).
+  - δ_c does not enter the screen. A wider δ_s only lowers the gain.
+  - It is a proof for a time-varying X in the hull, with dead band and clips, if every dead-band slope pattern is checked (`patterns=True`).
+  - The old T_v = ∞ screen has the same pre-existing pattern gap (A6-B1-2).
+- **Screen cost**, on a synthetic set with 874 vertices and m = 6:
+  - with patterns: 1.5 s (old) and 33 s (adaptive) per trial;
+  - without patterns: 0.02 s and 0.5 s.
+
+**YAML change for A1 (`prereg/thresholds.yaml`), so that tuned dimensions agree with `arms.yaml` and `budget.py`:**
+```yaml
+  trials: {d_le_4: 32, d_5_to_8: 64}          # B1 (d = 5) and N0-N3 get 64
+  tuned_dims: {B1: 5, B2: 3, B3: 4, B4: 4, B5: 3, B6: 4, B8: 2, B9: 4, B10: 4, N0: 5, N1: 8, N2: 5, N3: 8}
+  reuse: {B7: B8_L30, B8_Linf: B8_L30}         # L swept, not tuned (A6 §1.4); no own trials
+  b1_ranges: {d_db: [0.0, 0.03, lin], w_s: [0.01, 0.18, lin], gamma_r: [0.05, 1.0, log], d_c: [-0.05, 0.05, lin],
+              T_v_s: [inf_or_log, 300.0, 5000.0], d_s_max: 0.18, v_c_band: 0.05}
+```
+- **For A8 (matrix):**
+  - B1 now has 64 trials.
+  - B7 needs no TP runs; its frozen hp = B8 L30's.
+  - B1's hp comes from `droop.hp_from_unit(sobol point)`.
+- **For FR:**
+  - (a) Is the adaptive screen (`admissible_adaptive`) accepted in place of "the same screen", given the counterexample?
+  - (b) Should slope patterns be used in both screens (A6-B1-2)?
+  - (c) Should the two values outside the standard (A3 §3) be kept?
+- No tuned-B1 run or outcome was produced. The only runs were unit tests on synthetic plants and a CPU-only timing of the screen.
+
 ## Issues identified
 - **A6-T1 (Major, budget, I-059):** offline initialisation in tuning was unbudgeted. Measured (container prior), it adds +8.0 / +9.0 CPU-h; FR confirms the core at about 140 / 149 (D-022 item 6). Conservative margin to 150 is about 1 CPU-h; it must be re-timed on the production host.
 - **A6-T2 (Minor):** J_mix needs changes to the 33-i exogenous generation and to the 33-i J_exc/J_ss masks (A8 `schedules.py`/`exo.py`; A5 metrics).

@@ -225,23 +225,48 @@ Common to every row: output X̂ᴸ = θ̂[:, 1:m] → §2.3. "Data" lists what e
 - **State:** 36 floats. **Writes:** 0. **Cost:** 0 beyond the OFO step. **Data:** none. **O:** 1. **Tuned:** none.
 - **Dither:** on, as in A1 §A8.3. A secondary no-dither run reports the probing cost.
 
-### 4.2 B1 — Tuned IEEE-1547-type Volt/VAR droop (no OFO, no dither)
+### 4.2 B1 — Tuned IEEE-1547-type Volt/VAR droop (no OFO, no dither) [amended by D-026]
 
 ```
-q_c,t+1 = q_c,t + γ_r ( f(V_t) − q_c,t );   q_t = clip(q_c,t, ±Q_max)
-f(V) = piecewise-linear through (V_ref−δ_s, +Q_max), (V_ref−δ_db, 0), (V_ref+δ_db, 0), (V_ref+δ_s, −Q_max);
-slope k_q = Q_max/(δ_s − δ_db)
+q_c,t+1 = q_c,t + γ_r ( f(V_t; V_c,t) − q_c,t );   q_t = clip(q_c,t, ±Q_max)
+f(V; V_c) = piecewise-linear through (V_c−δ_s, +Q_max), (V_c−δ_db, 0), (V_c+δ_db, 0), (V_c+δ_s, −Q_max);  k_q = Q_max/(δ_s − δ_db)
+V_c,t = L_t + δ_c                                   (curve centre)
+L_t+1 = clip(L_t + α (V_t − L_t), [V_ref − 0.05 − δ_c, V_ref + 0.05 − δ_c]),  α = 1 − exp(−60 s / T_v),  L_0 = V_ref
+        (autonomous V_ref adaptation; V_c stays in 0.95–1.05 p.u., the 1547 V_ref range)
 ```
 
-**Tuned ranges** [DECLARED; illustrative, **not verified against IEEE 1547-2018** (D-006)]:
-- δ_db ∈ [0, 0.03];
-- δ_s − δ_db ∈ [0.01, 0.08] with δ_s ≤ 0.10;
-- γ_r ∈ [0.05, 1] per minute.
-- The untuned reference is A7's curve (0.92/0.98/1.02/1.08; γ_r = 0.5).
+At δ_c = 0 and T_v = ∞, α = 0 and L ≡ V_ref, so the trajectory is bit-for-bit the pre-D-026 droop (test `test_droop_d026_reduces_bitwise`; the golden B1 hash is unchanged). The per-DER state L (m floats) is checkpointed.
 
-**Admissibility screen** (a trial is rejected before running): max over v ∈ 𝒱 of ‖(1 − γ_r)I − γ_r k_q X_v‖₂ < 1. This is a contraction of the linear-region map. Saturation is non-expansive per component.
+**Tuned dimensions [D-026]:** "Tuned dimensions δ_db, δ_s − δ_db, γ_r, δ_c, T_v (ranges above), 64 trials; untuned reference A7's curve."
+- δ_db ∈ [0, 0.03] (lin);
+- δ_s − δ_db ∈ [0.01, 0.18 − δ_db] (lin), with **δ_s ≤ 0.18** (widened from 0.08 / 0.10 by the D-026 rule, A3). It is enforced by drawing the width on [0.01, 0.18 − δ_db], so no Sobol point is lost;
+- γ_r ∈ [0.05, 1] per minute (log);
+- δ_c ∈ [−0.05, +0.05] p.u. (lin; widened from ±0.03 by the D-026 rule, A3: V_ref 0.95–1.05);
+- T_v ∈ {∞} ∪ [300, 5000] s (`inf_or_log`, R-25).
+- The ranges live in one place, `control/droop.py` `RANGES`, together with `D_S_MAX = 0.18` and the V_c band (±0.05). They are written to `configs/methods/arms.yaml` by the generator (A10 F-5). Methods text (A3): "ranges checked against secondary sources that transcribe IEEE 1547-2018 Table 8 (Gupta et al. 2024; SunSpec/Sandia SVP); the standard itself was not consulted." Two values lie outside the standard in the droop's favour and are kept and disclosed (A3 §3): δ_s − δ_db < 0.02 and γ_r < 0.785 per minute. At the 1-min tick every compliant response time maps to γ_r ∈ [0.785, 1].
+- The untuned reference is A7's curve (0.92/0.98/1.02/1.08; γ_r = 0.5; δ_c = 0; T_v = ∞).
 
-**Budget:** state 11 (5 curve parameters + 6 lag states); learned writes 0; ≈ 24 mult-adds per tick; O = 0.
+**What the adaptation does [ANALYSIS, tested]:**
+- When V_c follows the low-passed local voltage, a persistent voltage deviation is washed out. At equilibrium L = V, so q_c* = f(V*; V* + δ_c): the steady-state support decays to the offset term −k_q·(|δ_c| − δ_db)₊·sign(δ_c), and to 0 inside the dead band.
+- The droop then acts only on deviations faster than about T_v, a high-pass action.
+- The exception is when L reaches its ±0.05 clip, which leaves a residual support (`test_adaptation_washes_out_steady_state_support`).
+
+**Admissibility screen:**
+- *T_v = ∞ (unchanged):* max over v ∈ 𝒱 of ‖(1 − γ_r)I − γ_r k_q X_v‖₂ < 1.
+- **The old screen does not cover T_v < ∞.**
+  - With α > 0, the state is (q_c, L) and its linear-region map is A_v = [[(1−γ_r)I − γ_r K X_v, γ_r K], [α X_v, (1−α) I]].
+  - Scalar Jury conditions, with a = k_q x: det = (1−γ_r)(1−α) − γ_r a and 1 − tr + det = γ_r α > 0. The remaining condition is 4 − 2γ_r(1 + a) − 2α + γ_r α > 0.
+  - The old screen gives only γ_r(1 + a) < 2. **Counterexample** inside the ranges: γ_r = 0.99, a = 1, T_v = 300 s (α = 0.181). The old norm is 0.98, but an eigenvalue is < −1 (`test_existing_screen_does_not_cover_the_adaptive_state`).
+- *T_v < ∞, D-026 screen (`droop.admissible_adaptive`):* accept if there is one c > 0, from a fixed grid of 61 values in [10⁻³, 10³], with max_v ‖D_c A_v D_c⁻¹‖₂ < 1 and D_c = diag(I, cI).
+  - In the scalar case this is exactly the binding Jury condition.
+  - **Proof sketch:** the norm is convex in X for fixed slopes and convex in the slopes for fixed X, so the maximum over conv(𝒱) × [0, K] sits at vertex pairs. Dead band and curve saturation give slopes s_i ∈ [0, k_i]. The L clip (its band shifted by −δ_c) is component-wise, so it is non-expansive in the D_c norm. δ_c is an additive offset and does not enter the incremental map, so the widened δ_c box changes no screen verdict. A wider δ_s only lowers k_q. The counterexample (δ_s − δ_db = 0.05) is still inside the box. Tests: `test_screen_on_wider_box_scalar_jury` (a scalar grid over the whole widened box; the screen is sufficient there and, in 1-D, not conservative) and `test_widened_box_and_curve_centre_band`.
+  - The closed loop is therefore an incremental contraction in a fixed norm for any time-varying X in the hull, on ticks where q_c is inside the box (as for the OFO arms, moving-constraint ticks are outside the proof).
+  - This needs the slope patterns {0, k_i}^m: `patterns=True`. A sufficiency test on synthetic data covers the nonlinear controller with a time-varying X.
+- **Pre-existing gap, flagged (A6-B1-2):** the T_v = ∞ screen as declared checks only the full slope K. Mixed dead-band patterns are covered by the same argument only if they are checked too (`admissible(..., patterns=True)`).
+  - Cost on a synthetic 874-vertex, m = 6 set: 0.02 s → 1.5 s (old screen); 0.5 s → 33 s (adaptive screen, accepted case).
+  - That is ≤ about 1 CPU-h per feeder over 64 trials at worst. FR to rule whether to use patterns.
+
+**Budget:** state 19 (7 curve and adaptation parameters + 6 lag states + 6 adapted references L; it was 11 = 5 + 6); learned writes 0; ≈ 36 mult-adds per tick; O = 0.
 
 ### 4.3 B2 — IV-RLS with dither (A7's G1 regression, made recursive)
 
