@@ -87,3 +87,4 @@
 - **A10: NOT freeze-ready.** Three blocking findings (I-078 to I-080), all confirmed by the orchestrator; fixes started. A3: droop ranges must widen (δ_s to 0.18, δ_c to ±0.05); the standard itself was not accessible.
 - Correction: the overall progress figure given so far (about 74 %) had no written basis and was too high. A10's estimate: about 75 % of the way to the freeze and about 45 % of the whole project. From now on both figures are reported separately.
 - A7, independently of A10: NOT freeze-ready (I-079 extended, I-082, I-083). Both blocking findings confirmed by the orchestrator. Seed streams, schedules, windows, masks and power arithmetic check out.
+- D-027 answers both reviews. Roster sizes checked by the orchestrator (12, 4, 14, 35); one gap returned to FR (F4 endpoint in MV-mix). A1 v2.8, A5 and A8 to apply; then A10 and A7 recheck.
