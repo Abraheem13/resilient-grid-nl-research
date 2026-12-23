@@ -43,7 +43,13 @@ def root(draw: int) -> int:
     if not (PREREG / "SHA256SUMS").exists():
         raise FreezeError(f"draw {draw} refused: prereg/SHA256SUMS absent (only the timing draw {TIMING_DRAW} may run before the freeze)")
     th = yaml.safe_load((PREREG / "thresholds.yaml").read_text())
-    return int(th["root_entropy"])
+    v = (th.get("seeds") or {}).get("root_entropy")            # I-075: the key is seeds.root_entropy
+    if v is None:
+        raise FreezeError("seeds.root_entropy is null in thresholds.yaml although prereg/SHA256SUMS exists")
+    v = int(v)
+    if v == ROOT_TIMING:
+        raise FreezeError("seeds.root_entropy equals the pre-freeze timing entropy")
+    return v
 
 
 def _key(feeder, cell, draw, *rest):

@@ -214,6 +214,50 @@ def escalation_plan(triggered, est_cpu_h: dict, wall_available_h: float, workers
                 rl15_applied=True, outside_cap=True)
 
 
+def to_runspec(row: dict, hp_table: dict, offline_dir: str | None = None) -> RunSpec:
+    """Materialise a row: hp from the frozen table hp_table[feeder][arm] (B_nc/B0/U2/U1: {}), offline state path
+    <offline_dir>/<feeder>/<arm> for the offline arms; U2 on MV-mix gets refresh = 15."""
+    names = {f.name for f in fields(RunSpec)}
+    kw = {k: v for k, v in row.items() if k in names}
+    hp = dict(hp_table.get(row["feeder"], {}).get(row["arm"], {}))
+    if row["arm"] == "U2" and row["cell"] == "MV-mix":
+        hp.setdefault("refresh", 15)
+    if row.get("hp_key"):                                  # tuning trial / S-T top-j: hp_table[feeder][arm][hp_key]
+        hp = dict(hp_table.get(row["feeder"], {}).get(row["arm"], {}).get(row["hp_key"], {}))
+    kw["hp"] = hp
+    if row["arm"] in offline.OFFLINE_ARMS:
+        if offline_dir is None:
+            raise offline.OfflineStateError(f"{row['arm']} needs an offline state directory")
+        kw["offline_state"] = str(pathlib.Path(offline_dir) / row["feeder"] / row["arm"] / (row.get("hp_key") or "frozen"))
+    if row["arm"] in fiv_arms():                           # I-070: one Gamma_0 file per feeder, for every F_IV arm
+        if offline_dir is None:
+            raise offline.OfflineStateError(f"{row['arm']} has an F_IV front-end and needs the REC Gamma_0")
+        kw["gamma0"] = str(offline.gamma0_path(pathlib.Path(offline_dir) / row["feeder"] / "rec"))
+    return RunSpec(**kw)
+
+
+def fiv_arms() -> set:
+    """Arms whose estimator has an F_IV front-end (A6 `uses_fiv`)."""
+    from . import run_one
+    return {a for a, c in run_one._registry().items() if getattr(c, "uses_fiv", False)}
+
+
+def check_equal_start(manifests) -> dict:
+    """I-070 summary check over run manifests: within each (feeder, cell, draw), every F_IV arm carries a Gamma_0
+    hash and all carry the same one; arms without F_IV carry none. Returns {(feeder, cell, draw): sha}."""
+    fiv = fiv_arms(); seen = {}
+    for m in manifests:
+        sp = m["spec"]; key = (sp["feeder"], sp["cell"], sp["draw"]); h = m.get("gamma0_sha256")
+        if sp["arm"] in fiv:
+            if h is None:
+                raise AssertionError(f"{key} {sp['arm']}: F_IV arm without a Gamma_0 hash (I-070)")
+            if seen.setdefault(key, h) != h:
+                raise AssertionError(f"{key}: arms start from different Gamma_0 (I-070)")
+        elif h is not None:
+            raise AssertionError(f"{key} {sp['arm']}: arm without F_IV carries a Gamma_0 hash")
+    return seen
+
+
 def summary(rows: list) -> dict:
     out = {}
     for r in rows:

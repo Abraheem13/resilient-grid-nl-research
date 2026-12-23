@@ -331,6 +331,54 @@ test_wave2 + test_d022:                                                        5
 test_runner + test_equal_start + test_d023 + test_methods_config_equals_code:  44 passed in 75.00s
 ```
 
+## 13. D-025 (cap 250 CPU-h + 72 h) and I-075 (post-freeze seed key)
+
+Prompt: `_prompts/2026-12-23_A1_v27_A8_cap.md` (A8); ruling `phase4/FR_ruling_compute_cap.md`. No learning arm was run, and the deferred speed-ups (a) and (b) were not implemented.
+
+### 13.1 I-075 (critical): post-freeze ROOT read the wrong key. Fixed.
+- `seeds.root` now reads `th["seeds"]["root_entropy"]`. It refuses a null value, or the pre-freeze timing entropy, once `SHA256SUMS` exists.
+- New `tests/test_post_freeze.py` exercises the whole post-freeze path on a **temporary copy** of `src/`, `configs/`, `scripts/` and `prereg/`.
+  - The copy has a dummy `SHA256SUMS` and dummy `root_entropy` and `analysis_entropy`, and is imported in a subprocess, so every `__file__`-relative prereg path points at the copy.
+  - Checked: `manifest.frozen()` is True, and a tampered file is detected. `seeds.root` gives the dummy ROOT on evaluation and tuning draws, and `ROOT_TIMING` on draw 2000. `metrics.v_ref_for` gives 1.0 / 1.025, equal to the feeder configs. `stats.frozen_entropy` gives the dummy value. Schedules, the OE key and Sobol all work.
+  - A zero-day B0 run on evaluation draw 0 returns status OK, frozen, not timing-only. It has no tick, so no outcome.
+  - The repository's `prereg/` has no `SHA256SUMS` before or after (asserted).
+- A second test covers the null and timing-entropy refusals.
+
+### 13.2 Matrix (D-025)
+- `CAP_CPU_H = 250`, `WALL_CAP_H = 72`. The escalation ceiling is removed.
+- `escalation_plan(triggered, cost, wall_available_h, workers)`: all triggered escalations run if their wall time (CPU-h / workers) fits the KR-6 time left after C. Only otherwise does the RL-15 order apply (a misfit is "triggered, not run", and the next cell is still considered).
+- `escalation(cell, n_seeds, mv_days)` follows ladder step 2 (MV-mix 6 months).
+- **Defect of mine, now fixed.** My first D-025 edit deleted `to_runspec`, `fiv_arms` and `check_equal_start` from `matrix.py`. That version is in your WIP commit e587d51. I restored them verbatim from 8016564, and the I-070 tests pass again.
+
+### 13.3 Checkpoint record (`runner/costing.py`, `scripts/run_timing.py`)
+- After timing, `run_timing.py` writes `checkpoint.json`, timing fields only. It holds:
+  - C (central, conservative) by part, with each arm labelled "measured" or "prior";
+  - peak RSS per worker (`ru_maxrss` of the timing process, which holds both feeders);
+  - the worker count, min(cores − 1, (RAM − 4 GB) / (peak × 1.25));
+  - wall(C) = C / workers + the longest run, and wall(C + all escalations);
+  - the D-025 ladder step (the first with C ≤ 250 and wall ≤ 72 h; step 5 = KR-6 redirect);
+  - with `--kr6-wall-h`, the worst-case escalation plan.
+- The default arm set is every arm of F except the learning arms, which are added only with `--include-learning`.
+- Tests: `tests/test_costing.py` (5) covers the cost of hand-built rows, workers by RAM and by cores, the ladder order including the 72-h binding case and step 5, and the container-timing record, which contains no outcome key.
+- **Container figures** (draw 2000 timing of §12 and priors; 8 cores and 32 GB assumed):
+  - 7 workers, limited by cores; RAM would allow 14.
+  - C = 179.1 / 187.8 CPU-h, about 26 / 27 h.
+  - With all escalations (84.5 / 91.2): about 38 / 40 h.
+  - **Ladder step 1** (no cut).
+  - The worst-case escalation plan runs all three.
+- Smoke run of the script (B0, B6, U2; 1 day × 1; exit 0, 1 min 48 s): **peak RSS 1,548 MB per worker**. 1-day CPU figures are not representative (U2 day 0 is 2.78 s/day), so it is not a C estimate.
+- **RL-19:** wall time assumes ideal run-level packing. Contention between parallel workers (memory bandwidth) is not modelled, because the checkpoint measures CPU time. If it matters, a one-hour run with all workers at the checkpoint would show it.
+
+### 13.4 docs/WSL2_SETUP.md §7
+- Steps in order: `build_inputs` (frozen inputs and centroid hash), the fast tests, timing of the no-learning arms (this also makes the timing REC recording and Γ̂₀ on draw 2000), the learning arms only after the go-ahead, and reading the result.
+- Expected durations: about 2 + 3 + 15 min (30 with the D-021 revert), plus about 45 min (90 with the revert) for the learning arms.
+
+**Tests (touched plus runner, 2 parallel parts):**
+```
+test_wave2 + test_d022:                                                                      56 passed in 48.89s
+test_runner + test_d023 + test_costing + test_post_freeze + test_data + test_equal_start + test_golden:  69 passed in 110.42s
+```
+
 ## 10. Sources
 
 A1 v2.3 §A6.2, §A6.3, §A7, §A8; A5 report §3.3, §14.9(c) and code `certC2.py`, `certC3.py`, `mvr_cert2.py`, `sim2.py` (l. 72–82), `run_g2b.py` (l. 9); A6 wave-1 report §4 (IR-1…IR-3), A6 spec §2.3, §3.5, §6.2; A7 G1 `fam12.py`, `fam3.py` and pickles; `gate3/A7_addendum_year_length.md`; FR D-020, D-022 (`FR_ruling_tuning_schedules.md`), D-023 (`FR_ruling_outcome_rules.md` §3 P-14, §4, RL-6, RL-11); I-070 prompt; `phase3/pilot_code/a8p3_v2/budget_v4.py`; `A6_tuning_schedules.md` §1–§4, §6; `protocol/metrics.py` (`tick_violation`, `run_metrics`); ISSUE_TRACKER I-064; coordinator messages on D-021, D-022 and I-064.

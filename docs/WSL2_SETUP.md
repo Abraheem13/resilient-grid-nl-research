@@ -82,17 +82,50 @@ uv run --frozen pytest -m slow -q                        # full MV-rural AC vali
 If `tests/test_golden.py` fails on the workstation and passes in the container, stop: the trajectory hashes are
 host-dependent and the orchestrator must decide before any run (A8 §4).
 
-## 7. Timing checkpoint (only when the orchestrator asks; D-019, D-021)
+## 7. Timing checkpoint (only when the orchestrator asks; D-019, D-021, D-025)
+
+One sequence, in this order, on the production host. Nothing else should run on the machine. Close other
+programs and leave one core free: the worker count below already reserves one. Every output is timing only. The
+runner refuses every draw except 2000 before the freeze and writes no cost, voltage, violation or box-change field.
 
 ```bash
-nice -n 0 uv run --frozen python scripts/run_timing.py --out ~/timing_ckpt --repeats 3 --days 7 \
-    --arms B_nc B0 B1 B2 B3 B4 B5 B6 B7 B8 U1 U2
-cat ~/timing_ckpt/projection_decision.json
+cd ~/resilient-grid-nl-research
+export CKPT=~/ckpt_$(date +%Y%m%d); mkdir -p $CKPT
+
+# 1. Frozen inputs and centroid hash (I-054, D-023 RL-11): must end with exit code 0       (~2 min)
+uv run --frozen python scripts/build_inputs.py --out $CKPT/inputs; echo "exit $?"
+
+# 2. Fast tests (single process)                                                          (~3 min)
+uv run --frozen pytest -m "not slow" -p no:cacheprovider -q
+
+# 3. Timing of every no-learning arm on draw 2000, 7 d x 3 repeats, both feeders            (~15 min; ~30 min if
+#    the D-021 revert re-times with wolfe2). The same command first makes the TIMING RECORDING (36 REC days of B0 per
+#    feeder, draw 2000) and its pooled Gamma_0 ($CKPT/timing/rec_<feeder>.npz and rec_<feeder>_gamma0.npz). Every
+#    F_IV arm (B4-B10, N0-N3) starts from that Gamma_0 (I-070); B4 also times its offline_init.
+#    --ram-gb = the memory WSL2 may use (memory= in .wslconfig, here 20), NOT the 32 GB of the PC;
+#    --cores = PHYSICAL cores; --kr6-wall-h = workstation hours available before the KR-6 date (core + escalations).
+nice -n 0 uv run --frozen python scripts/run_timing.py --out $CKPT/timing --repeats 3 --days 7 \
+    --ram-gb 20 --cores <PHYSICAL_CORES> --kr6-wall-h <HOURS_TO_KR6>
+
+# 4. Learning arms: ONLY after the orchestrator's go-ahead (FR D-025 §5). They need A6's hp file (top of the eta-1
+#    range). This adds B9, B10, N0-N3 and their offline_init timing                      (~45 min; ~90 min with revert)
+nice -n 0 uv run --frozen python scripts/run_timing.py --out $CKPT/timing_all --repeats 3 --days 7 \
+    --include-learning --hp-json <A6_HP_FILE> --ram-gb 20 --cores <PHYSICAL_CORES> --kr6-wall-h <HOURS_TO_KR6>
+
+# 5. Read the result (send the whole folder to the orchestrator; it holds timings only)
+cat $CKPT/timing_all/projection_decision.json                        # "wolfe3" or "wolfe2" (D-021 revert rule)
+python3 -c "import json; c=json.load(open('$CKPT/timing_all/checkpoint.json')); w=c['workers']; print('workers', w['workers'], 'limited by', w['limited_by'], 'peak RSS MB', round(w['peak_rss_mb'])); [print(m, 'C', round(r['C_cpu_h'],1), 'CPU-h  wall', round(r['wall_h'],1), 'h  C+escalations wall', round(r['wall_with_all_escalations_h'],1), 'h  ladder step', r['ladder']['step'], r['ladder']['action']) for m, r in c['models'].items()]"
 ```
 
-Learning arms (B9, B10, N0-N3) are added with `--include-learning` and A6's hp file (`--hp-json`), only after the
-orchestrator's go-ahead. The script applies the D-021 revert rule itself: any wolfe3 cap hit re-times every arm with
-wolfe2 v2 and writes `"method": "wolfe2"`.
+`checkpoint.json` (`runner/costing.py`) holds:
+- C (core + tuning) for the central and conservative models, by part. Measured arms replace the priors, and each arm is labelled "measured" or "prior".
+- The peak memory per worker and the worker count: min(cores − 1, (RAM − 4 GB) / (peak × 1.25)).
+- wall(C) = C / workers + the longest run, and wall(C + all three escalations).
+- The D-025 ladder step: the first step with C ≤ 250 CPU-h and wall ≤ 72 h.
+- With `--kr6-wall-h`, the worst-case escalation plan. If all three escalations do not fit, the RL-15 order applies.
+
+Once the learning arms are timed, the two models coincide except for the conservative `offline_init` figures. The
+runner resumes at run level, so the 72 h may be split into sessions.
 
 ## 8. Run matrix (after the freeze)
 

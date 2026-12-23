@@ -12,8 +12,13 @@ Offline arms (B4, B9, B10, N0-N3; D-020 item 7): one B0 recording per feeder on 
 offline_init is timed (timing-only state, refused on any other draw) before its run. Learning arms (PHASE4_BRIEF list)
 are timed only with --include-learning (not run in wave 2: the orchestrator asks first).
 
-    python scripts/run_timing.py --out <dir> [--arms B0 U2 ...] [--repeats 3] [--days 7] [--hp-json hp.json]
-           [--include-learning]
+    python scripts/run_timing.py --out <dir> [--arms ...] [--repeats 3] [--days 7] [--hp-json hp.json]
+           [--include-learning] [--ram-gb 32] [--cores N] [--kr6-wall-h H]
+
+Default arms: every arm of set F except the learning arms (added by --include-learning). After timing it writes
+timing.json, projection_decision.json and checkpoint.json (D-025, `runner/costing.py`): C central / conservative
+(measured arms replace the priors; sources listed), peak RSS per worker, the worker count RAM and cores allow,
+wall(C) and wall(C + all escalations), the D-025 ladder step, and, with --kr6-wall-h, the escalation plan.
 """
 import argparse
 import json
@@ -29,6 +34,20 @@ def _hp(arm, cell, hps):
     if arm == "U2" and cell == "MV-mix":
         hp.setdefault("refresh", 15)                       # ladder step (ii), already applied (A1 §A6.2)
     return hp
+
+
+def _peak_rss_mb() -> float:
+    """Peak resident memory of this process so far (MB). The timing process holds both feeders' worlds and libraries,
+    as a production worker does, so its peak is the memory per worker."""
+    import resource
+    return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024.0
+
+
+def _ram_gb() -> float:
+    for line in open("/proc/meminfo"):
+        if line.startswith("MemTotal:"):
+            return int(line.split()[1]) / 1024.0 / 1024.0
+    raise RuntimeError("no MemTotal in /proc/meminfo")
 
 
 def _loadavg() -> float:
@@ -76,7 +95,8 @@ def time_all(arms, method, a, hps, out):
                 parts.append({k: v / max(r["days"], 1) for k, v in r["cpu_parts_s"].items()})
                 load.append(_loadavg())
             key = f"{f}/{c}/{arm}"
-            res[key] = dict(median=statistics.median(xs), min=min(xs), max=max(xs), runs=xs, method=method,
+            res[key] = dict(peak_rss_mb=_peak_rss_mb(),
+                            median=statistics.median(xs), min=min(xs), max=max(xs), runs=xs, method=method,
                             offline_init_cpu_s=off_cpu, setup_cpu_s=r["cpu_setup_s"],
                             parts_median_s_per_day={k: statistics.median(p_.get(k, 0.0) for p_ in parts) for k in set().union(*parts)},
                             loadavg_1min=load)
@@ -98,10 +118,19 @@ if __name__ == "__main__":
     from cvvbench.runner import manifest
 
     ap = argparse.ArgumentParser()
-    ap.add_argument("--out", required=True); ap.add_argument("--arms", nargs="+", default=["B0", "U2"])
+    ap.add_argument("--out", required=True); ap.add_argument("--arms", nargs="+", default=None)
+    ap.add_argument("--ram-gb", type=float, default=None, help="RAM for workers (default: MemTotal)")
+    ap.add_argument("--cores", type=int, default=None, help="cores for workers (default: os.cpu_count())")
+    ap.add_argument("--reserve-gb", type=float, default=4.0); ap.add_argument("--reserve-cores", type=int, default=1)
+    ap.add_argument("--headroom", type=float, default=1.25, help="factor on the peak RSS per worker")
+    ap.add_argument("--kr6-wall-h", type=float, default=None,
+                    help="workstation hours available before the KR-6 date (core + escalations); enables the escalation plan")
     ap.add_argument("--repeats", type=int, default=3); ap.add_argument("--days", type=int, default=7)
     ap.add_argument("--hp-json", default=None); ap.add_argument("--include-learning", action="store_true")
     a = ap.parse_args()
+    from cvvbench.data import seeds as _seeds
+    if a.arms is None:                                     # default: every arm of set F; learners only with the flag
+        a.arms = [x for x in _seeds.ARMS if a.include_learning or x not in manifest.LEARNING_ARMS]
     out = pathlib.Path(a.out); out.mkdir(parents=True, exist_ok=True)
     learn = [x for x in a.arms if x in manifest.LEARNING_ARMS]
     if learn and not a.include_learning:
@@ -117,3 +146,18 @@ if __name__ == "__main__":
     (out / "projection_decision.json").write_text(json.dumps(dict(method=method, rule="D-021", wolfe3_hits=hits,
                                                                   arms=a.arms, days=a.days, repeats=a.repeats), indent=1))
     print(f"projection decision: {method}")
+    # D-025 checkpoint record: C, memory, workers, wall time, escalations, ladder step (timing fields only)
+    import os
+    from cvvbench.runner import costing
+    ck = costing.checkpoint(dict(results=res), peak_rss_mb=max(r["peak_rss_mb"] for r in res.values()),
+                            ram_gb=a.ram_gb or _ram_gb(), cores=a.cores or os.cpu_count(), kr6_wall_h=a.kr6_wall_h,
+                            reserve_gb=a.reserve_gb, reserve_cores=a.reserve_cores, headroom=a.headroom)
+    ck.update(projection=method, arms_timed=a.arms, days=a.days, repeats=a.repeats,
+              learning_arms_included=bool(set(a.arms) & manifest.LEARNING_ARMS))
+    (out / "checkpoint.json").write_text(json.dumps(ck, indent=1, default=str))
+    w = ck["workers"]
+    print(f"workers {w['workers']} (RAM allows {w['by_ram']}, cores allow {w['by_cores']}; peak RSS {w['peak_rss_mb']:.0f} MB)")
+    for m, r in ck["models"].items():
+        print(f"[{m}] C = {r['C_cpu_h']:.1f} CPU-h, wall {r['wall_h']:.1f} h; with all escalations "
+              f"{r['C_cpu_h'] + r['all_escalations_cpu_h']:.1f} CPU-h, wall {r['wall_with_all_escalations_h']:.1f} h; "
+              f"ladder step {r['ladder']['step']} ({r['ladder']['action']})")
