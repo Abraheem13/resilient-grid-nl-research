@@ -2,10 +2,7 @@
 
 **Author:** A5. **Scope:** `src/cvvbench/protocol/{metrics,stats,outcomes}.py` and `tests/test_protocol_{metrics,stats,outcomes}.py`. **Prompt:** `_prompts/2026-12-23_outcome_rules.md` §A5. **Data:** hand-computed cases, synthetic data and A5's G2 pickles only. No learning arm was run, and no tuning or evaluation draw was used.
 
-**Status.** 47 tests pass (`.venv/bin/python -m pytest -q -p no:cacheprovider tests/test_protocol_*.py`, 31 s). O-4, O-5 and O-6 are fixed. O-1, O-2 and O-3 each have one switch in `outcomes.RULES`:
-- The default is the literal pre-registered text (`LITERAL`).
-- A5's recommendation is `RECOMMENDED`.
-- FR's ruling sets the default.
+**Status (updated after wave 3 and D-023, §6–§7).** The defaults are now the rules FR ruled in D-023 (`outcomes.RULES = RULED`). `LITERAL` (v2.5 text) and `A5_PROPOSAL` (my §3 proposal) are kept only to reproduce the rate tables. Sections 1–5 are the original report of this morning; where D-023 differs from them, §7 governs.
 
 Nothing in this report is settled silently in code.
 
@@ -264,7 +261,7 @@ Store two per-tick fields in the day trace. Do not store all-bus voltages.
 | Key | dtype, shape | Definition |
 |---|---|---|
 | `vm_flag` | bool, (n_ticks,) | `dev.max() > 0` |
-| `v_viol` | float64, (n_ticks,), p.u. | `dev.sum()` |
+| `v_int` (was `v_viol` here; renamed in wave 3 to the runner's key) | float64, (n_ticks,), p.u. | `dev.sum()` |
 
 where `dev_i = max(0, abs(vm_pu_i − 1.0) − 0.05)` over **every energised bus of the feeder model**:
 - slack/substation and non-DER buses are included;
@@ -273,7 +270,7 @@ where `dev_i = max(0, abs(vm_pu_i − 1.0) − 0.05)` over **every energised bus
 Requirements:
 - **Same power flow as c(t).** Use the AC-truth power-flow solution of that tick, after the applied q = q_c + d. It is the same solve that gives `v_true` for c(t).
 - **Centre and band are fixed.** The centre is 1.0 and the band 0.05 on every feeder; P-2 concerns the cost only. "> 0" is strict, so 0.95 and 1.05 exactly are not violations.
-- **Consistency is checked.** `metrics.violation_from_trace` checks `vm_flag == (v_viol > 0)`, `v_viol ≥ 0` and equal lengths, and raises `SpecGapError` otherwise.
+- **Consistency is checked.** `metrics.violation_from_trace` checks `vm_flag == (v_int > 0)`, `v_int ≥ 0` and equal lengths, and raises `SpecGapError` otherwise.
 - **Timing mode:** not written for draw ≥ 2000 (existing rule).
 - **Energised-bus count:** report the count per run in the run summary (P-14). Please confirm whether any declared configuration de-energises a bus.
 
@@ -292,6 +289,6 @@ Requirements:
   - O-1 to O-3 switches;
   - F2 with NI tests;
   - VM flag.
-- `src/cvvbench/protocol/metrics.py`: the runner keys `vm_flag` / `v_viol`.
+- `src/cvvbench/protocol/metrics.py`: the runner keys `vm_flag` / `v_int`.
 - `tests/test_protocol_{metrics,outcomes}.py`: 8 new tests; the Holm tests now carry bootstrap distributions.
 - `AGENT_REPORTS/phase3/A5_G2_value_gate_and_CERT.md`: §14.11 Erratum 2, the RERUN-4 row, §14.12 rows 3 and 14.

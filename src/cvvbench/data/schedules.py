@@ -173,6 +173,7 @@ def _mixture_visits(rng, n_days):
     the PV shape by P*/mean(pm) over the segment, before OU and the PV clip; base topology."""
     from ..grid import regimes
     lm, pm = simbench_io.aggregate_shapes()
+    regimes.check_frozen()                               # D-023 RL-11: fail closed if the rebuild differs
     cen, _ = regimes.centroids()
     visits, log = [], []
     for b in range(MIX["blocks"]):

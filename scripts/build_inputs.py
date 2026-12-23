@@ -12,6 +12,8 @@ the golden hashes. For each vertex set the script:
   3. prints the verdict. The runner accepts ONLY the frozen bytes (the certificate is tied to them; any other set needs
      A5's test again, D-021). If the frozen file is missing on a host, the fallback is to transfer it (scp) and run
      --install, which checks the SHA-256. The rebuild then shows the host computes the same physics within tolerance.
+It also rebuilds the 33-i regime centroids (D-023 RL-11) and checks their SHA-256 against
+configs/feeders/case33bw_regimes.yaml; the 16 values are never written.
 Exit code 0 = every check passed (or the frozen file is absent and the rebuild ran); 1 = a hash or tolerance failure.
 """
 import argparse
@@ -70,5 +72,12 @@ if __name__ == "__main__":
                 verdict = "FROZEN FILE ABSENT: transfer it and run --install (rebuild written for comparison)"
         report[f] = r
         print(f"{f:10s} {d['file']:16s} |V| {R.shape[0]:4d}  " + (f"Hausdorff {r['hausdorff']:.2e} x ||X0||  " if "hausdorff" in r else "") + verdict)
+    from cvvbench.grid import regimes                      # D-023 RL-11: centroids by hash, values never committed
+    h = regimes.centroid_sha(); exp = regimes._declared()["centroid_sha256"]
+    report["regime_centroids"] = dict(declared_sha256=exp, rebuilt_sha256=h, labels_sha256=regimes.labels_sha(),
+                                      ok=h == exp)
+    fail |= h != exp
+    print(f"{'case33bw':10s} 33-i regime centroids  SHA-256 {h[:12]}...  " +
+          ("OK (matches the declared hash)" if h == exp else f"FAIL (declared {exp[:12]}...)"))
     (out / "build_inputs_report.json").write_text(json.dumps(report, indent=1))
     sys.exit(1 if fail else 0)

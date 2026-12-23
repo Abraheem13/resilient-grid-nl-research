@@ -304,9 +304,13 @@ def test_offline_state_accepted_and_recorded_in_manifest(tmp_path):
     offline.write_state(tmp_path / "b4_nosig", st, meta)                    # no offline_sig: A6's guard refuses
     with pytest.raises(offline.OfflineStateError):
         run(RunSpec("case33bw", "33-ii", D, 0, "B4", days=0, offline_state=str(tmp_path / "b4_nosig")))
-    sm = offline.write_state(tmp_path / "b4", st, dict(meta, offline_sig="sig-from-offline_init"))
-    r = run(RunSpec("case33bw", "33-ii", D, 0, "B4", days=0, offline_state=str(tmp_path / "b4")))
+    gm = offline.write_gamma0(rp)                                           # I-070: B4 has F_IV
+    sm = offline.write_state(tmp_path / "b4", st, dict(meta, offline_sig="sig-from-offline_init",
+                                                       gamma0_sha256=gm["gamma0_sha256"]))
+    r = run(RunSpec("case33bw", "33-ii", D, 0, "B4", days=0, offline_state=str(tmp_path / "b4"),
+                    gamma0=str(offline.gamma0_path(rp))))
     assert r["offline_state_sha256"] == sm["sha256"] and r["offline_recording_sha256"] == rm["sha256"]
+    assert r["gamma0_sha256"] == gm["gamma0_sha256"]
 
 
 def test_make_offline_state_refused_before_freeze(tmp_path):
@@ -439,4 +443,5 @@ def test_all_bus_violation_scalars_after_freeze_only(monkeypatch):
     T = run(RunSpec("case33bw", "33-i", D, 0, "B_nc", days=1), return_trace=True)["trace"]
     vm, vi = metrics.tick_violation(T["_v_bus"])
     assert T["vm_flag"].shape == (1440,) and T["vm_flag"].dtype == bool and T["_v_bus"].shape == (1440, 33)
+    assert run_one.world.get("case33bw").plants[0].n_energised == 33
     assert np.array_equal(T["vm_flag"], vm) and np.allclose(T["v_int"], vi, rtol=0, atol=1e-15)   # asserted, not printed

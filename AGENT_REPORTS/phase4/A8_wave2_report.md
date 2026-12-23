@@ -168,6 +168,66 @@ Without the frozen bytes, 52 tests are skipped, each with its reason; a SHA mism
 | RL-13 | A5 | Trace key names `vm_flag` and `v_int` (see I-064 above). |
 | RL-14 | A6 | TP event configurations: the permutation is drawn **after** all onsets and assigned in time order. A6 §1.3 gives the stream order (s, switching, events) but not the position of the permutation draw. |
 
+## 11. Follow-ups after the wave-2 commit: I-070 (equal start) and D-023 (A8 items)
+
+Prompts: `_prompts/2026-12-23_A8_equal_start.md`, `_prompts/2026-12-23_D023_apply.md` (A8 section); ruling `phase4/FR_ruling_outcome_rules.md` (D-023). `src/cvvbench/protocol/` was not touched.
+
+### 11.1 I-070: every F_IV arm starts at the pooled Γ̂₀
+
+| Item | Implementation |
+|---|---|
+| 1. Same Γ̂₀ for every `uses_fiv` arm | `offline.write_gamma0(rec)` writes `<rec>_gamma0.{npz,json}` once per recording. `record()` and `record_nominal_day()` call it. The runner reads the file and passes `hp["gamma0"]` to every arm with `uses_fiv`: B4–B10 and N0–N3. Offline arms take the same bytes: `make_offline_state` and `write_gamma0` share pass 1 (`offline._pass1`). `matrix.to_runspec` gives every F_IV row of a feeder one path, `<offline_dir>/<feeder>/rec_gamma0`, in tuning, S-T and evaluation alike. `run_timing.py` does the same on draw 2000. |
+| 2. Fail closed | `offline.check_gamma0` runs before anything is built. It refuses: no file; a feeder mismatch; Γ̂₀ bytes that do not match their hash; a recording that is missing or has changed (SHA-256); a timing recording on any draw other than 2000; a non-timing recording on draw 2000; on tuning and evaluation draws, anything but the REC recording (cell "REC", draw 1000); an offline state from another recording; `hp["gamma0"]` set by hand; a Γ̂₀ file given to an arm without F_IV. |
+| 3. Manifest and check | Every manifest has `gamma0_sha256` and `gamma0_recording_sha256` (None for arms without F_IV). `matrix.check_equal_start(manifests)` asserts, per (feeder, cell, draw), that every F_IV arm has a hash, that all hashes are the same, and that arms without F_IV have none. |
+| 4. Tests | `tests/test_equal_start.py`, 19 tests: refusal for B5–B8; the mismatch list above; through a spy subclass, B5–B8 receive the file's bytes and their F_IV starts at Γ̂₀ (not I); the offline-arm Γ̂₀ hash equals the file's; the summary check passes and catches a differing or missing hash; B_nc, B0, B1, U2, B2, B3 and U1 run unchanged; the matrix gives one path per feeder. Golden hashes for B0, B1, B_nc and U2 are unchanged (`test_golden` passes). |
+
+**Conflict with the prompt, flagged:** the prompt and A6 RL-5 list **U1** among the arms that start at Γ = I. In A6's code U1 has `uses_fiv = False` and no F_IV: it is the oracle-regime bank and never runs a regression. So there is nothing to initialise. I followed the code. U1 is not refused, and passing it a Γ̂₀ is an error. If FR or A6 want U1 to have an F_IV, that is an A6 change (RL-17).
+
+**RL-1 (were the MV timings in `budget_v4` made with the 97-entry bank?) Yes for MV; no for `case33bw`.**
+- The script that actually ran is `scratchpad/a8p3/urban_timing.py`. A copy is now at `AGENT_REPORTS/phase4/pilot_code/a8w2/urban_timing_asrun.py`.
+  - Line 61: MV V = the 874-row VMV.
+  - Line 102: `'B6': lambda: IMM(V[1::9])`. `V[1::9]` of 874 rows has **97** entries, one per configuration. They are hull vertices, not the library's 'mean' entries, but the cost depends only on N_b.
+- `case33bw`: V has 613 rows, so `V[1::9]` has **68** entries, not 110.
+- The committed `phase3/pilot_code/a8p3_v2/urban_timing.py` is an older version, with no MV branch (line 89). It is not the script that ran.
+- The records (`mvr7d.jsonl`) carry `n_vert` = 874 but no bank size.
+- `budget_v4.classes` costs B5, B7, B8 and U1 as B0 plus projection, i.e. with no bank-scoring cost at all. Only B6 was timed with a bank.
+- The measured estimator part of B6 is 0.06–0.15 CPU-s/day, so the `case33bw` shortfall (×110/68 on that part) is about 0.04–0.09 s/day per bank arm. The checkpoint re-times it.
+
+### 11.2 D-023, A8 items
+
+| Item | Implementation | Test (`tests/test_d023.py`, 13 tests) |
+|---|---|---|
+| P-14 energised buses | `ACPlant` now holds `bus_ids` and `ebus`: the in-service pandapower buses connected to the slack, mapped to the internal index. It also holds `n_energised` and `vm_energised`. The runner's `vm_flag`/`v_int` use `vm_energised`. **Defect fixed:** before this, `v_int` summed over pandapower's internal ppc, which on MV-rural holds auxiliary buses for open line switches (101 / 100 / 95 internal vs 97 real buses), so the count depended on the configuration. No outcome existed yet (the fields are withheld before the freeze). Manifest field `energised_buses` = {min, max, declared, de_energising_configs}. `configs.de_energising(feeder)` lists declared configurations that leave a bus unsupplied: **none on either feeder** (34 / 97 configurations; 33 / 97 buses always energised). | Every configuration energised; aux buses excluded; the detector finds a probe island; manifest count; **energised voltages vs pandapower `res_bus` (Newton-Raphson), < 1e-8 on 5 configurations** |
+| RL-6 applied q | The runner passes `Obs.q_c = Hidden("q_c")`: any use raises `HiddenFieldError`. Estimators see `q` = applied q (0 while disconnected), and φ uses it. q_c keeps evolving in the OFO recursion during the disconnection, as in the ruled text. Docstring updated in `estimators/base.py` (my file). No A6 arm reads `obs.q_c` (grep). | B0 spy through a reconnect event: `obs.q` equals the trace's applied q at every tick, is 0 on the cut-off DERs for 5 min, q_c is non-zero during the window, φ = Δ(applied q), and `obs.q_c` raises |
+| RL-11 centroid hash | `configs/feeders/case33bw_regimes.yaml` holds `centroid_sha256` = `dab5f007…b082` and `labels_sha256` = `273e26ee…fa1c`, plus the disclosure. The values are not committed. `regimes.check_frozen()` runs whenever the 33-i visits are generated, so a run fails closed on a different rebuild. `build_inputs.py` regenerates the centroids and checks the hash. | Hash stable; declared hash matches; a wrong hash raises. `build_inputs`: `33-i regime centroids SHA-256 dab5f0076e4a... OK (matches the declared hash)`, exit 0 |
+| Escalation | `matrix.escalation("MV-mix")` first lists TP-2 tuning rows (`escalation_tuning`, draws 1000–1002, frozen trial counts) for `MV_UNTUNED` = B3, B7, B8, B9, B10, N0, N1, N2, then the evaluation rows. `ESCALATION_CEILING_CPU_H = 70`, `ESCALATION_ORDER`. `escalation_plan(triggered, cost)` applies the fixed order within the ceiling, outside the cap. `cost_cpu_h` and `escalation_costs` use `PRIOR_COST`: container priors from `budget_v4` (median, all reductions) and A6 §3.1 `offline_init`. | Order and ceiling; MV tuning first, and the right arm set |
+
+**Escalation cost per cell (container priors, 10 seeds; the checkpoint replaces them):**
+
+| Cell | Runs | of which TP-2 tuning | CPU-h | of which tuning |
+|---|---|---|---|---|
+| 33-iii | 300 | 0 | 20.3 | 0 |
+| 33-i | 240 | 0 | 13.3 | 0 |
+| MV-mix | 1,296 | 1,056 | 43.9 | 24.7 |
+| **All three** | | | **77.5** | |
+
+**Flag:** the worst case (all three) exceeds the 70 CPU-h ceiling on these priors. Under the fixed order, MV-mix would be "triggered, not run". The same code gives a core of 92.2 and tuning of 35.8 CPU-h. These are with every symmetric reduction applied, so they are not comparable with FR's 140 / 149.
+
+**New readings:**
+
+| ID | To | Issue |
+|---|---|---|
+| RL-15 | FR | Escalation beyond the ceiling: I used strict priority. The first triggered cell that does not fit stops the list, and a cheaper later cell is not run ahead of it. "Skip and continue" is the alternative. |
+| RL-16 | A5 | Bus count = pandapower buses (`res_bus`): 33 / 97. On MV, 2 pairs are fused by closed bus-bus switches (95 electrical nodes), so each fused node counts twice in v(t). Please confirm that A5's G2 ceilings used the same 97. |
+| RL-17 | A6, FR | U1 has no F_IV (see 11.1). |
+
+**Tests run (only those touched, plus the runner tests, 3 parallel parts, nice 10):**
+```
+test_wave2 + test_d022:                                     56 passed in 32.45s
+test_runner + test_golden + test_equal_start + test_d023:   53 passed in 67.97s
+test_ac_solver + test_data + test_speedups + test_projection + test_estimator_contract:  38 passed, 1 deselected in 46.14s
+```
+
 ## 10. Sources
 
-A1 v2.3 §A6.2, §A6.3, §A7, §A8; A5 report §3.3, §14.9(c) and code `certC2.py`, `certC3.py`, `mvr_cert2.py`, `sim2.py` (l. 72–82), `run_g2b.py` (l. 9); A6 wave-1 report §4 (IR-1…IR-3), A6 spec §2.3, §3.5, §6.2; A7 G1 `fam12.py`, `fam3.py` and pickles; `gate3/A7_addendum_year_length.md`; FR D-020, D-022 (`FR_ruling_tuning_schedules.md`); `A6_tuning_schedules.md` §1–§4, §6; `protocol/metrics.py` (`tick_violation`, `run_metrics`); ISSUE_TRACKER I-064; coordinator messages on D-021, D-022 and I-064.
+A1 v2.3 §A6.2, §A6.3, §A7, §A8; A5 report §3.3, §14.9(c) and code `certC2.py`, `certC3.py`, `mvr_cert2.py`, `sim2.py` (l. 72–82), `run_g2b.py` (l. 9); A6 wave-1 report §4 (IR-1…IR-3), A6 spec §2.3, §3.5, §6.2; A7 G1 `fam12.py`, `fam3.py` and pickles; `gate3/A7_addendum_year_length.md`; FR D-020, D-022 (`FR_ruling_tuning_schedules.md`), D-023 (`FR_ruling_outcome_rules.md` §3 P-14, §4, RL-6, RL-11); I-070 prompt; `phase3/pilot_code/a8p3_v2/budget_v4.py`; `A6_tuning_schedules.md` §1–§4, §6; `protocol/metrics.py` (`tick_violation`, `run_metrics`); ISSUE_TRACKER I-064; coordinator messages on D-021, D-022 and I-064.

@@ -64,6 +64,7 @@ class RunSpec:
     pv_clip_upper: float | None = 1.1     # D-020 item 4: PV clipped to [0, pv_clip_upper x rating]; None = no upper clip
     excitation_cap: str = "uniform_scale" # D-020 item 9 (B3): 'uniform_scale' | 'none' (testing only)
     offline_state: str | None = None      # D-020 items 7, 11: path (without suffix) of the arm's offline state
+    gamma0: str | None = None             # I-070: path (without suffix) of the REC recording's pooled Gamma_0 (F_IV arms)
     topology_override: str | None = None  # 'base' for the offline recording only (A6 §3.5: base-topology data)
     episode_days: int | None = None       # schedule episode length if not the year (ladder step (iii): MV-mix 183 d)
     analysis_family: str = "timing"
@@ -153,9 +154,18 @@ def d4_window_mask(sched, n_min: int, every: int) -> np.ndarray:
     return m
 
 
+_QC_HIDDEN = base.Hidden("q_c")   # D-023 RL-6: estimators observe the applied q (0 while disconnected), never q_c
 TRACE_KEYS = ("q_c", "q", "d", "qmax", "v_true", "v", "p", "box_change", "config", "d4", "vm_flag", "v_int")
 _debug_day_end = None          # test hook: called with the day-buffer lengths after each day (I-056 memory test)
 _debug_vbus = False            # test hook: also keep all-bus |V| (never in production; I-064 asks for two scalars only)
+
+
+def _energised_count(W, sched, first_day, days) -> dict:
+    """D-023 P-14: energised-bus count of the run (min / max over the simulated ticks; declared bus count)."""
+    cf = np.unique(sched.config[first_day * 1440:days * 1440]) if days > first_day else np.array([], int)
+    n = [W.plants[int(c)].n_energised for c in cf]
+    return dict(min=min(n) if n else None, max=max(n) if n else None, declared=W.plants[0].n_bus_declared,
+                de_energising_configs=sorted(int(c) for c in cf if W.plants[int(c)].n_energised < W.plants[int(c)].n_bus_declared))
 
 
 def run(spec: RunSpec, run_dir: pathlib.Path | None = None, *, return_trace: bool = False, stop_after_day: int | None = None,
@@ -171,6 +181,7 @@ def run(spec: RunSpec, run_dir: pathlib.Path | None = None, *, return_trace: boo
     off_state = off_meta = None
     if offline.has_offline_phase(cls):                         # I-055 / D-020 item 11: before anything is built
         off_state, off_meta = offline.check_offline_state(spec)
+    g0, g0_meta = offline.check_gamma0(spec, cls, off_meta)  # I-070: equal start for every F_IV arm, fail closed
     if getattr(cls, "replaces_dither", False) and float(spec.hp.get("a_x", spec.a_d)) > spec.a_d:
         raise ValueError("D-020 item 9: a_x <= a_d is a hard cap")
     c_setup = T_CPU()
@@ -194,7 +205,8 @@ def run(spec: RunSpec, run_dir: pathlib.Path | None = None, *, return_trace: boo
         lib, _, mref = world.library(spec.feeder)
     ctx = base.Context(feeder=spec.feeder, m=m, X0=W.X0, R0=W.R0, vertices=W.V, bank=lib, S=F.S, v_ref=F.v_ref,
                        a_d=a_d, sigma_n=spec.sigma_n)
-    est = None if cls is None else cls(spec.hp, ctx, seeds.arm_rng(spec.feeder, spec.cell, spec.draw, spec.seed, spec.arm))
+    hp_run = spec.hp if g0 is None else {**spec.hp, "gamma0": g0}
+    est = None if cls is None else cls(hp_run, ctx, seeds.arm_rng(spec.feeder, spec.cell, spec.draw, spec.seed, spec.arm))
     if off_state is not None:
         own = {k: v for k, v in est.state_dict().items() if k.startswith("_rng")}
         est.load_state_dict({**off_state, **own})        # the run keeps its own arm stream (reading RL-12)
@@ -307,7 +319,7 @@ def run(spec: RunSpec, run_dir: pathlib.Path | None = None, *, return_trace: boo
                     raise RunAborted("SOLVER_FAIL", f"power-balance residual at tick {t}")
                 v_true = Pl.vm_der(Vn); v = v_true + noise[k]
                 if viol and buf is not None:           # A5 metrics.tick_violation over ALL buses, two scalars per tick
-                    vb = np.abs(Pl.full_V(Vn)); dev = np.maximum(0.0, np.abs(vb - 1.0) - BAND)
+                    vb = Pl.vm_energised(Vn); dev = np.maximum(0.0, np.abs(vb - 1.0) - BAND)   # P-14: energised only
                     buf["vm_flag"].append(bool(dev.max() > 0)); buf["v_int"].append(float(dev.sum()))
                     if _debug_vbus:
                         buf.setdefault("_v_bus", []).append(vb)
@@ -323,7 +335,7 @@ def run(spec: RunSpec, run_dir: pathlib.Path | None = None, *, return_trace: boo
                         y = phi = z = None
                     else:
                         y = v - prev["v"]; phi = np.r_[q - prev["q"], pk - prev["p"]]; z = np.r_[d - prev["d"], pk - prev["p"]]
-                    obs = base.Obs(t=t, v=v, q=q, q_c=q_c, d=d, p=pk, qmax=qmax, y=y, phi=phi, z=z,
+                    obs = base.Obs(t=t, v=v, q=q, q_c=_QC_HIDDEN, d=d, p=pk, qmax=qmax, y=y, phi=phi, z=z,
                                    minute_of_day=k, day_of_year=day + sched.profile_start)
                     lab = int(sched.config[t - spec.label_latency]) if (spec.label_latency is not None and t >= spec.label_latency) else 0
                     if leak_probe:
@@ -404,7 +416,10 @@ def run(spec: RunSpec, run_dir: pathlib.Path | None = None, *, return_trace: boo
                n_vertices=len(W.V), env=_env.env_record()["pins"], code_tree_sha256=manifest.code_tree_sha(),
                analysis_family=spec.analysis_family, cell_role=spec.cell_role,
                offline_state_sha256=None if off_meta is None else off_meta["sha256"],
-               offline_recording_sha256=None if off_meta is None else off_meta["recording_sha256"])
+               offline_recording_sha256=None if off_meta is None else off_meta["recording_sha256"],
+               energised_buses=_energised_count(W, sched, first_day, spec.days),
+               gamma0_sha256=None if g0_meta is None else g0_meta["gamma0_sha256"],
+               gamma0_recording_sha256=None if g0_meta is None else g0_meta["recording_sha256"])
     if not timing_only:
         out["box_change_minutes"] = int(nbc)
         if excite:

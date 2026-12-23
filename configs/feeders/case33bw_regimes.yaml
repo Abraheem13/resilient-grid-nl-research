@@ -1,0 +1,9 @@
+# 33-i mixture-visit regime centroids (A6_tuning_schedules.md §2; D-023 RL-11: "A8 rebuild" is the frozen definition).
+# The 16 centroid values are SimBench-derived (ODbL) and are NOT committed. They are rebuilt at run time by
+# cvvbench.grid.regimes.centroids() and checked against this hash (float64 little-endian, C order, shape (8, 2),
+# multiplier units (lm, pm)). scripts/build_inputs.py regenerates and checks it.
+rule: Lloyd iterations to a fixed point on standardised hourly (lm, pm), H = 8784, ddof 0, started at A7's 8 representative hours (case33bw_library.yaml family_i_snapshots)
+k: 8
+centroid_sha256: dab5f0076e4a57c53c92865f98c1a1f11a0bb56f9e6b9de9a34fa15cfb26b082
+labels_sha256: 273e26ee9515f5b9a8b7fd88b2595e45260da5f6ba81d164b1771ff5c7e2fa1c   # hourly labels (int64, 8784)
+disclosure: label agreement with A7's G1 sklearn classes 0.9958 (37 of 8784 hours differ); max centroid difference 3.7e-3

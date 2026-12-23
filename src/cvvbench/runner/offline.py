@@ -101,12 +101,9 @@ def _diffs(q, d, v, p):
     return y, phi, z
 
 
-def recorded_days(arr: dict, Theta0: np.ndarray):
-    """(list of common.Recorded, pooled Gamma_0) from recorded arrays q, d, v, p of shape (R, 1440, m).
-    Pass 1: each day's IV sums S_phiz = sum phi z^T, S_zz = sum z z^T (ticks 1..1439). Gamma_0 is pooled over the days
-    (A6 common.pooled_gamma0). Pass 2: each day's kappa from a fresh F_IV started at the pooled Gamma_0 (reading RL-9),
-    nu = y, residuals nu - Theta0 kappa."""
-    from ..estimators.common import FIV, Recorded, pooled_gamma0
+def _pass1(arr: dict):
+    """Pass 1 of the recording: each day's IV sums and the pooled Gamma_0 (B0 loop data; independent of Gamma)."""
+    from ..estimators.common import Recorded, pooled_gamma0
     q, d, v, p = (np.asarray(arr[k], float) for k in ("q", "d", "v", "p"))
     if q.ndim == 2:
         q, d, v, p = q[None], d[None], v[None], p[None]
@@ -117,7 +114,21 @@ def recorded_days(arr: dict, Theta0: np.ndarray):
         raw.append((y, phi, z))
         tmp.append(Recorded(kappa=np.zeros((T - 1, n)), resid=np.zeros((T - 1, m)), p=p[r, 1:], v=v[r, 1:],
                             minute=np.arange(1, T), S_phiz=phi.T @ z, S_zz=z.T @ z))
-    g0 = pooled_gamma0(tmp)
+    return raw, tmp, np.ascontiguousarray(pooled_gamma0(tmp), dtype=float)
+
+
+def gamma0_sha(g0: np.ndarray) -> str:
+    return hashlib.sha256(np.ascontiguousarray(g0, dtype=float).tobytes()).hexdigest()
+
+
+def recorded_days(arr: dict, Theta0: np.ndarray):
+    """(list of common.Recorded, pooled Gamma_0) from recorded arrays q, d, v, p of shape (R, 1440, m).
+    Pass 1: each day's IV sums S_phiz = sum phi z^T, S_zz = sum z z^T (ticks 1..1439). Gamma_0 is pooled over the days
+    (A6 common.pooled_gamma0). Pass 2: each day's kappa from a fresh F_IV started at the pooled Gamma_0 (reading RL-9),
+    nu = y, residuals nu - Theta0 kappa."""
+    from ..estimators.common import FIV, Recorded
+    raw, tmp, g0 = _pass1(arr)
+    T = tmp[0].p.shape[0] + 1; n = raw[0][1].shape[1]
     days = []
     for r, (y, phi, z) in enumerate(raw):
         fiv = FIV(n, gamma0=g0)
@@ -156,7 +167,66 @@ def record(feeder: str, draw: int, out: pathlib.Path) -> dict:
     arrays["days"] = np.asarray(dl)
     meta = dict(version=RECORDING_VERSION, feeder=feeder, cell="REC", draw=draw, seed=0, days=dl, draw_class=cls,
                 status=sorted(set(status)), code_tree_sha256=manifest.code_tree_sha())
-    return _write(out, arrays, meta)
+    m = _write(out, arrays, meta)
+    write_gamma0(out)
+    return m
+
+
+# --------------------------------------------------------------------------------- 1b. pooled Gamma_0 (I-070)
+GAMMA0_VERSION = "cvvbench-gamma0-v1"
+
+
+def gamma0_path(rec_path) -> pathlib.Path:
+    rec_path = pathlib.Path(rec_path)
+    return rec_path.with_name(rec_path.name + "_gamma0")
+
+
+def write_gamma0(rec_path, out=None) -> dict:
+    """The pooled Gamma_0 of a recording, written once and read by EVERY arm with an F_IV front-end (A6 spec §3.1
+    line 146; RL-5 correction; I-070). Same recording, same bytes."""
+    arrays, rmeta = _read(rec_path)
+    if rmeta.get("version") != RECORDING_VERSION:
+        raise OfflineStateError(f"{rec_path}: not a recording")
+    _, _, g0 = _pass1(arrays)
+    meta = dict(version=GAMMA0_VERSION, feeder=rmeta["feeder"], recording_sha256=rmeta["sha256"],
+                recording_file=str(pathlib.Path(rec_path).with_suffix(".npz").resolve()), recording_draw=rmeta["draw"],
+                recording_cell=rmeta.get("cell"), draw_class=rmeta["draw_class"], recording_days=len(rmeta.get("days", [])),
+                gamma0_sha256=gamma0_sha(g0))
+    return _write(gamma0_path(rec_path) if out is None else out, {"gamma0": g0}, meta)
+
+
+def check_gamma0(spec, cls, off_meta=None):
+    """Fail closed (I-070): an arm with `uses_fiv` runs only with a Gamma_0 file whose recording exists with the
+    recorded SHA-256 and whose draw class matches the run (draw 2000 <-> timing recording; tuning and evaluation
+    draws <-> the REC recording, draw 1000). Returns (Gamma_0, meta), or (None, None) for arms without F_IV."""
+    if cls is None or not getattr(cls, "uses_fiv", False):
+        if getattr(spec, "gamma0", None) is not None:
+            raise OfflineStateError(f"{spec.arm} has no F_IV front-end; a Gamma_0 file was given")
+        return None, None
+    if "gamma0" in spec.hp:
+        raise OfflineStateError("hp['gamma0'] is set by the runner from the REC recording only (I-070)")
+    if getattr(spec, "gamma0", None) is None:
+        raise OfflineStateError(f"{spec.arm} has an F_IV front-end and no pooled Gamma_0 was given (I-070)")
+    arrays, meta = _read(spec.gamma0)
+    if meta.get("version") != GAMMA0_VERSION or meta.get("feeder") != spec.feeder:
+        raise OfflineStateError("not a Gamma_0 file of this feeder")
+    g0 = np.ascontiguousarray(arrays["gamma0"], dtype=float)
+    if gamma0_sha(g0) != meta.get("gamma0_sha256"):
+        raise OfflineStateError("Gamma_0 bytes differ from the recorded hash")
+    rec = pathlib.Path(meta.get("recording_file", ""))
+    if not rec.exists() or _sha_file(rec) != meta.get("recording_sha256"):
+        raise OfflineStateError("Gamma_0 does not match its recording (missing or SHA-256 differs)")
+    run_cls = seeds.draw_class(spec.draw)
+    if run_cls == "timing":
+        if meta.get("draw_class") != "timing":
+            raise OfflineStateError("the timing draw uses the timing recording's Gamma_0")
+    elif not (meta.get("draw_class") == "tuning" and meta.get("recording_draw") == seeds.TUNING_DRAW_MIN
+              and meta.get("recording_cell") == "REC"):
+        raise OfflineStateError("tuning and evaluation runs use the Gamma_0 of the REC recording (draw 1000)")
+    if off_meta is not None:
+        if off_meta.get("gamma0_sha256") != meta["gamma0_sha256"] or off_meta.get("recording_sha256") != meta["recording_sha256"]:
+            raise OfflineStateError("offline state and Gamma_0 come from different recordings")
+    return g0, meta
 
 
 def record_nominal_day(feeder: str, cell: str, draw: int, seed: int, out: pathlib.Path, day: int = 0) -> dict:
@@ -171,7 +241,9 @@ def record_nominal_day(feeder: str, cell: str, draw: int, seed: int, out: pathli
     tr = {k: r["trace"][k] for k in ("q", "d", "v", "p")}
     meta = dict(version=RECORDING_VERSION, feeder=feeder, cell=cell, draw=draw, seed=seed, days=[day], draw_class=cls,
                 status=[r["status"]], code_tree_sha256=manifest.code_tree_sha())
-    return _write(out, tr, meta)
+    m = _write(out, tr, meta)
+    write_gamma0(out)
+    return m
 
 
 def load_recording(path, Theta0: np.ndarray):
@@ -204,7 +276,7 @@ def make_offline_state(cls, ctx, hp: dict, rec_path, out: pathlib.Path, *, feede
     st = est.state_dict()
     meta = dict(version=STATE_VERSION, arm=arm, feeder=feeder, hp_sha256=hp_sha(hp), recording_sha256=rmeta["sha256"],
                 recording_file=str(pathlib.Path(rec_path).with_suffix(".npz").resolve()), recording_draw=rmeta["draw"],
-                recording_days=len(days), gamma0_sha256=hashlib.sha256(np.ascontiguousarray(g0).tobytes()).hexdigest(),
+                recording_days=len(days), gamma0_sha256=gamma0_sha(g0),
                 draw_class=rmeta["draw_class"], E_off=E_off, N_pass=N_pass,
                 offline_sig=getattr(est, "offline_sig", None), code_tree_sha256=manifest.code_tree_sha())
     return _write(out, st, meta)

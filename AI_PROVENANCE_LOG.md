@@ -42,3 +42,4 @@ Required for MDPI AI-use disclosure (A2 Gate 1 condition S3; I-003). Every AI-ge
 | 2026-12-23 | A8 | Equal starting estimate for all F_IV arms (full prompt: _prompts/2026-12-23_A8_equal_start.md) | src/cvvbench/runner (pending) | Defect confirmed by code search |
 | 2026-12-23 | FR; A5; A8; A1 | D-023 addendum and application (full prompts: _prompts/2026-12-23_D023_apply.md) | phase4/FR_ruling_outcome_rules.md §8; protocol, runner; pre-registration v2.6 (pending) | Ruling read in full and checked against stored values |
 | 2026-12-23 | A1 | Pre-registration v2.6 (full prompt: _prompts/2026-12-23_A1_v26.md) | phase3/A1_preregistration_v2.md; prereg/ drafts (pending) | Timing evidence taken from the commit history |
+| 2026-12-23 | A8; FR; A5 | Library-arm timing, last confirmations, violation-count check (full prompts: _prompts/2026-12-23_close_open_points.md) | phase4 reports (pending) | Tests re-run and budget gap estimated by orchestrator |

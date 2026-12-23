@@ -43,6 +43,11 @@ def time_all(arms, method, a, hps, out):
             kw = dict(projection=method, label_latency=LABEL.get(arm))
             cls = run_one.estimator_class(arm)
             off_cpu = None
+            if getattr(cls, "uses_fiv", False):            # I-070: every F_IV arm starts at the timing recording's Gamma_0
+                if f not in recs:
+                    recs[f] = out / f"rec_{f}"
+                    offline.record(f, seeds.TIMING_DRAW, recs[f])
+                kw["gamma0"] = str(offline.gamma0_path(recs[f]))
             if offline.has_offline_phase(cls):
                 if f not in recs:                          # D-022 rule on the timing draw: 36 REC days, timing only
                     recs[f] = out / f"rec_{f}"

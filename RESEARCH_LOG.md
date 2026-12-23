@@ -76,3 +76,4 @@
 - Slow MV-rural AC validation passes (1 test, 59 s). A6 answered six readings; one exposed an unequal start between classical and learning arms (I-070), confirmed in the runner code. No run is affected: no arm has been evaluated.
 - D-023: FR ruled on the outcome rules, P-1 to P-14 and RL-2/6/10/11. Orchestrator checked the ruling against the stored values; three gaps and one framing issue (I-071) returned to FR.
 - FR addendum §8 received and checked; one stale interval (MV-mix (ii)) corrected in the A1 prompt. Commit history shows the 0.5 % floor was fixed about five hours before the first G2 values (I-072).
+- A8 follow-ups reviewed: equal start enforced (I-070), applied-q rule, energised buses, centroid hash. All 265 fast package tests pass. Portability check: with AVX-512 disabled in NumPy, all 11 golden hashes and the centroid hash are unchanged. A1 v2.6 reviewed; timing paragraph matches the commit history. New budget gap I-073.

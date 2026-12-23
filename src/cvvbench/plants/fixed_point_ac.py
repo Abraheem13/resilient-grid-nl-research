@@ -43,6 +43,18 @@ class ACPlant:
         self.inload = net.load.in_service.values.astype(float)
         self.insg = net.sgen.in_service.values.astype(float)
         self.dbus = np.array([pos[int(lk[b])] for b in der_buses], dtype=int)
+        # D-023 P-14: energised buses = in-service pandapower buses connected to the slack. The internal ppc also holds
+        # auxiliary buses (open line switches, MV-rural: 101 internal vs 97 real); they are NOT buses of the feeder.
+        import networkx as nx
+        import pandapower.topology as top
+        g = top.create_nxgraph(net, respect_switches=True, include_trafos=True, multi=False)
+        live = set()
+        for b in net.ext_grid.bus.values:
+            live |= nx.node_connected_component(g, int(b))
+        self.bus_ids = np.array([int(b) for b in net.bus.index if bool(net.bus.at[b, "in_service"]) and int(b) in live])
+        self.ebus = np.array([int(lk[b]) for b in self.bus_ids], dtype=int)      # index into full_V
+        self.n_energised = len(self.ebus)
+        self.n_bus_declared = int(len(net.bus))
         self.n_der = len(der_buses)
         self.tol, self.max_iter = tol, max_iter
         self.net = net
@@ -81,6 +93,10 @@ class ACPlant:
     def full_V(self, Vn) -> np.ndarray:
         V = np.empty(self.n, complex); V[self.nr] = Vn; V[self.ref] = self.Vs
         return V
+
+    def vm_energised(self, Vn) -> np.ndarray:
+        """|V| at every energised bus of the feeder (pandapower bus order), p.u."""
+        return np.abs(self.full_V(Vn))[self.ebus]
 
     def vm_der(self, Vn) -> np.ndarray:
         return np.abs(Vn[self.dbus])

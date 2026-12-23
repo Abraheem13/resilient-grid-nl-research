@@ -61,3 +61,23 @@ def restored_ders(F, cfg: Config) -> tuple:
     for b in net.ext_grid.bus.values:
         live |= nx.node_connected_component(g, int(b))
     return tuple(i for i, b in enumerate(F.der_buses) if int(b) not in live)
+
+
+def de_energising(feeder: str) -> list:
+    """D-023 P-14: every declared configuration that leaves an in-service bus without a path to the slack, as
+    (index, label, [bus ids]). Topology only (pandapower graph); [] on both frozen feeders."""
+    import networkx as nx
+    import pandapower.topology as top
+    from .feeders import build
+    F = build(feeder)
+    out = []
+    for c in load(feeder):
+        net = F.apply_config(c.spec)
+        g = top.create_nxgraph(net, respect_switches=True, include_trafos=True, multi=False)
+        live = set()
+        for b in net.ext_grid.bus.values:
+            live |= nx.node_connected_component(g, int(b))
+        dead = [int(b) for b in net.bus.index if bool(net.bus.at[b, "in_service"]) and int(b) not in live]
+        if dead:
+            out.append((c.index, c.label, dead))
+    return out

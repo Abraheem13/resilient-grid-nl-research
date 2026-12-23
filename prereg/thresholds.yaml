@@ -1,8 +1,9 @@
-# prereg/thresholds.yaml -- DRAFT (A1 v2.5, 2026-12-23). NOT FROZEN.
+# prereg/thresholds.yaml -- DRAFT (A1 v2.6, 2026-12-23). NOT FROZEN.
 # Every pre-registered number the code reads, with the section of prereg/preregistration.md that fixes it.
-# Values are copied from that text; none is new. Four fields are null PLACEHOLDERS, filled at the freeze (never before,
+# Values are copied from that text; none is new. Six fields are null PLACEHOLDERS, filled at the freeze (never before,
 # never after seeing results) and recorded in the SHA-256 manifest (preregistration.md A17 C-1, C-5):
-#   seeds.root_entropy, seeds.g2_ho_holdout_seed, statistics.analysis_entropy, tuning.schedules_document_sha256.
+#   seeds.root_entropy, seeds.g2_ho_holdout_seed, statistics.analysis_entropy, tuning.schedules_document_sha256,
+#   statistics.bootstrap_3draw.B, statistics.bootstrap_33i.B (the text fixes no B for these; D-023 P-5 freezes B with ROOT).
 # prereg/SHA256SUMS is NOT part of this draft: only the orchestrator writes it, at the freeze; its existence unlocks
 # the tuning and evaluation draws in src/cvvbench/data/seeds.py.
 
@@ -86,6 +87,9 @@ metrics:                 # A9
   sustained_oscillation_ticks: 30
   d4: {every_min: 60, inside_W_every_min: 15}
   aggregation: per_window_mean   # ratio of sums is a reported secondary
+  cost: "c(t) = 1/2 sum_DER (V_i(t) - v_ref)^2 + 1/2 rho ||q||^2, v_ref = controller.v_ref per feeder"   # A9 (P-2)
+  violation_buses: energised      # VM/VI over every energised bus; energised-bus count reported per run (P-14)
+  violation_scalars_per_tick: [vm_flag, v_int]   # all (energised) buses (P-1 a)
 
 statistics:              # A10.2-A10.4
   floor_pct_Jnc: 0.5
@@ -95,10 +99,25 @@ statistics:              # A10.2-A10.4
   vm_win_reduction_where_ceiling_ge_1: 1.0
   ci_level: 0.95
   bootstrap_5draw: {B: 10000, scheme: paired_hierarchical_draws_then_seeds, robustness: draw_t_interval_df4}
-  bootstrap_3draw: {scheme: two_stage_windows_then_seeds_draws_as_strata}
+  bootstrap_3draw: {scheme: two_stage_windows_then_seeds_draws_as_strata, B: null}   # PLACEHOLDER: fixed at the freeze with ROOT
   eligibility: "K0-active and per-window mean G2 ceiling >= floor on the pre-declared unit"
-  null_codes: {N-V: "upper bootstrap CI < floor", N-V_marginal: "N-V and t-interval upper > floor", N-I: "K0 inactive"}
-  holm_families: [F1, F2, F3, F4]    # E (33-ii-T5) exploratory, no Holm adjustment
+  null_codes: {N-V: "upper bootstrap CI < floor", N-V_marginal: "N-V and t-interval upper > floor", N-I: "K0 inactive",
+               KR-2: "K0-active and mean < floor <= upper CI (value not excluded)"}
+  null_code_order_weakest_first: [KR-2, N-V_marginal, N-V]   # several weightings: headline/abstract use the weakest (A4.5)
+  g2_weightings_33ii: [one_seed_per_config, pooled_windows, equal_config_weights]   # primary first; all coded and reported
+  pct_of_ceiling_printed_if: "ceiling lower 95 % CI > 0"     # else "no positive value demonstrated in this cell"
+  label_cell_rule: "abs margin >= G2 ceiling under any reported weighting -> no 'tie'; report 'non-inferiority at 0.25 % J_nc'"
+  holm_families: [F1, F2, F3, F4]    # E (33-ii-T5; half-ceiling TOST) exploratory, no Holm adjustment; only F2 is called confirmatory
+  t_code_requires: [tost_after_holm, vm_noninferiority_after_holm]   # F2; VM NI passed unadjusted only -> inconclusive, flagged
+  vm_ci: {level: 0.95, sides: two, harm_if_lower_gt: 1.0, flag_if_lower_gt: 0.0}
+  exceeds_prediction: {claim_ci_level: 0.90, claim_ci: one_sided_5pct, audit_and_escalation_trigger: point_estimate}
+  tie_margin_relative_source: comparator_per_window_mean_excess_on_tuning_draws   # frozen before evaluation (P-11)
+  half_ceiling_tost: {family: E, margin_factor: 0.5, ceiling: "frozen controller, primary weighting", requires: "ceiling lower CI > 0 and A10.4 power rule", else: not_powered}
+  bootstrap_33i: {B: null, block_days: 7, blocks: 52, last_block_joins_days: [364, 365], paired_across: [seeds, arms], then: seeds_within_draw, draws: strata}
+  holm_p: {bootstrap: percentile_from_own_resamples, draw_level: student_t, combine: max_over_procedures, normal_approximation: false}
+  bootstrap_streams: "one per (cell, contrast, endpoint) tag from analysis_entropy"
+  mc_se_report_within: 1.0          # CI limit within 1 Monte-Carlo SE of a threshold is reported as such (P-5)
+  g2_clustering_single_config: {cluster: day, beside: t_interval, sensitivity: day_start_minute}
   bootstrap_g2: {B: 2000}             # G2 ceilings (A5's an3/an4 rule)
   analysis_entropy: null              # PLACEHOLDER: generated at the freeze with root_entropy (src/cvvbench/protocol/stats.py STATS_ENTROPY is a pre-freeze placeholder)
   required_margin_se: {normal: 2.93, t_df4: 3.67}   # realised-margin rule (A10.4)
@@ -116,6 +135,7 @@ tuning:                  # A7 items 4-6, 11-12
   mixture_max_redraws: 100       # then the block has no visit; logged
   all_trials_infeasible: no_feasible_configuration   # excluded from comparator choice; counts as not beating it
   sparse_density_check: {top_trials: 4, episode_days: 90, draw: 1003, events_per_year: 12, use: reported_only}
+  sparse_density_episode: {start_day: "U{0..276}", switch_days_per_config: 6, events: 3, configs: uniform}   # S-T (RL-10)
   recording: {cell: REC, draw: 1000, seed: 0, days: 36, day_rule: "10*r + U{0..9}, r = 0..35", gamma0: pooled_over_days, oe_day_rule: "e mod 36", E_off: 200}
   schedules_document_sha256: null   # PLACEHOLDER: recorded at the freeze
 
@@ -128,7 +148,8 @@ budget:                  # A6.2, A6.3, A12
   cap_cpu_h: 150
   cap_raised_cpu_h: 170  # ladder step (v), only with >= 14 days of KR-6 margin
   kr6_margin_days: 14
-  escalation_reserve_cpu_h: [15, 18]
+  escalation: {funded: outside_cap_workstation_reserve, ceiling_cpu_h: 70, order: ["33-iii", "33-i", "MV-mix"],
+               mv_mix_first_tunes: [B3, B7, B8, B9, B10, N0, N1, N2], beyond_ceiling: triggered_not_run}   # in-cap reserve deleted
   timing_statistic: median_of_3_runs_per_arm_7_days   # C includes offline_init, Step 0 and D4
   expected_core_cpu_h: {central: 140, conservative: 149}   # with measured offline_init (I-059); confirmed at the checkpoint
 

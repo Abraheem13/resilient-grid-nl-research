@@ -70,7 +70,8 @@ class Obs:
 
     v      measured |V| at the DER buses (AC truth + noise sigma_n), p.u.
     q      applied reactive power q_t = q_c,t + d_t (D-018: never clipped), MVAr
-    q_c    controller set-point q_c,t, MVAr
+    q_c    controller set-point q_c,t: kept for the contract, but the runner passes Hidden("q_c") (D-023, RL-6:
+           estimators observe the applied q, 0 for a disconnected DER, never q_c); any use raises HiddenFieldError
     d      applied dither d_t, MVAr (0 for undithered arms)
     p      PV active injection at the DER inverters, MW (local measurement)
     qmax   Q_max,i(t) = min(0.44 S_i, sqrt(S_i^2 - p_i^2)), MVAr
