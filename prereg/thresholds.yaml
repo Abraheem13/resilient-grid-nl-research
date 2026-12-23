@@ -1,7 +1,8 @@
-# prereg/thresholds.yaml -- DRAFT (A1 v2.4, 2026-12-23). NOT FROZEN.
+# prereg/thresholds.yaml -- DRAFT (A1 v2.5, 2026-12-23). NOT FROZEN.
 # Every pre-registered number the code reads, with the section of prereg/preregistration.md that fixes it.
-# Values are copied from that text; none is new. Fields set to null are generated at the freeze (never before,
-# never after seeing results) and recorded in the SHA-256 manifest (preregistration.md A17 C-1, C-5).
+# Values are copied from that text; none is new. Four fields are null PLACEHOLDERS, filled at the freeze (never before,
+# never after seeing results) and recorded in the SHA-256 manifest (preregistration.md A17 C-1, C-5):
+#   seeds.root_entropy, seeds.g2_ho_holdout_seed, statistics.analysis_entropy, tuning.schedules_document_sha256.
 # prereg/SHA256SUMS is NOT part of this draft: only the orchestrator writes it, at the freeze; its existence unlocks
 # the tuning and evaluation draws in src/cvvbench/data/seeds.py.
 
@@ -110,7 +111,12 @@ tuning:                  # A7 items 4-6, 11-12
   not_converged_flag: best_trial_in_last_quarter
   w_v_pct_Jnc_per_violation_minute: 1.0   # J_tune only
   offline_passes: {exact_accumulators: 1, iterative_components: 3}
-  schedules_document: AGENT_REPORTS/phase4/A6_tuning_schedules.md   # draft; FR ruling pending (D-020 item 6)
+  schedules_document: AGENT_REPORTS/phase4/A6_tuning_schedules.md   # as approved with changes by FR (D-022)
+  j_tune_family_weights: equal
+  mixture_max_redraws: 100       # then the block has no visit; logged
+  all_trials_infeasible: no_feasible_configuration   # excluded from comparator choice; counts as not beating it
+  sparse_density_check: {top_trials: 4, episode_days: 90, draw: 1003, events_per_year: 12, use: reported_only}
+  recording: {cell: REC, draw: 1000, seed: 0, days: 36, day_rule: "10*r + U{0..9}, r = 0..35", gamma0: pooled_over_days, oe_day_rule: "e mod 36", E_off: 200}
   schedules_document_sha256: null   # PLACEHOLDER: recorded at the freeze
 
 matched_budget:          # A7
@@ -123,7 +129,8 @@ budget:                  # A6.2, A6.3, A12
   cap_raised_cpu_h: 170  # ladder step (v), only with >= 14 days of KR-6 margin
   kr6_margin_days: 14
   escalation_reserve_cpu_h: [15, 18]
-  timing_statistic: median_of_3_runs_per_arm_7_days
+  timing_statistic: median_of_3_runs_per_arm_7_days   # C includes offline_init, Step 0 and D4
+  expected_core_cpu_h: {central: 140, conservative: 149}   # with measured offline_init (I-059); confirmed at the checkpoint
 
 dates:                   # A12 KR-6
   g1_g2: 2027-02-12
