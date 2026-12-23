@@ -67,3 +67,4 @@
 - In the old 33-i proxy the dither clipped at least one inverter in 46 % of arm-minutes, which confirms that I-051 mattered; with the D-018 box there is none.
 - 2026-12-23: agents A5, A6, A8 stopped at the 5-hour usage limit on 12-22 (≈ 19:35 UTC) and resumed 08:50 UTC; no file lost. ρ̄ = 0.15 sensitivity complete: 33-ii 0.281 [0.006, 0.800] (I-060), T5 0.765, 33-iii 0.031.
 - D-022: tuning schedules approved with changes; the single-day offline recording was rejected as a handicap for every offline-initialised arm and a leak into tuning.
+- A5 §14 complete: 0 of 15 cells eligible, F1 empty, no FR trigger. Protocol code delivered (39 tests pass). Orchestrator review found that the outcome rules mislabel results on synthetic data (I-062) and three code mismatches (I-063); the runner lacks all-bus violations (I-064, A5).

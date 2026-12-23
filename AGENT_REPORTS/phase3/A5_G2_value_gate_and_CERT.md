@@ -929,3 +929,119 @@ On the three MV feeders Q_max sits at the 0.44 S cap, so the box is constant.
 | comm | **0** (0 of 2.7·10⁶) | 0.505 | 0 |
 
 - Rating = sgen sn_mva (= installed p_mw on these feeders; MV-rural annual profile peak 0.616 of rating). The upper clip never binds, so **the MV ceilings are unaffected by item 4 in fact, not only by the N-I argument.**
+
+### 14.10 Sensitivity: `case33bw` at (0.15, 0.10) under the box [MEASURED, `resK2_ii_iii_rb0.15_ab0.1_box.pkl`]
+- **Run:** 888 windows (the §10 sensitivity jobs, NSEED = 1), 1,725 s, no non-finite runs. **0 clip minutes**; box-change minutes 1.15 % (33-iii) and 0 (33-ii).
+- **Reproduction.** `an4_box_33_rb0.15.txt` (saved by the orchestrator) and my own `an4_box_33_rb0.15_A5.txt` are byte-identical.
+- **Status.** This controller is **not certified** (§7.7). The rows are a sensitivity only (RERUN-17).
+
+| Unit | Full box (old) | **Box** [boot CI] | t-interval | Ratio of sums |
+|---|---|---|---|---|
+| 33-ii family (5 configs) | 0.282 [0.047, 0.543] (IMM); t upper 0.692 | **0.281** [0.006, **0.800**] (lib_ML) | [−0.432, **0.994**] | 0.104 |
+| 33-ii-T5 | 0.767 [0.544, 1.048] | **0.765** [0.542, 1.046] | [0.490, 1.040] | 0.506 |
+| 33-iii family | 0.031 [0.007, 0.056] | **0.031** [0.008, 0.055] | [0.005, 0.056] | 0.021 |
+| 33-iii f31 c35 (lib_ML; IMM) | 0.088; 0.042 | **0.091** [0.045, 0.148]; 0.060 | [0.033, 0.149] | 0.095 |
+| G2-HO | 0.059 [0.016, 0.107] | **0.058** [0.016, 0.105] | [0.010, 0.106] | 0.037 |
+
+- **The ρ-dependence of the 33-ii code grows under the box.**
+  - At (0.15, 0.10) the family mean (0.281) stays below 0.5, but **both** upper limits now cross the floor (bootstrap 0.800, t 0.994). Under the full box only the t-interval did.
+  - At the frozen (0.25, 0.15) only the t-interval crosses (0.584; bootstrap 0.473).
+  - This changes no code at the frozen controller. It strengthens the "ρ-dependent" qualifier on the 33-ii N-V (marginal) code (B-7 c).
+
+### 14.11 RERUN slots (prereg v2.3 §A17 A.2), values under the D-018 box at (0.25, 0.15) [MEASURED, `code/an5.py` → `an5_slots.txt`]
+- **Method.** `an5.py` reproduces every pre-D-018 reference value on the old pickles. Means agree exactly; bootstrap CI ends agree within 0.005.
+- **Conventions.** Per-window mean of (arm − oracle_bank), % J_nc, over W = 120 min. Cluster bootstrap B = 2,000 with rng 0. The cluster units are:
+  - configurations (families);
+  - days (33-ii-T5; ring 288; ring 221; 33-i);
+  - (day, start) event windows (f31 c35).
+- **Erratum to the 14.2 table.** Its f31 c35 row used IMM with day clusters. The **primary unit value** (RERUN-4) uses the family-best arm lib_ML with event-window clusters: **0.077 [0.038, 0.127]**. With event-window clusters, the IMM row is 0.049 [0.025, 0.075].
+
+| Slot | Quantity | Pre-D-018 | **D-018 box** |
+|---|---|---|---|
+| RERUN-1 | 33-ii family, mean [CI] (lib_ML) | 0.188 [0.029, 0.473] | **0.187 [0.028, 0.473]** |
+| RERUN-2 | 33-ii t-interval upper (df 4) | 0.584 | **0.584** |
+| RERUN-3 | 33-ii-T5 (IMM) | 0.524 [0.373, 0.713] | **0.524 [0.373, 0.713]** |
+| RERUN-4 | 33-iii f31 c35, lib_ML (primary unit value) | 0.072 [0.032, 0.122] | **0.077 [0.038, 0.127]** |
+| RERUN-5 | f31 c35, IMM | 0.035 [0.016, 0.056] | **0.049 [0.025, 0.075]** |
+| RERUN-6 | 33-iii family (lib_ML) | 0.065 [0.042, 0.090] | **0.064 [0.044, 0.086]** |
+| RERUN-7 | 33-iii largest configuration (lib_ML) | 0.268 (f6 c34) | **0.245 (f6 c34)** |
+| RERUN-8 | G2-HO (lib_ML_HO), seed 20261222; held-out windows (IMM_HO) | 0.088 [0.047, 0.136]; 0.172 [0.041, 0.310] | **0.087 [0.050, 0.132]; 0.165 [0.043, 0.294]** |
+| RERUN-9 | MV-rural (ii) (B0_X0) | 0.027 [−0.002, 0.064] | **0.025 [−0.001, 0.058]** |
+| RERUN-10 | MV-rural (iii) (IMM) | 0.389 [0.239, 0.576] | **0.365 [0.228, 0.536]** |
+| RERUN-11 | MV-rural (iii) ≥ 0.28 ‖X₀‖ (lib_ML; 360 windows, 15 configs; post hoc) | 0.737 [0.529, 0.959] | **0.697 [0.502, 0.905]** |
+| RERUN-12 | urban ring 288 (cheb_centre); family (lib_ML) | −0.002 [−0.220, 0.166]; 0.031 [−0.006, 0.061] | **identical** (q_c never reaches the box) |
+| RERUN-13 | comm family (lib_ML); ring 221 (cheb_centre) | 0.122 [−0.059, 0.482]; 0.334 [0.144, 0.551] | **0.117 [−0.058, 0.465]; 0.308 [0.114, 0.530]** |
+| RERUN-14 | Ratio of sums, ceiling arm, rows 1/3/6/9/10/11/12/13 | 0.077, 0.348, 0.037, 0.005, 0.214, 0.094, 0.141 (lib_ML 0.071), 0.024 | **0.076, 0.348, 0.034, 0.006, 0.191, 0.085, 0.141 (lib_ML 0.071), 0.020**; f31 c35 lib_ML 0.075 |
+| RERUN-15 | ΔVM ceiling per window; absolute VM per window, B0 / B1 (droop_ref) | 0 except 33-iii 0.003 (max 2); MV (iii) B0 3.62 | **ΔVM 0 in every cell except 33-iii family 0.001 (max 1)**. Absolute B0 / B1 values are listed under the table. |
+| RERUN-16 | F4 rows | §10.2, §11.2 | Table below |
+| RERUN-17 | ρ̄ 0.15 rows | 0.282 / 0.767 / 0.031 / 0.059 | **0.281 / 0.765 / 0.031 / 0.058** (14.10; not certified) |
+| RERUN-18 | L1–L3 at (0.25, 0.15) under the box; box-change minutes | pass (full box) | **pass**; box-change minutes listed under the table |
+| RERUN-19 | Eligible cells, unchanged rule | 0 of 15 | **0 of 15** (14.12) |
+| RERUN-20 | 33-i; MV-rural (i) | −0.02 (v1); 0.000 (v1) | **33-i proxy −0.006 [−0.011, −0.001]** (14.6; proxy, not the year cell); MV-rural (i) not re-run, v1 value stays, labelled |
+
+- **RERUN-15, absolute VM per window (B0 / B1):**
+
+| Cell | B0 | B1 (droop_ref) |
+|---|---|---|
+| 33-ii family | 0.00 | 0.00 |
+| T5 | 0.00 | 0.00 |
+| 33-iii family | 0.08 | 1.13 |
+| f31 c35 | 0.52 | 6.54 |
+| 33-i proxy | 0.07 | 0.42 |
+| MV (ii) | 0.10 | 5.58 |
+| MV (iii) | 3.74 | 5.74 |
+| urban | 0 | 0 |
+| comm | 0 | 2.79 |
+
+- **RERUN-18.** L1–L3 do not depend on the box size. The shrunken box Q′ is a box, so Π_Q′ is non-expansive; with D = I under the box, the §7.4 tests apply as computed: L1 0.98403, L2 0.98451/0.98442, L3 0.99420 on `case33bw`; MV-rural ×2 L2 0.98063. Box-change minutes (moving-constraint ticks, outside the fixed-set statement, logged):
+
+| Cell | Box-change minutes |
+|---|---|
+| 33-ii | 0.00 % |
+| 33-iii family | 1.26 % |
+| f31 c35 | 1.52 % |
+| 33-i proxy | 0.49 % |
+| MV-rural, urban, comm | 0 |
+
+**RERUN-16, F4 reference rows under the box** (per-window mean % J_nc [boot CI]):
+
+| Cell | B0 − U1 | B0 − IMM | B8(30 min) − U1 | droop_ref − B0 | droop_tight − B0 | no control − B0 |
+|---|---|---|---|---|---|---|
+| 33-ii family | 1.769 [0.332, 3.797] | 1.558 [0.269, 3.438] | 0.463 [0.069, 1.032] | 46.26 [40.26, 51.17] | 10.62 [6.92, 13.62] | 58.32 [48.21, 67.24] |
+| 33-ii-T5 | 5.802 [3.842, 8.076] | 5.278 [3.464, 7.363] | 1.580 [1.087, 2.134] | 35.54 [28.89, 42.01] | 3.44 [0.20, 6.34] | 40.46 [32.91, 47.89] |
+| 33-iii family | 0.510 [0.324, 0.711] | 0.443 [0.277, 0.627] | 0.163 [0.089, 0.243] | 43.84 [43.40, 44.27] | 10.21 [9.93, 10.47] | 63.59 [61.78, 65.42] |
+| 33-iii f31 c35 | 1.569 [0.692, 2.601] | 1.520 [0.641, 2.560] | 0.388 [0.195, 0.617] | 41.05 [38.65, 43.38] | 8.76 [7.43, 9.97] | 74.54 [70.41, 77.59] |
+| 33-i proxy | −0.006 [−0.011, −0.001] | −0.035 [−0.071, −0.011] | 0.000 | 45.89 [43.89, 47.82] | 11.78 [10.93, 12.57] | 68.20 [66.44, 69.76] |
+| MV-rural (ii) | 0.025 [−0.001, 0.058] | −0.061 [−0.074, −0.049] | −0.002 [−0.010, 0.006] | 55.85 [50.58, 60.49] | 53.74 [48.04, 58.75] | 55.89 [50.66, 60.49] |
+| MV-rural (iii) | 0.739 [0.319, 1.292] | 0.374 [0.080, 0.751] | 0.284 [0.135, 0.478] | 42.72 [41.90, 43.54] | 39.27 [38.23, 40.18] | 42.87 [42.04, 43.70] |
+| urban family | 0.111 [−0.000, 0.328] | 0.047 [0.012, 0.109] | 0.012 [−0.001, 0.037] | 58.30 [56.91, 59.38] | 56.02 [54.67, 57.06] | 58.30 [56.91, 59.38] |
+| comm family | 0.244 [−0.000, 0.733] | 0.043 [0.011, 0.107] | 0.085 [−0.000, 0.256] | 20.27 [15.41, 23.01] | 12.17 [8.48, 14.26] | 20.62 [15.65, 23.41] |
+
+- The OFO-vs-droop contrast moves by at most −0.4 % J_nc against OFO. Droop keeps the full box, so this is the disclosed headroom charge.
+
+### 14.12 Fifteen-cell eligibility under the unchanged rule (K0 ∧ per-window mean ≥ 0.5 % J_nc on the pre-declared unit)
+
+| # | Cell | K0 | Unit value (box) | Code before → after | Eligible |
+|---|---|---|---|---|---|
+| 1 | 33-i | inactive | proxy −0.006 (v1 −0.02) | N-I → N-I | no |
+| 2 | 33-ii | active | family **0.187** [0.028, 0.473]; t upper 0.584 | N-V (marginal; ρ-dependent) → **unchanged** (bootstrap upper < 0.5 < t upper) | no |
+| 2a | 33-ii-T5 (exploratory, Q-2) | active | 0.524 [0.373, 0.713] | outside F1 by ruling → unchanged | — (never F1) |
+| 3 | 33-iii | active | f31 c35 **0.077** [0.038, 0.127] (lib_ML); family 0.064 | N-V → N-V | no |
+| 3a | G2-HO (reported only) | — | 0.087; held-out 0.165 | N-V → N-V | — |
+| 4 | MV-rural ×2 (i) | inactive | v1 0.000 (not re-run) | N-I → N-I | no |
+| 5 | MV-rural ×2 (ii) | inactive | 0.025 [−0.001, 0.058] | N-I + N-V → unchanged | no |
+| 6 | MV-rural ×2 (iii) | inactive (0/89) | 0.365 [0.228, 0.536] | N-I only, value not excluded → **unchanged** (upper CI 0.536 > 0.5) | no |
+| 7–9 | semiurb (i)–(iii) | inactive | not computed | N-I | no |
+| 10 | urban (i) | inactive | not computed | N-I | no |
+| 11 | urban (ii) | active | ring 288 **−0.002** [−0.220, 0.166] | N-V, not admitted → unchanged | no |
+| 12 | urban (iii) | inactive | not computed | N-I | no |
+| 13 | comm (i) | inactive | not computed | N-I | no |
+| 14 | comm (ii) | inactive (by 0.6 %) | family 0.117 [−0.058, 0.465] | N-I + N-V → unchanged | no |
+| 15 | comm (iii) | inactive | not computed | N-I | no |
+
+- **Result: 0 of 15 cells eligible. F1 stays empty. No code changes.** None of FR's trigger cases (a)–(d) in §A17 A.2 occurs:
+  - no cell becomes eligible;
+  - (0.25, 0.15) passes L1–L3 under the box;
+  - the re-run is reproducible: the orchestrator recomputed `case33bw`, and the `rb0.15` file is byte-identical;
+  - no value changes sign in a way that falsifies a headline clause. The only sign-relevant row is 33-i, which stays ≤ 0.
+- **Every window** of every cell has 0 clip minutes. The dither never clips under the box, as D-018 requires.
