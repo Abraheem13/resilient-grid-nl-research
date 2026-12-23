@@ -37,3 +37,4 @@ Required for MDPI AI-use disclosure (A2 Gate 1 condition S3; I-003). Every AI-ge
 | 2026-12-22 | FR; A6; A8 | Specification rulings; tuning schedules; integration (full prompts: _prompts/2026-12-22_phase4_wave2.md) | phase4/ (pending) | Pending |
 | 2026-12-23 | A1; A5 | Fill re-run slots and apply D-020 (v2.4); metrics, statistics and outcome codes | A1_preregistration_v2.md; src/cvvbench/protocol (pending) | Pending |
 | 2026-12-23 | A5; FR | Protocol code; outcome-rule corrections and ruling (full prompt: _prompts/2026-12-23_outcome_rules.md) | src/cvvbench/protocol; phase4/A5_protocol_report.md, FR_ruling_outcome_rules.md (pending) | Code read in full by orchestrator; synthetic false-label check run |
+| 2026-12-23 | A1 | Pre-registration v2.4, then v2.5 corrections (full prompt: _prompts/2026-12-23_A1_v25.md) | phase3/A1_preregistration_v2.md; prereg/ drafts | Constants, hashes and headline values checked by orchestrator |

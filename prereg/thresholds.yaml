@@ -1,0 +1,134 @@
+# prereg/thresholds.yaml -- DRAFT (A1 v2.4, 2026-12-23). NOT FROZEN.
+# Every pre-registered number the code reads, with the section of prereg/preregistration.md that fixes it.
+# Values are copied from that text; none is new. Fields set to null are generated at the freeze (never before,
+# never after seeing results) and recorded in the SHA-256 manifest (preregistration.md A17 C-1, C-5).
+# prereg/SHA256SUMS is NOT part of this draft: only the orchestrator writes it, at the freeze; its existence unlocks
+# the tuning and evaluation draws in src/cvvbench/data/seeds.py.
+
+status: draft            # becomes "frozen" only in the file listed in SHA256SUMS
+document: prereg/preregistration.md
+
+seeds:                   # A8.2
+  root_entropy: null     # PLACEHOLDER: generated at the freeze (C-1); seeds.root() refuses non-timing draws until then
+  root_timing: 20261222  # pre-freeze timing draw only (mirrors seeds.ROOT_TIMING in code)
+  g2_ho_holdout_seed: null   # PLACEHOLDER: generated at the freeze; the G2-HO row is re-run with it (A4.4)
+  audit_branch:
+    seed_base: 10000     # seeds.AUDIT_BASE
+    ids: [0, 1, 2, 3, 4]
+  stream_keys: {schedule: 0, load: 1, pv: 2, noise: 3, dither: 4, arm_internal_base: 100}
+
+draws:                   # A8.1, A8.2
+  evaluation:
+    "33-ii": [0, 1, 2, 3, 4]
+    "33-iii": [0, 1, 2, 3, 4]
+    "33-i": [0, 1, 2]
+    "MV-mix": [0, 1, 2]
+  tuning: {id_min: 1000, count: 3, seeds: 1, episode_days: 30}
+  timing: {id: 2000, outputs: timing_only}
+  seeds_per_cell_draw: 10          # ladder steps (iv) 8 and (vi) 5 only, every arm at once (A6.3)
+  evaluation_seed_ids: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+
+controller:              # A5
+  rho_bar: 0.25          # normalised by ||X0||_2^2 of each feeder; every feeder
+  alpha_bar: 0.15
+  sensitivity_setting: {rho_bar: 0.15, alpha_bar: 0.10}   # reported only (A10.1)
+  v_ref: {case33bw: 1.0, mvrural_x2: 1.025}
+  v_ref_deadband: 0.0
+  q_limit: {k_s: 0.44, rule: "Q_max,i(t) = min(k_s*S_i, sqrt(S_i^2 - p_i(t)^2))"}
+  setpoint_box_factor: "1 - a_d"   # every dithered OFO arm, incl. the unprojected safety pair
+  full_box_arms: [B1, no_dither_probe]
+
+dither:                  # A4.3, A5 item 4
+  a_d_primary: 0.10      # x Q_max,i(t), every cell
+  a_d_secondary: 0.20    # 33-iii only (secondary 2); box 0.80 Q_max
+  distribution: "U(-a_d*Q_max, a_d*Q_max), iid per inverter, CRN stream"
+  b3_excitation: {cap: "|xi_i| <= a_d*Q_max,i(t)", a_x_max: "a_d", enforcement: uniform_scaling, log: scaling_count}
+
+projection:              # A5 item 1
+  method: wolfe3         # ratified for the four frozen vertex sets; any cap hit at the timing checkpoint -> wolfe2 for every arm
+  revert_to: wolfe2
+  sha256:
+    wolfe2: 47963a600a3c9cab1f600f6be83947307066979205bf58d5e2975189c29a102a
+    wolfe3: 7f498a10b9986b8fedf309369adc960c024489e19a4348c57570c81cd224c6dc
+  wolfe3_vertex_sets_sha256:       # as in src/cvvbench/control/projection.py and configs/feeders/*.yaml
+    case33bw_VC612: dc5fb111b50364fc25c777462c2e213911d21121a791fb79029dc6029211cde4
+    mvrural_x2_VMV: b808ea2dcaf7840243a92c78443b6a7fba62101bbf2ca8c0520a19f8a095f7b3
+  vertex_count: {case33bw: 613, mvrural_x2: 874}
+  abst_runtime_factor: 1.0e-6      # x ||X0||_2 of the feeder
+  abst_certificate_factor: 1.0e-12 # x ||X0||_2; certificate quantities only
+  weight_sum_tol: 1.0e-12          # |sum w - 1| asserted on return, w >= 0
+  unit_test_kkt_max: 1.0e-8        # exterior points
+  trajectory_change_max_qmax: 5.0e-12   # implementation cuts 1-4
+
+exogenous:               # A4.3
+  sigma_n: 2.0e-3        # p.u.; {5e-4, 5e-3} only in G1/G2 sweeps
+  ou_load: {amplitude: 0.03, tau_min: 15}
+  ou_pv: {amplitude: 0.10, tau_min: 5}
+  pv_clip: {lower: 0.0, upper_x_rating: 1.1}   # every feeder; rating = S on case33bw
+  voltage_band: [0.95, 1.05]
+
+schedules:               # A4.3
+  year_days: 366
+  year_minutes: 527040
+  switching_ii: {days_per_config: 24, switch_on_min: 360, switch_off_min: 1440, days_without_replacement: true}
+  events_iii: {lambda_ev: 12, lambda_ev_supplementary: [4, 24], D_r_min: 120, D_r_supplementary_min: 1440,
+               onset: uniform_without_replacement, overlap: redraw, past_year_end: redraw}
+  mv_mix: {switch_days: 168, non_switch_days: 198, lambda_ev: 12}
+  reconnect: {pq_zero_min: 5, reset_setpoint: true, dither_off_while_disconnected: true, mv_rural: not_modelled}
+  label_latency_min: {primary: [0, 30, .inf], ii_b8: 30, supplementary_with_D_r_24h: 120}
+  ladder_mv_mix_6_months: {faults: 6, days_per_ii_config: 12}
+
+metrics:                 # A9
+  W_min: 120
+  t_eps: {eps: 0.10, eps_abs_pct_of_mean_cnc: 0.1, trailing_min: 15}
+  j_ss: {last_fraction: 0.5, ni_margin_pct: 5}
+  sustained_oscillation_ticks: 30
+  d4: {every_min: 60, inside_W_every_min: 15}
+  aggregation: per_window_mean   # ratio of sums is a reported secondary
+
+statistics:              # A10.2-A10.4
+  floor_pct_Jnc: 0.5
+  delta_K2: 0.15         # relative reduction of the comparator's excess over U1
+  tost: {abs_margin_pct_Jnc: 0.25, rel_margin: "delta_K2/2", rule: max, alpha_per_side: 0.05}
+  vm_noninferiority_upper_ci: 1.0     # VM per event/revisit (arm - B0)
+  vm_win_reduction_where_ceiling_ge_1: 1.0
+  ci_level: 0.95
+  bootstrap_5draw: {B: 10000, scheme: paired_hierarchical_draws_then_seeds, robustness: draw_t_interval_df4}
+  bootstrap_3draw: {scheme: two_stage_windows_then_seeds_draws_as_strata}
+  eligibility: "K0-active and per-window mean G2 ceiling >= floor on the pre-declared unit"
+  null_codes: {N-V: "upper bootstrap CI < floor", N-V_marginal: "N-V and t-interval upper > floor", N-I: "K0 inactive"}
+  holm_families: [F1, F2, F3, F4]    # E (33-ii-T5) exploratory, no Holm adjustment
+  bootstrap_g2: {B: 2000}             # G2 ceilings (A5's an3/an4 rule)
+  analysis_entropy: null              # PLACEHOLDER: generated at the freeze with root_entropy (src/cvvbench/protocol/stats.py STATS_ENTROPY is a pre-freeze placeholder)
+  required_margin_se: {normal: 2.93, t_df4: 3.67}   # realised-margin rule (A10.4)
+
+tuning:                  # A7 items 4-6, 11-12
+  trials_per_tuned_dim: 8
+  trials_min: 32         # rounded up to a power of 2
+  trials: {d_le_4: 32, N0_N3: 64}
+  tuned_dims: {B2: 3, B3: 4, B4: 4, B5: 3, B6: 4, B9: 4, B10: 4, N0: 5, N1: 8, N2: 5, N3: 8}
+  not_converged_flag: best_trial_in_last_quarter
+  w_v_pct_Jnc_per_violation_minute: 1.0   # J_tune only
+  offline_passes: {exact_accumulators: 1, iterative_components: 3}
+  schedules_document: AGENT_REPORTS/phase4/A6_tuning_schedules.md   # draft; FR ruling pending (D-020 item 6)
+  schedules_document_sha256: null   # PLACEHOLDER: recorded at the freeze
+
+matched_budget:          # A7
+  band_pct: 5            # n_float (and n_write) vs N3; outside -> L/H flag, no exclusion
+  library_n_b: {case33bw: 110, mvrural_x2: 97}
+  mvrural_x2_knobs: {N3_K: 82, N3_k_w: 40, B9_K_GP: 9, B9_C_GP: 23, B10_d_a: 10}
+
+budget:                  # A6.2, A6.3, A12
+  cap_cpu_h: 150
+  cap_raised_cpu_h: 170  # ladder step (v), only with >= 14 days of KR-6 margin
+  kr6_margin_days: 14
+  escalation_reserve_cpu_h: [15, 18]
+  timing_statistic: median_of_3_runs_per_arm_7_days
+
+dates:                   # A12 KR-6
+  g1_g2: 2027-02-12
+  freeze: 2027-02-26
+  core_matrix: 2027-04-30
+  draft: 2027-05-31
+  audit_qa_fr: 2027-06-25
+  si_deadline: 2027-07-15

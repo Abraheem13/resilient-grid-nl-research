@@ -69,3 +69,4 @@
 - D-022: tuning schedules approved with changes; the single-day offline recording was rejected as a handicap for every offline-initialised arm and a leak into tuning.
 - A5 §14 complete: 0 of 15 cells eligible, F1 empty, no FR trigger. Protocol code delivered (39 tests pass). Orchestrator review found that the outcome rules mislabel results on synthetic data (I-062) and three code mismatches (I-063); the runner lacks all-bus violations (I-064, A5).
 - A6 applied D-022 (36 recorded days cycled over the 200 offline days, pooled Γ̂₀, signature over all days). Orchestrator: diff read, 108 passed, 1 skipped (waits for A8's REC cell).
+- A1 v2.4 and prereg drafts received. Orchestrator: constants and hashes match the code; headline values recomputed. The orchestrator's first 33-ii check gave 0.349 because it pooled T5's five seeds; the one-seed-per-configuration unit gives 0.187, as reported. Corrections requested (I-065).
