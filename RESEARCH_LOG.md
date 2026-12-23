@@ -80,3 +80,4 @@
 - D-024: FR §9 received. Orchestrator: abstract counted (199 words); exempt list corrected to include B2 and B3; A8's escalation code must follow the 'next is still considered' rule.
 - I-073 measured by A8: C ≈ 180 / 188 CPU-h against the cap of 150. The orchestrator recomputed the library line (34.7 against 34.8) and withdrew its +5.6 estimate. The learning arms may add up to about 19 more. Cap and ladder sent to FR.
 - D-025: compute cap raised once to 250 CPU-h and 72 h, before any learner run and before the learning-arm timing. A1 v2.7 and A8 checkpoint script requested.
+- 2026-12-23 09:52 to 13:40 UTC: A1, A5 and A8 stopped by the usage limit; container restarted; no file lost. Work in progress read by the orchestrator (62 protocol tests pass) and saved as a WIP commit. Agents resumed. New issue I-075.

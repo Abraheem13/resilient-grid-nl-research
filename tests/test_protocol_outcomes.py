@@ -5,6 +5,7 @@ import pickle
 
 import numpy as np
 import pytest
+from scipy import stats as st
 
 from cvvbench.protocol import outcomes as O
 from cvvbench.protocol import stats as S
@@ -22,6 +23,8 @@ def test_null_reason_rules():
     assert O.null_reason(False, None) == "N-I"
     assert O.null_reason(False, ce(0.025, -0.001, 0.058)) == "N-I + N-V"
     assert O.null_reason(False, ce(0.365, 0.228, 0.536)) == "N-I (value not excluded)"
+    # O-5: "marginal" applies to every N-V cell, K0-active or not (comm-ii: bootstrap upper 0.465, t upper 0.542)
+    assert O.null_reason(False, ce(0.117, -0.058, 0.465, 0.542)) == "N-I + N-V (marginal)"
     assert O.null_reason(True, ce(0.524, 0.373, 0.713)).startswith("none")
     assert O.null_reason(True, ce(0.30, 0.10, 0.60)).startswith("KR-2")
     with pytest.raises(ValueError):
@@ -38,7 +41,7 @@ def test_fifteen_cell_table_d018_rerun():
              dict(cell="MV-rural (ii)", k0_active=False, ceiling=ce(0.025, -0.001, 0.058)),
              dict(cell="MV-rural (iii)", k0_active=False, ceiling=ce(0.365, 0.228, 0.536)),
              dict(cell="urban (ii)", k0_active=True, ceiling=ce(-0.002, -0.220, 0.166, 0.208)),
-             dict(cell="comm (ii)", k0_active=False, ceiling=ce(0.117, -0.058, 0.465))]
+             dict(cell="comm (ii)", k0_active=False, ceiling=ce(0.117, -0.058, 0.465, 0.542))]
     cells += [dict(cell=c, k0_active=False, ceiling=None) for c in
               ("semiurb (i)", "semiurb (ii)", "semiurb (iii)", "urban (i)", "urban (iii)", "comm (i)", "comm (iii)")]
     rows = O.gate_table(cells)
@@ -46,14 +49,17 @@ def test_fifteen_cell_table_d018_rerun():
     assert len(main) == 15 and sum(r["eligible"] for r in main) == 0 and not any(r["in_F1"] for r in rows)
     code = {r["cell"]: r["code"] for r in rows}
     assert code["33-ii"] == "N-V (marginal)" and code["33-iii"] == "N-V" and code["urban (ii)"] == "N-V"
-    assert code["MV-rural (iii)"] == "N-I (value not excluded)" and code["comm (ii)"] == "N-I + N-V"
+    assert code["MV-rural (iii)"] == "N-I (value not excluded)" and code["comm (ii)"] == "N-I + N-V (marginal)"
+    assert code["MV-rural (ii)"] == "N-I + N-V"
     t5 = next(r for r in rows if r["cell"] == "33-ii-T5")
     assert t5["eligible"] and not t5["in_F1"]                       # Q-2: exploratory, outside F1 whatever its value
 
 
 def iv(est, half95, half90=None, se=None, proc="hier_boot", df=None):
     h90 = half95 * 0.84 if half90 is None else half90
-    return S.Interval(proc, est, (est - half95, est + half95), (est - h90, est + h90), half95 / 1.96 if se is None else se, df)
+    se = half95 / 1.96 if se is None else se
+    boot = None if df is not None else est + se * st.norm.ppf((np.arange(4000) + 0.5) / 4000)
+    return S.Interval(proc, est, (est - half95, est + half95), (est - h90, est + h90), se, df, boot)
 
 
 def C(cost, **kw):
@@ -74,9 +80,13 @@ def test_power_rule_blocks_a_lucky_tie():
     assert c.code == "inconclusive" and any("required margin" in f for f in c.flags)
 
 
-def test_vm_noninferiority_failure_is_a_loss():
+def test_vm_noninferiority_not_shown_vs_harm():
     vm = [iv(0.5, 0.8), iv(0.5, 0.9, df=4, proc="draw_t")]            # upper 95 % limits 1.3 / 1.4 > +1 VM
-    assert C([iv(0.0, 0.05), iv(0.0, 0.06, df=4, proc="draw_t")], vm=vm).code == "L"
+    cost = [iv(0.0, 0.05), iv(0.0, 0.06, df=4, proc="draw_t")]
+    assert C(cost, vm=vm, rules=O.LITERAL).code == "L"                 # literal v2.5: NI not shown -> lose
+    assert C(cost, vm=vm).code == "inconclusive"                       # D-023 O-3: harm not shown -> inconclusive
+    harm = [iv(2.5, 0.8), iv(2.5, 0.9, df=4, proc="draw_t")]            # lower limits 1.7 / 1.6 > +1 VM
+    assert C(cost, vm=harm).code == "L"
     r = O.vm_noninferiority("33-ii", [iv(0.0, 0.5), iv(0.0, 0.6, df=4, proc="draw_t")])
     assert r["holds"] and r["code"] == "NI"
 
@@ -98,16 +108,36 @@ def test_gain_beyond_oracle_gap_is_audited():
     assert c.code == "exceeds prediction" and "comparator-to-U1 gap" in c.flags[-1]
 
 
+def bt(est, se, B=4000):
+    """Bootstrap-type interval with a deterministic normal bootstrap distribution (so p-values are defined)."""
+    boot = est + se * st.norm.ppf((np.arange(B) + 0.5) / B)
+    return S.Interval("two_stage", est, S.percentile_ci(boot, .95), S.percentile_ci(boot, .90), se, None, boot)
+
+
 def test_holm_f2_downgrades_borderline_ties():
-    cs = [C([S.Interval("two_stage", 0.0, (-0.2, 0.2), (-0.16, 0.16), 0.085)]) for _ in range(6)]
-    assert all(c.code == "T" for c in cs)                               # each passes alone (p ~ 0.0016)
+    cs = [C([bt(0.0, 0.08)]) for _ in range(6)]
+    assert all(c.code == "T" for c in cs)                               # p ~ 0.0009 each
     out = O.apply_family(cs, "F2")
-    assert all(c.code == "T" for c, _ in out)                           # 6 x 0.0016 < 0.05: Holm keeps them
-    # six ties at est 0.1, SE 0.085: each passes alone (TOST p = 0.039 < 0.05), but not after Holm (6 x 0.039)
-    cs = [C([S.Interval("two_stage", 0.1, (-0.067, 0.267), (-0.04, 0.24), 0.085)]) for _ in range(6)]
+    assert all(c.code == "T" for c, _ in out)                           # 6 x 0.0009 < 0.05: Holm keeps them
+    # six ties at est 0.1, SE 0.085: each passes alone (TOST p ~ 0.04 < 0.05), but not after Holm
+    cs = [C([bt(0.1, 0.085)]) for _ in range(6)]
     assert all(c.code == "T" for c in cs)
     out = O.apply_family(cs, "F2")
     assert all(c.code == "inconclusive" and p > 0.05 for c, p in out)
+
+
+def test_holm_f2_includes_vm_noninferiority_tests():
+    """O-4: the VM NI tests are in F2 and are adjusted together with the TOSTs."""
+    cs = [C([bt(0.0, 0.08)]) for _ in range(3)]
+    ni = [O.vm_noninferiority("33-ii", [bt(0.0, 0.5)], f"N{i}-vs-B0") for i in range(3)]  # NI alone: p = 2 x 0.023 = 0.046
+    assert all(t["code"] == "NI" for t in ni)
+    out = O.apply_family(cs, "F2", ni_tests=ni)
+    assert len(out) == 6 and all(c.code == "T" for c in cs) and all(t["code"] == "not shown" for t in ni)
+
+
+def test_bootstrap_p_value_has_no_normal_fallback():
+    with pytest.raises(ValueError):
+        S.p_tost(S.Interval("two_stage", 0.0, (-0.1, 0.1), (-0.08, 0.08), 0.05), 0.25)
 
 
 def test_exploratory_contrast_not_adjusted():
@@ -142,3 +172,169 @@ def test_pipeline_on_g2_pickle_b0_vs_imm():
     c = O.decide(O.Contrast(cell="33-iii", contrast="B0-vs-IMM", cost=S.intervals(pr, S.analysis_rng("t"), B=1000),
                             comparator_excess=0.07))
     assert c.code == "L"
+
+
+# ------------------------------------------- O-1..O-3: false-label rates on synthetic data, literal vs recommended
+def _sim(rules, gap, true=0.0, vm_sd=None, R=300, seed=1):
+    """Orchestrator's check (phase4/pilot_code/orch/outcome_rule_check.py): 5 draws x 10 seeds, SDs 0.01 % J_nc."""
+    rng = np.random.default_rng(seed); n = {}
+    for _ in range(R):
+        p = S.Paired({d: true + rng.normal(0, .01) + rng.normal(0, .01, (1, 10)) for d in range(5)})
+        vm = None
+        if vm_sd is not None:
+            q = S.Paired({d: rng.normal(0, vm_sd) + rng.normal(0, vm_sd, (1, 10)) for d in range(5)})
+            vm = S.intervals(q, rng, B=300)
+        code = O.decide(O.Contrast("x", "y", S.intervals(p, rng, B=300), gap, vm=vm, rules=rules)).code
+        n[code] = n.get(code, 0) + 1
+    return {k: v / R for k, v in n.items()}
+
+
+def test_o1_item9_point_trigger_false_alarms():
+    lit = _sim(O.LITERAL, 0.0); rec = _sim(O.A5_PROPOSAL, 0.0)
+    assert 0.40 <= lit.get("exceeds prediction", 0) <= 0.65          # literal: noise alone, about half
+    assert rec.get("exceeds prediction", 0) <= 0.05                   # CI rule: at most the CI error rate
+    assert rec.get("T", 0) >= 0.95
+
+
+def test_o2_worse_but_inside_margin():
+    lit = _sim(O.LITERAL, 0.19, true=0.03); rec = _sim(O.A5_PROPOSAL, 0.19, true=0.03)
+    assert lit.get("L", 0) >= 0.95                                    # literal item 6: 'lose'
+    assert rec.get("T", 0) >= 0.95                                    # recommended: T, flagged
+
+
+def test_o3_noisy_vm_not_a_loss_under_harm_rule():
+    lit = _sim(O.LITERAL, 0.19, vm_sd=1.5); rec = _sim(O.A5_PROPOSAL, 0.19, vm_sd=1.5)
+    assert 0.40 <= lit.get("L", 0) <= 0.80                            # literal: NI not shown -> 'lose'
+    assert rec.get("L", 0) <= 0.05 and rec.get("inconclusive", 0) >= 0.40
+
+
+def test_o2_flag_text_and_rule_switch_validation():
+    c = C([iv(0.05, 0.03), iv(0.05, 0.04, df=4, proc="draw_t")])
+    assert c.code == "T" and c.worse and c.label.startswith("T: statistically worse, practically equivalent (Δ = +0.050")
+    with pytest.raises(ValueError):
+        C([iv(0.0, 0.05)], rules=dict(vm_fail="maybe"))
+
+
+def test_ni_p_value_matches_two_sided_ci():
+    """P-3 reading (a): p_ni <= 0.05 exactly when the two-sided 95 % upper limit is <= +1 VM."""
+    for se in (0.45, 0.5, 0.52, 0.6):
+        b = bt(0.0, se)
+        assert (S.p_ni(b) <= 0.05) == S.vm_noninferior(b)
+
+
+def test_ci_rule_no_not_significant_flag_on_a_significant_gain():
+    """Wave-3 defect 1: under 'ci', a gain whose CI clears the gap gets the trigger, not the 'not significant' flag."""
+    c = C([iv(-1.0, 0.1), iv(-1.0, 0.12, df=4, proc="draw_t")], comparator_excess=0.19, rules=O.A5_PROPOSAL)
+    assert c.code == "exceeds prediction"
+    assert any("gain exceeds the comparator-to-U1 gap (95 % CI)" in f for f in c.flags)
+    assert not any("not significant" in f for f in c.flags)
+    d = C([iv(-0.25, 0.2), iv(-0.25, 0.25, df=4, proc="draw_t")], comparator_excess=0.19, rules=O.A5_PROPOSAL)
+    assert any("only, not significant" in f for f in d.flags)              # point beyond gap, CI not: flag only
+    R = {"B5": [iv(-0.5, 0.1), iv(-0.5, 0.1, df=4, proc="draw_t")]}
+    e = C([iv(-1.0, 0.1), iv(-1.0, 0.12, df=4, proc="draw_t")], rules=O.A5_PROPOSAL, vs_R=R, beats_every_arm_of_R=True)
+    assert any("beats every arm of R (95 % CI)" in f for f in e.flags) and not any("below every arm of R only" in f for f in e.flags)
+
+
+def test_vm_holm_link_ruled():
+    """FR wave-3 item 2: cost T, its VM NI passes alone (p 0.046) but fails after Holm F2."""
+    def run(rule):
+        cs = [O.decide(O.Contrast("33-ii", f"k{i}", [bt(0.0, 0.08)], 0.19, rules=None if rule is None else dict(vm_holm_link=rule)))
+              for i in range(3)]
+        ni = [O.vm_noninferiority("33-ii", [bt(0.0, 0.5)], f"k{i}") for i in range(3)]
+        O.apply_family(cs, "F2", ni_tests=ni)
+        assert all(t["code"] == "not shown" for t in ni)
+        return cs
+    assert O.RULES["vm_holm_link"] == "inconclusive"                    # D-023 item 2
+    assert all(c.code == "inconclusive" and O.FLAG_HOLM_VM in c.flags for c in run(None))
+    assert all(c.code == "T" and not any("after Holm" in f for f in c.flags) for c in run("keep"))   # literal v2.5
+    assert all(c.code == "T" and any("after Holm" in f for f in c.flags) for c in run("flag"))
+    assert all(c.code == "inconclusive" for c in run("inconclusive"))
+
+
+# ------------------------------------------------------------------------------------------ D-023 (ruled) rules
+CE_33II = dict(mean=0.187, lo=0.028, hi=0.473)          # A5 §14.2, primary weighting, frozen controller
+CE_33III = dict(mean=0.077, lo=0.050, hi=0.114)         # f31 c35, day clusters (O-6)
+CE_33I = dict(mean=-0.006, lo=-0.011, hi=-0.001)        # 33-i proxy (A5 §14.6)
+CE_MVII = dict(mean=0.025, lo=-0.001, hi=0.058)         # MV-mix (ii) (A5 §14.3)
+CE_MVIII = dict(mean=0.365, lo=0.228, hi=0.536)         # MV-mix (iii)
+
+
+def test_ruled_defaults():
+    assert O.RULES == O.RULED == dict(item9_trigger="ci90", worse_inside_margin="T_flag", vm_fail="harm_shown",
+                                      vm_holm_link="inconclusive")
+
+
+def test_item9_at_90_percent_and_point_audit():
+    # Delta -0.27 with gap 0.19: 90 % upper + gap = -0.01 < 0, 95 % upper + gap = +0.02 > 0
+    cost = [iv(-0.27, 0.10, half90=0.07), iv(-0.27, 0.10, half90=0.07, df=4, proc="draw_t")]
+    c = C(cost)
+    assert c.code == "exceeds prediction" and any("(90 % CI)" in f for f in c.flags) and c.audit
+    assert C(cost, rules=dict(item9_trigger="ci95")).code != "exceeds prediction"
+    d = C([iv(-0.20, 0.05), iv(-0.20, 0.055, df=4, proc="draw_t")])      # point beyond the gap, CI not
+    assert d.code == "T" and d.audit and not d.escalation and any("only, not significant" in f for f in d.flags)
+    R = {"B5": [iv(-0.02, 0.05), iv(-0.02, 0.06, df=4, proc="draw_t")], "B6": [iv(-0.01, 0.05), iv(-0.01, 0.06, df=4, proc="draw_t")]}
+    e = C([iv(0.0, 0.05), iv(0.0, 0.06, df=4, proc="draw_t")], vs_R=R)    # below every arm of R by point only
+    assert e.code == "T" and e.escalation and e.audit and any("below every arm of R only" in f for f in e.flags)
+    R2 = {k: [iv(-0.2, 0.05), iv(-0.2, 0.06, df=4, proc="draw_t")] for k in ("B5", "B6")}
+    f = C([iv(0.0, 0.05), iv(0.0, 0.06, df=4, proc="draw_t")], vs_R=R2)
+    assert f.code == "exceeds prediction" and f.escalation and any("beats every arm of R (90 % CI)" in x for x in f.flags)
+
+
+def test_labels_d023():
+    t = [iv(0.01, 0.05), iv(0.01, 0.06, df=4, proc="draw_t")]
+    w = [iv(0.05, 0.03), iv(0.05, 0.04, df=4, proc="draw_t")]            # statistically worse, inside the margin
+    a = C(t, ceiling=CE_33II)
+    assert a.label_cell and a.label.startswith("T: within ±0.25 % J_nc, a margin larger than the entire value of perfect "
+                                               "sensitivity knowledge in this cell (0.187 %)")
+    assert "+5 % [-21, +32] of the ceiling" in a.label and "tie" not in a.label and O.claim_name(a) == "non-inferiority at 0.25 % J_nc"
+    b = C(w, ceiling=CE_33III)
+    assert b.label.startswith("T: statistically worse, within ±0.25 % J_nc, a margin larger than the entire value of "
+                              "perfect sensitivity knowledge in this cell (0.077 %)") and "of the ceiling" in b.label
+    assert "practically equivalent" not in b.label
+    for ce in (CE_33I, CE_MVII):                                            # G-2: no positive value demonstrated
+        g = C(w, ceiling=ce)
+        assert g.label.startswith("T: statistically worse, within ±0.25 % J_nc, in a cell with no positive value demonstrated")
+        assert "of the ceiling" not in g.label
+        h = C(t, ceiling=ce)
+        assert "no positive value demonstrated in this cell (G2 ceiling" in h.label and "of the ceiling" not in h.label
+    m = C(w, ceiling=CE_MVIII)                                              # margin below the ceiling
+    assert not m.label_cell and m.label.startswith("T: statistically worse, practically equivalent") and O.claim_name(m) == "equivalence"
+    n = C(w, ceiling=dict(mean=0.30, lo=0.10, hi=0.50), other_weightings=(0.20,))   # label cell under another weighting
+    assert n.label_cell and "practically equivalent" not in n.label
+    s = O.summarise_ties([a, b, m, C([iv(0.3, 0.05)])])
+    assert (s["n_T"], s["n_T_worse"], s["n_T_label_cells"]) == (3, 2, 2) and s["text"].startswith("2 of 3 T")
+    with pytest.raises(ValueError):
+        C(t, excess_from="evaluation")                                      # P-11
+
+
+def test_e_half_ceiling_and_fr_power_figures():
+    """D-023 §8 (3), with the A1 §A10.4 SEs (33-ii proxy 0.018; 33-iii 0.030). Both procedures must pass the power
+    rule, so the binding required margin is the t one (3.67 SE): 33-ii 0.066 (FR quotes the normal 0.054), 33-iii
+    0.110 (FR: 0.086)."""
+    def cost(se):
+        return [bt(0.0, se), S.Interval("draw_t", 0.0, (-2.776 * se, 2.776 * se), (-2.132 * se, 2.132 * se), se, 4)]
+    r2 = O.e_half_ceiling("33-ii", cost(0.018), CE_33II)
+    assert r2["code"] == "pass" and np.isclose(r2["margin"], 0.0935) and 0.064 < r2["required"] < 0.068
+    assert np.isclose(S.required_margin(cost(0.018)[0]), 2.926 * 0.018, rtol=1e-3)            # 0.0527: FR's 0.054
+    r3 = O.e_half_ceiling("33-iii", cost(0.030), CE_33III)
+    assert r3["code"] == "not powered" and np.isclose(r3["margin"], 0.0385) and 0.108 < r3["required"] < 0.112
+    assert O.e_half_ceiling("33-i", cost(0.01), CE_33I)["code"].startswith("not applicable")
+    assert O.e_half_ceiling("33-ii", [bt(0.08, 0.018)] + cost(0.018)[1:], CE_33II)["code"] == "not shown"
+
+
+def test_weakest_null():
+    assert O.weakest_null(["N-V", "N-V (marginal)", "N-V"]) == "N-V (marginal)"
+    assert O.weakest_null(["N-V", "KR-2 (mean below floor; value not excluded)"]).startswith("KR-2")
+    assert O.weakest_null(["N-V", "N-V"]) == "N-V"
+    assert O.null_reason(True, dict(mean=0.349, boot_lo=0.057, boot_hi=0.482, t_hi=0.480)) == "N-V"       # G-1 pooled
+    assert O.null_reason(True, dict(mean=0.495, boot_lo=0.042, boot_hi=0.697, t_hi=0.9)).startswith("KR-2")
+
+
+def test_ruled_rates_o1_detection_and_false_alarm():
+    """D-023 rate pins (orchestrator design): noise alone with gap 0 rarely triggers item 9; a true gain of 0.05 %
+    beyond a zero gap is detected."""
+    assert _sim(O.RULED, 0.0).get("exceeds prediction", 0) <= 0.07
+    assert _sim(O.RULED, 0.0, true=-0.05).get("exceeds prediction", 0) >= 0.95
+    assert _sim(O.RULED, 0.19, true=0.03).get("T", 0) >= 0.95
+    r = _sim(O.RULED, 0.19, vm_sd=1.5)
+    assert r.get("L", 0) <= 0.05

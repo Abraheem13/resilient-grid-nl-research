@@ -14,7 +14,12 @@ G2 = pathlib.Path("/tmp/claude-0/s/127954732872/scratchpad/a5p3")
 def test_tick_cost_hand():
     v = np.array([[1.02, 0.97], [1.0, 1.0]]); q = np.array([[0.1, -0.2], [0.0, 0.0]])
     # tick 0: 0.5*(0.02^2 + 0.03^2) + 0.5*0.3*(0.01 + 0.04) = 0.5*0.0013 + 0.0075 = 0.00815
-    assert np.allclose(M.tick_cost(v, q, rho=0.3), [0.00815, 0.0], atol=1e-15)
+    assert np.allclose(M.tick_cost(v, q, rho=0.3, v_ref=1.0), [0.00815, 0.0], atol=1e-15)
+    with pytest.raises(TypeError):
+        M.tick_cost(v, q, rho=0.3)                                    # D-023 P-2: no silent default
+    assert M.v_ref_for("case33bw") == 1.0 and M.v_ref_for("mvrural_x2") == 1.025
+    with pytest.raises(M.SpecGapError):
+        M.v_ref_for("nofeeder")
     assert M.tick_cost(v, q, rho=0.0, v_ref=1.02)[0] == pytest.approx(0.5 * (0.0 + 0.05 ** 2))
 
 
@@ -134,3 +139,76 @@ def test_g2_family_t_interval_and_ratio_of_sums():
     Mi = d["methods"]; J = np.array([r["Jt"][60:180].sum(0) for r in rows])
     ros = 100 * (J[:, Mi.index("lib_ML")].sum() - J[:, Mi.index("oracle_bank")].sum()) / J[:, 0].sum()
     assert round(ros, 3) == 0.076                                                                  # RERUN-14
+
+
+def test_violation_from_runner_vm_keys():
+    v_bus = np.array([[1.0, 1.06, 0.93], [1.0, 1.0, 1.0], [0.951, 1.049, 1.051]])
+    vm, vi = M.tick_violation(v_bus)
+    vm2, vi2 = M.violation_from_trace({"vm_flag": vm, "v_int": vi})
+    assert np.array_equal(vm, vm2) and np.allclose(vi, vi2) and np.allclose(vi, [0.03, 0.0, 0.001])
+    with pytest.raises(M.SpecGapError):
+        M.violation_from_trace({"vm_flag": np.array([True, False, False]), "v_int": vi})   # tick 2 inconsistent
+
+
+def test_violation_from_runner_shaped_npz(tmp_path):
+    """A trace written the way run_one writes trace_day_XXX.npz (np.array of the per-tick lists, TRACE_KEYS names)."""
+    from cvvbench.runner.run_one import TRACE_KEYS
+    assert "vm_flag" in TRACE_KEYS and "v_int" in TRACE_KEYS and M.TRACE_VINT_KEY == "v_int"
+    v_bus = np.array([[1.0, 1.06, 0.93], [1.0, 1.0, 1.0], [0.951, 1.049, 1.051], [0.94, 1.0, 1.0]])
+    buf = {k: [] for k in TRACE_KEYS}
+    for vb in v_bus:                                      # the runner's per-tick lines (run_one.py, all-bus block)
+        dev = np.maximum(0.0, np.abs(vb - 1.0) - M.BAND)
+        buf["vm_flag"].append(bool(dev.max() > 0)); buf["v_int"].append(float(dev.sum()))
+        buf["v_true"].append(vb[:2]); buf["q"].append(np.zeros(2))
+    np.savez_compressed(tmp_path / "trace_day_000.npz", **{k: np.array(v) for k, v in buf.items() if v})
+    tr = dict(np.load(tmp_path / "trace_day_000.npz"))
+    vm, vi = M.violation_from_trace(tr)
+    assert vm.tolist() == [True, False, True, True] and np.allclose(vi, [0.03, 0.0, 0.001, 0.01])
+    r = M.run_metrics("33-ii", [dict(t=0, end=4, cfg=1, kind="switch", family="ii", first=True)],
+                      np.ones(4) * 2, np.ones(4), np.ones(4) * 4, vm_flag=vm, v_int=vi, W=4)
+    assert r["VM_W"] == 3 and np.isclose(r["VI_W"], 0.041)
+
+
+def _mix_run():
+    """Hand case: 1000 ticks, c = 2, c_orc = 1, c_nc = 4 outside the masks; visit 1 at t = 100 (c = 10 on its mask
+    [100, 460)), visit 2 at t = 600 (c = 6 on [600, 960))."""
+    n = 1000; c = np.full(n, 2.0); c[100:460] = 10.0; c[600:960] = 6.0
+    ent = [dict(t=100, end=340, cfg=0, kind="mix_visit", family="i", first=True, mask_end=460, label="mix01"),
+           dict(t=600, end=840, cfg=0, kind="mix_visit", family="i", first=True, mask_end=960, label="mix23")]
+    return n, c, np.ones(n), np.full(n, 4.0), ent
+
+
+def test_33i_masks_and_j_mix_hand_computed():
+    n, c, co, cn, ent = _mix_run()
+    m = M.mix_mask(ent, n)
+    assert (~m).sum() == 720 and m[99] and not m[100] and not m[459] and m[460] and not m[959] and m[960]
+    vm = np.zeros(n, bool); vm[[50, 150, 700]] = True; vi = vm * 0.01
+    r = M.run_metrics("33-i", ent, c, co, cn, vm_flag=vm, v_int=vi)
+    assert np.isclose(r["primary"], 25.0)                 # 100 (2 - 1) / 4 on the 280 kept ticks
+    assert np.isclose(M.j_exc_run(c, co, cn), 100 * (c.sum() - n) / (4 * n))   # unmasked value differs
+    assert not np.isclose(M.j_exc_run(c, co, cn), 25.0)
+    # J_mix: windows [100, 220) and [600, 720): x = 100 * 9 / 4 = 225 and 100 * 5 / 4 = 125
+    assert r["n_mix_visits"] == 2 and np.allclose(r["x_mix"], [225.0, 125.0]) and np.isclose(r["J_mix"], 175.0)
+    assert np.isclose(r["J_mix_ratio_of_sums"], 100 * (9 * 120 + 5 * 120) / (4 * 240))
+    # J_ss: last 500 ticks [500, 1000), masked [600, 960) removed -> ticks with c = 2 only
+    assert np.isclose(r["J_ss"], 2.0) and r["n_masked"] == 720
+    assert r["VM_run"] == 1 and r["VM_mix_window"].tolist() == [1.0, 1.0]   # ticks 150, 700 masked; each in a J_mix window
+    assert np.isclose(r["VI_run"], 0.01)
+
+
+def test_33i_no_visit_block_masks_nothing():
+    n, c, co, cn, _ = _mix_run()
+    r = M.run_metrics("33-i", [], np.full(n, 2.0), co, cn)
+    assert r["n_mix_visits"] == 0 and np.isnan(r["J_mix"]) and r["n_masked"] == 0 and np.isclose(r["primary"], 25.0)
+
+
+def test_33i_masks_from_a8_schedule():
+    """On A8's real 33-i schedule (timing draw): masks follow Schedule.visits / mask_end exactly."""
+    from cvvbench.data import schedules as SC
+    from cvvbench.data import seeds
+    sch = SC.generate("33-i", seeds.TIMING_DRAW)          # the only draw allowed before the freeze
+    n = sch.spec.days * 1440; m = M.mix_mask(sch.entries, n)
+    mixe = [e for e in sch.entries if e["kind"] == "mix_visit"]
+    assert len(mixe) == len(sch.visits) and len(mixe) + len(sch.log) <= 52
+    assert (~m).sum() == sum(min(e["mask_end"], n) - e["t"] for e in mixe)     # visits never overlap (one per block)
+    assert all(e["mask_end"] - e["t"] == 360 and e["end"] - e["t"] == 240 for e in mixe)

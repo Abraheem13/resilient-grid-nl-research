@@ -93,21 +93,21 @@ def test_centroid_hash_frozen_and_checked(tmp_path):
 
 
 # ---------------------------------------------------------------------------------------------- escalation
-def test_escalation_plan_order_and_ceiling():
-    assert matrix.ESCALATION_CEILING_CPU_H == 80.0                     # D-024
+def test_escalation_plan_kr6_bound_and_rl15():
+    assert not hasattr(matrix, "ESCALATION_CEILING_CPU_H")              # D-025: no cost ceiling
+    assert matrix.CAP_CPU_H == 250.0 and matrix.WALL_CAP_H == 72.0
     est = {"33-iii": 30.0, "33-i": 25.0, "MV-mix": 40.0}
-    p = matrix.escalation_plan(["MV-mix", "33-i", "33-iii"], est)
-    assert [c for c, _ in p["run"]] == ["33-iii", "33-i"] and p["not_run"] == ["MV-mix"]
-    assert p["cpu_h"] == 55.0 and p["outside_cap"] is True and p["ceiling"] == 80.0
-    # D-024 RL-15: a misfit does not stop the list; the next cell is still considered
-    p3 = matrix.escalation_plan(["33-iii", "33-i", "MV-mix"], {"33-iii": 50.0, "33-i": 40.0, "MV-mix": 25.0})
-    assert [c for c, _ in p3["run"]] == ["33-iii", "MV-mix"] and p3["not_run"] == ["33-i"] and p3["cpu_h"] == 75.0
-    p4 = matrix.escalation_plan(["33-iii", "33-i"], {"33-iii": 90.0, "33-i": 20.0, "MV-mix": 0.0})
+    p = matrix.escalation_plan(["MV-mix", "33-i", "33-iii"], est, wall_available_h=20.0, workers=6)
+    assert [c for c, _ in p["run"]] == ["33-iii", "33-i", "MV-mix"] and p["not_run"] == [] and not p["rl15_applied"]
+    assert p["cpu_h"] == 95.0 and abs(p["wall_h"] - 95.0 / 6) < 1e-12        # all run: 95 CPU-h > old ceilings
+    # does not fit: RL-15 order on the part that does not fit; a misfit does not stop the list
+    p3 = matrix.escalation_plan(["33-iii", "33-i", "MV-mix"], {"33-iii": 50.0, "33-i": 40.0, "MV-mix": 25.0},
+                                wall_available_h=75.0, workers=1)
+    assert p3["rl15_applied"] and [c for c, _ in p3["run"]] == ["33-iii", "MV-mix"] and p3["not_run"] == ["33-i"]
+    p4 = matrix.escalation_plan(["33-iii", "33-i"], {"33-iii": 90.0, "33-i": 20.0, "MV-mix": 0.0}, 30.0, 1)
     assert [c for c, _ in p4["run"]] == ["33-i"] and p4["not_run"] == ["33-iii"]
-    p2 = matrix.escalation_plan(["33-i"], est)
-    assert [c for c, _ in p2["run"]] == ["33-i"] and p2["not_run"] == []
     with pytest.raises(ValueError):
-        matrix.escalation_plan(["33-ii"], est)
+        matrix.escalation_plan(["33-ii"], est, 10.0, 1)
 
 
 def test_mv_escalation_first_tunes_untuned_arms():

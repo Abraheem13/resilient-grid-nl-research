@@ -292,3 +292,99 @@ Requirements:
 - `src/cvvbench/protocol/metrics.py`: the runner keys `vm_flag` / `v_int`.
 - `tests/test_protocol_{metrics,outcomes}.py`: 8 new tests; the Holm tests now carry bootstrap distributions.
 - `AGENT_REPORTS/phase3/A5_G2_value_gate_and_CERT.md`: §14.11 Erratum 2, the RERUN-4 row, §14.12 rows 3 and 14.
+
+---
+
+## 6. Wave 3 (`_prompts/2026-12-23_wave3.md`, A5 items 1–5)
+
+| Item | Done | Where / evidence |
+|---|---|---|
+| 1. "not significant" flag on a significant gain | Fixed. The point-only flags are attached only when the corresponding CI trigger is false. | `outcomes._item9`; `test_ci_rule_no_not_significant_flag_on_a_significant_gain` |
+| 2. Trace key | `metrics.TRACE_VINT_KEY = "v_int"` (the runner's key, `run_one.TRACE_KEYS`); `v_viol` is gone from code and report. | `test_violation_from_runner_shaped_npz` writes a `trace_day_000.npz` the way `run_one` does (same per-tick lines, `np.savez_compressed`), reads it back and runs `run_metrics` |
+| 3. 33-i masks and J_mix | `metrics.mix_mask` removes [t, `mask_end`) of every `mix_visit` entry (A8's `Schedule` entries; `mask_end` = t0 + 360). `run_metrics("33-i")` gives the masked J_exc, `J_ss`, `J_mix` (per-window mean over the visits' [t0, t0 + W) windows), its ratio of sums, VM/VI over the kept ticks and per visit window. A block without a visit masks nothing (D-022 item 2). | Hand case `test_33i_masks_and_j_mix_hand_computed` (J_exc 25, J_mix 175 = mean of 225 and 125, J_ss 2, 720 masked ticks); `test_33i_no_visit_block_masks_nothing`; `test_33i_masks_from_a8_schedule` on A8's real 33-i schedule (timing draw 2000, the only draw allowed before the freeze): one entry per drawn visit, 240-tick visits, 360-tick masks |
+| 4a. W2-1 | **Confirmed.** `VC612.npy` stores X/‖X₀‖ (`certC2.py`: `verts(...)/n0`). The certificate scripts work in these normalised units against ρ̄, ᾱ (`certCC.py` line 5 stacks `VC612` with X₀/‖X₀‖). The G2 simulator multiplies by ‖X₀‖ (`sim2.py` line 15: `VH = vstack([VC612, X0/N0]) * N0`). So my certificate and every G2 value used the correct hull. A8's wave-1 scale 0.1 was A8's runner only. | Code reading of the three scratchpad files |
+| 4b. RL-7 cap-hit definition | **Accepted.** A8 counts a cap hit when the warm first pass (itmax 500) ends unconverged, or when the cold retry also fails (`nonconverged`). This is stricter than my ratification test, which counted only the latter. A false trigger costs only the budgeted wolfe2. Measured today with A8's counter on the frozen wolfe3 (SHA 7f498a10…) and the two frozen sets: **0 first-pass cap hits, 0 nonconverged, 0 restarts in 3,000 calls each** (drifting warm-started, exterior at three scales, interior). So the stricter rule is not expected to trigger. | `scratchpad/a5p4/w3_firstpass.py` → `w3_firstpass.json` |
+| 5. Holm link | Prepared, then set to the ruled default after D-023 (§7). | `outcomes._link_vm` |
+
+New issue for A8 (code reading, not my file): `data/seeds.root()` reads `th["root_entropy"]`, but `prereg/thresholds.yaml` holds the key under `seeds:` (`seeds.root_entropy`). After the freeze this raises `KeyError`. This is a one-line fix in A8's file.
+
+**33-i J_ss (P-15, new).** S4 is "mean c over the last 50 % of each visit"; 33-i has no topology visits.
+- I read (a): the run is one visit of the base configuration, so J_ss is the mean c over the last 50 % of the run, masked ticks excluded (`metrics.steady_state_run`).
+- Reading (b) would be per day.
+- Whom it favours: neither. It is a secondary endpoint with a 5 % relative margin. FR or A1 to confirm.
+
+## 7. D-023 applied (`_prompts/2026-12-23_D023_apply.md`, A5 items 1–4, and FR §8)
+
+### 7.1 Rules now in code (`outcomes.RULES = RULED`)
+
+| Ruling | Code | Test |
+|---|---|---|
+| O-1: triggers (ii), (iii) at the 90 % CI (one-sided 5 %), every procedure | `item9_trigger="ci90"`. The audit (`Contrast.audit`) and the reduced-arm escalation (`Contrast.escalation`, with the 70 CPU-h order 33-iii, 33-i, MV-mix in its flag) are set on the point form of (ii)/(iii). The point-only flag is attached only when the CI trigger is false. | `test_item9_at_90_percent_and_point_audit`: a contrast that triggers at 90 % but not at 95 %; point-only audit; point-only escalation; CI escalation |
+| O-2: T with flag; qualified label; flagged-T count | `worse_inside_margin="T_flag"`; `Contrast.worse`; `outcome_label()`; `summarise_ties()` ("k of n T were 'statistically worse'"; the count in label cells) | `test_labels_d023` |
+| O-3 | `vm_fail="harm_shown"`: L only if the lower 95 % limit > +1 VM under every procedure; otherwise "inconclusive", and never T | `test_vm_noninferiority_not_shown_vs_harm` |
+| Item 2: T needs both F2 tests after Holm | `vm_holm_link="inconclusive"`. `apply_family("F2")` builds each contrast's own VM test (key = cell, contrast) unless one is passed in. A T whose VM test passed unadjusted but failed Holm becomes "inconclusive", flagged "VM non-inferiority passed unadjusted, not after Holm". | `test_vm_holm_link_ruled`, `test_holm_f2_includes_vm_noninferiority_tests` |
+| P-2 | `metrics.tick_cost(..., v_ref)` and `cost_from_trace(..., v_ref)` have **no default**. `metrics.v_ref_for(feeder)` reads `thresholds.yaml` `controller.v_ref`, and an unknown feeder raises. | `test_tick_cost_hand` |
+| P-5 | `stats.frozen_entropy()`: the placeholder before the freeze; after it, `statistics.analysis_entropy` from `thresholds.yaml`, and a null value raises. `analysis_rng(tag)` uses it, one stream per (cell, contrast, endpoint) tag. | — |
+| P-6, P-13 | Unchanged. They were already as ruled. | existing tests |
+| P-8 | `stats.BlockRatio`, `block_bootstrap`, `block_intervals` (procedure "block7"). The 52 blocks of 7 days come from `block_of_day`, with days 364–365 in block 51. Within each draw the same block indices are used for every seed and both arms, then the seeds are resampled; draws are strata, and the ratio is recomputed per run. | `test_block_assignment_and_sums`, `test_block_ratio_hand_and_pairing`, `test_block_ci_coverage_under_day_correlation` |
+| P-11 | `Contrast.excess_from` must be `"tuning"`; anything else raises. | in `test_labels_d023` |
+| P-12 | Unchanged (maximum over procedures, own resample distribution, no normal approximation). | existing tests |
+| §8 G-1 | `weakest_null(codes)` (KR-2 < N-V (marginal) < N-V). The pooled 33-ii values code as FR says: 0.349 [0.057, 0.482], t upper 0.480 → N-V; 0.495 [0.042, 0.697] → KR-2. | `test_weakest_null` |
+| §8 G-2, G-3, labels | A **label cell** is one where 0.25 % ≥ the ceiling under any reported weighting (`Contrast.ceiling`, `other_weightings`). There, "tie" and "practically equivalent" are never printed, and `claim_name()` returns "non-inferiority at 0.25 % J_nc". Percentages of the ceiling are printed only if the ceiling's lower 95 % CI is > 0; otherwise the label carries "no positive value demonstrated in this cell (G2 ceiling x % [CI])". `MANDATORY_SENTENCE` holds §8 (2) verbatim. | `test_labels_d023` (33-ii, 33-iii, 33-i, MV (ii), MV (iii), a cell that is a label cell only under another weighting) |
+| §8 (3) family-E half-ceiling TOST | `e_half_ceiling(cell, cost, ceiling)`: margin ½ × ceiling (frozen controller, primary weighting). It returns "not applicable" where the ceiling's lower CI ≤ 0 and "not powered" where the §A10.4 rule fails under any procedure; otherwise "pass" or "not shown". | `test_e_half_ceiling_and_fr_power_figures` |
+
+**One wording I composed (FR or A1 to confirm).** §8 gives the "statistically worse" text for G-2 cells, but not the text for an unflagged T in a G-2 cell. I print "T: within ±0.25 % J_nc, a margin larger than the entire value of perfect sensitivity knowledge in this cell; Δ = …; no positive value demonstrated in this cell (G2 ceiling x % [CI])".
+
+### 7.2 Check of FR's two power figures (§8 (3))
+
+The SEs are from A1 §A10.4: 33-ii 0.018 (a proxy) and 33-iii 0.030.
+
+| Cell | ½ ceiling | Required, bootstrap (2.93·SE) | Required, draw t (3.67·SE) | Binding (both must pass) | Verdict |
+|---|---|---|---|---|---|
+| 33-ii | 0.0935 | 0.053 | **0.066** | 0.066 | powered |
+| 33-iii | 0.0385 | 0.088 | **0.110** | 0.110 | not powered |
+
+- **FR's figures are the normal (bootstrap) values only.** FR quotes ≈ 0.054 and ≈ 0.086. The binding figure is the t one, because §A10.4 requires both procedures. The verdicts do not change.
+- **The 33-ii verdict rests on the proxy SE.** A1 also notes that the t column is optimistic because s_u was not measured. At analysis the realised rule decides.
+- **MV-mix (ii).** My §14.3 value is 0.025 [−0.001, 0.058], as the coordinator says. FR §8's [−0.002, 0.061] is stale. The G-2 classification does not change: the lower limit is ≤ 0 either way.
+
+### 7.3 Rate table under the ruled rules
+
+Script: `scratchpad/a5p4/rule_rates_d023.py` → `rule_rates_d023.txt`. Design: the orchestrator's, 5 draws × 10 seeds, R = 400, B = 400. "Real SE" rows use draw SD 0.035 and seed SD 0.04, which gives SE ≈ 0.017 (A1's 33-ii proxy is 0.018).
+
+| Case | Literal v2.5 | A5 proposal (95 %) | **D-023 ruled (90 %)** |
+|---|---|---|---|
+| true 0, gap 0 | exceeds prediction 0.50, T 0.43 | T 0.98, EP 0.02 | **T 0.94, EP 0.06** |
+| true 0, gap 0.19 | T 0.93, L 0.03 | T 1.00 | T 1.00 |
+| true −0.05 beyond a zero gap (orchestrator SDs) | EP 1.00 | EP 1.00 | **EP 1.00** (detected) |
+| true −0.05 beyond a zero gap, real SE | EP 1.00 | EP 0.66 | **EP 0.80** |
+| true −0.03 beyond a zero gap, real SE | EP 0.97 | EP 0.32 | **EP 0.49** |
+| true 0, gap 0, real SE | EP 0.50 | EP 0.03 | EP 0.06 |
+| true +0.03, gap 0.19 | L 0.995 | T 1.00 | T 1.00 (flagged) |
+| true +0.30 | L 1.00 | L 1.00 | L 1.00 |
+| VM true 0, SD 1.5 | L 0.61 | inconclusive 0.82, T 0.18 | inconclusive 0.82, T 0.18 |
+| VM true +3, SD 0.5 | L 1.00 | L 1.00 | L 1.00 |
+
+What the table shows:
+- **False-alarm rate at the 90 % level: 6 %.** That is the one-sided 5 % level with two procedures, symmetric with the TOST.
+- **Detection of a true gain of 0.05 % beyond a zero gap:** 100 % at the orchestrator's SDs and 80 % at a realistic SE. The 95 % level would give 66 %. For a gain of 0.03 % detection is 49 %.
+- **Pinned by tests:** `test_ruled_rates_o1_detection_and_false_alarm` (≤ 0.07 false alarm; ≥ 0.95 detection at the orchestrator's SDs). The literal and A5-proposal rows are pinned by the earlier tests.
+
+### 7.4 Coverage of the 33-i block interval under day-to-day correlation
+
+Scripts: `scratchpad/a5p4/block_cov.py`, `block_cov2.py` → `block_cov.txt`, `block_cov2.txt`. Setup: R = 300, B = 300, 3 draws × 10 seeds, AR(1) day effects shared by the seeds of a draw, seed noise SD 0.3, truth 0. Nominal coverage is 0.95.
+
+| ρ (day to day) | 7-day blocks (ruled) | 14-day | 28-day | single days |
+|---|---|---|---|---|
+| 0 | 0.943 | — | — | 0.950 |
+| 0.5 | 0.91 | 0.92 | 0.93 | 0.73 |
+| 0.8 | **0.82** | 0.88 | 0.92 | 0.45 |
+
+- **7-day blocks are a large improvement on days**, and are near nominal up to ρ ≈ 0.5.
+- **At ρ = 0.8 they under-cover (0.82).** An interval that is too narrow makes both T and L easier.
+- **Issue D23-1 for FR:** keep 7 (ruled), or set the block length from the measured lag-7 autocorrelation of the per-day 33-i difference before the freeze? A 28-day block gives 0.92 at ρ = 0.8, but only 13 blocks.
+- **Why I cannot settle it:** the 33-i day correlation of a learner contrast is unknown, because no learner has run. I did not change the ruled constant.
+- **Whom it favours:** under-coverage favours the null (easier T).
+
+### 7.5 Tests
+62 tests pass (`.venv/bin/python -m pytest -q -p no:cacheprovider tests/test_protocol_*.py`, about 50 s).
