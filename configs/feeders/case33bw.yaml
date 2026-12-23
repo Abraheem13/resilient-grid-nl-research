@@ -14,7 +14,7 @@ ties: [[line, 32], [line, 33], [line, 34], [line, 35], [line, 36]]
 configs: case33bw_configs.yaml
 events_exclude: []        # all 28 (iii) configurations are admissible
 vertex_set:
-  file: VC612.npy         # A5 frozen set, 10-MVA p.u. per MVAr x 10; loaded from $CVVBENCH_DATA (never committed)
+  file: VC612.npy         # A5 frozen set, stored in units of ||X0||_2 (A5 certC2.verts: X / n0); from $CVVBENCH_DATA (never committed)
   sha256: dc5fb111b50364fc25c777462c2e213911d21121a791fb79029dc6029211cde4
-  scale: 0.1              # -> p.u./MVAr
+  scale: x0_norm          # -> p.u./MVAr. Wave 2 fix: wave 1 had 0.1 here, which shrank the 612 vertices by 6 % (issue W2-1)
   prepend_x0: true        # X0 + 612 = 613 vertices (D-017); vertex 0 = X0

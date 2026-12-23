@@ -101,13 +101,20 @@ def needs_library(cls) -> bool:
     return cls is not None and (bool(getattr(cls, "uses_library", False)) or offline.has_offline_phase(cls))
 
 
-def _day_exo(W, sp, ex, day):
-    """Element-level injections for one simulated day (1440 ticks). PV after OU: clip [0, pv_clip_upper x rating]."""
+def _day_exo(W, sp, ex, day, sched=None):
+    """Element-level injections for one simulated (episode) day. Profiles at profile day profile_start + day; OU, noise
+    and dither streams keyed by the episode day. 33-i mixture visits rescale the load and PV shapes over the visit
+    before OU and the clip (D-022). PV after OU: clip [0, pv_clip_upper x rating]."""
     blk = ex.day_block(day)
-    t0 = day * 1440; F = W.F
+    pday = day + (sched.profile_start if sched is not None else 0)
+    t0 = pday * 1440; F = W.F
     up = np.inf if sp.pv_clip_upper is None else float(sp.pv_clip_upper)
     if F.name == "case33bw":
         lm = exo.interp15(W.prof["lm"], t0, 1440)[:, 0]; pm = exo.interp15(W.prof["pm"], t0, 1440)[:, 0]
+        for v in (sched.visits if sched is not None else ()):
+            if v["day"] == day:
+                sl = slice(v["t0"], v["t0"] + schedules.MIX["length"])
+                lm = lm.copy(); pm = pm.copy(); lm[sl] *= v["L_fac"]; pm[sl] *= v["P_fac"]
         L = lm[:, None] * blk["load_mult"]
         Lp = F.net.load.p_mw.values[None, :] * L; Lq = F.net.load.q_mvar.values[None, :] * L
         Gp = np.clip(pm[:, None] * blk["pv_mult"], 0.0, up) * W.pv_rating[None, :]
@@ -141,12 +148,14 @@ def d4_window_mask(sched, n_min: int, every: int) -> np.ndarray:
     m = np.zeros(n_min, bool)
     if every:
         for e in sched.entries:
-            m[int(e["t"]):min(int(e["t"]) + sched.spec.W, n_min):every] = True
+            if e["kind"] in ("switch", "event"):          # D-020 item 1: event and switch W-windows only
+                m[int(e["t"]):min(int(e["t"]) + sched.spec.W, n_min):every] = True
     return m
 
 
-TRACE_KEYS = ("q_c", "q", "d", "qmax", "v_true", "v", "p", "box_change", "config", "d4")
+TRACE_KEYS = ("q_c", "q", "d", "qmax", "v_true", "v", "p", "box_change", "config", "d4", "vm_flag", "v_int")
 _debug_day_end = None          # test hook: called with the day-buffer lengths after each day (I-056 memory test)
+_debug_vbus = False            # test hook: also keep all-bus |V| (never in production; I-064 asks for two scalars only)
 
 
 def run(spec: RunSpec, run_dir: pathlib.Path | None = None, *, return_trace: bool = False, stop_after_day: int | None = None,
@@ -167,10 +176,13 @@ def run(spec: RunSpec, run_dir: pathlib.Path | None = None, *, return_trace: boo
     c_setup = T_CPU()
     W = world.get(spec.feeder)
     F = W.F; m = len(F.der_buses)
-    if schedules.CELLS[spec.cell].feeder != spec.feeder:
+    cs = schedules.cell_spec(spec.cell, spec.feeder, spec.draw)
+    if cs.feeder != spec.feeder:
         raise ValueError("cell/feeder mismatch")
-    sched = schedules.generate(spec.cell, spec.draw, None if spec.episode_days is None else
-                               dataclasses.replace(schedules.CELLS[spec.cell], days=int(spec.episode_days)))
+    if spec.cell == "REC" and spec.topology_override != "base":
+        raise ValueError("the REC cell is the base-topology offline recording only (D-022 item 3)")
+    sched = schedules.generate(spec.cell, spec.draw, cs if spec.episode_days is None else
+                               dataclasses.replace(cs, days=int(spec.episode_days)))
     n_min = len(sched.config)
     if spec.days > n_min // 1440:
         raise ValueError("run longer than the schedule")
@@ -184,7 +196,11 @@ def run(spec: RunSpec, run_dir: pathlib.Path | None = None, *, return_trace: boo
                        a_d=a_d, sigma_n=spec.sigma_n)
     est = None if cls is None else cls(spec.hp, ctx, seeds.arm_rng(spec.feeder, spec.cell, spec.draw, spec.seed, spec.arm))
     if off_state is not None:
-        est.load_state_dict(off_state)
+        own = {k: v for k, v in est.state_dict().items() if k.startswith("_rng")}
+        est.load_state_dict({**off_state, **own})        # the run keeps its own arm stream (reading RL-12)
+        est.offline_sig = off_meta.get("offline_sig")
+    if est is not None and hasattr(est, "require_offline"):
+        est.require_offline(None if off_meta is None else off_meta.get("offline_sig"))   # A6-T4: before tick 0
     excite = bool(getattr(est, "replaces_dither", False))
     if spec.excitation_cap not in ("uniform_scale", "none"):
         raise ValueError(spec.excitation_cap)
@@ -205,6 +221,8 @@ def run(spec: RunSpec, run_dir: pathlib.Path | None = None, *, return_trace: boo
     rec_ev = reconnect_events(W, sched, spec)
     off_until = np.full(m, -1, dtype=np.int64)
     count_bc = not (timing_only and BOX_CHANGE_WITHHELD_BEFORE_FREEZE)
+    viol = not timing_only                     # I-064: all-bus VM flag and v(t) are outcome fields, after the freeze only
+    from ..protocol.metrics import BAND
     # ---- state (possibly resumed) ----
     st = dict(day=first_day, q_c=np.zeros(m), prev=None, digest=hashlib.sha256(b"cvvbench-traj-v1").hexdigest(),
               box_change=0, xi_scaled=0, cpu=dict(plant=0.0, sens=0.0, est=0.0, proj=0.0, ofo=0.0, d4=0.0, other=0.0),
@@ -240,7 +258,7 @@ def run(spec: RunSpec, run_dir: pathlib.Path | None = None, *, return_trace: boo
     try:
         for day in range(st["day"], spec.days):
             a0 = T_CPU()
-            Lp, Lq, Gp, p_der, noise, u = _day_exo(W, spec, ex, day)
+            Lp, Lq, Gp, p_der, noise, u = _day_exo(W, spec, ex, day, sched)
             cfg_day = (np.zeros(1440, np.int16) if spec.topology_override == "base"
                        else sched.config[day * 1440:(day + 1) * 1440])
             hday = hashlib.sha256(bytes.fromhex(digest))
@@ -263,9 +281,13 @@ def run(spec: RunSpec, run_dir: pathlib.Path | None = None, *, return_trace: boo
                     q_c, q, d, bc = ofo.enter_tick(q_c, qmax, a_d, zeros_m)
                     if spec.excitation_cap == "uniform_scale":
                         lim = a_d * qmax
-                        r = float(np.max(np.abs(xi) / np.where(lim > 0, lim, np.inf)))
-                        if r > 1.0:
-                            xi = xi / r; nxi += 1
+                        if hasattr(est, "scale_to_box"):        # A6's B3.scale_to_box: one implementation
+                            xi, sc = est.scale_to_box(xi, lim)
+                        else:
+                            r = float(np.max(np.abs(xi) / np.where(lim > 0, lim, np.inf)))
+                            sc = r > 1.0
+                            xi = xi / r if sc else xi
+                        nxi += bool(sc)
                     d = xi.copy(); q = q_c + d
                 else:
                     q_c, q, d, bc = ofo.enter_tick(q_c, qmax, a_d, u[k])
@@ -284,6 +306,11 @@ def run(spec: RunSpec, run_dir: pathlib.Path | None = None, *, return_trace: boo
                 if Pl.balance_residual(Vn, S) > 1e-8:
                     raise RunAborted("SOLVER_FAIL", f"power-balance residual at tick {t}")
                 v_true = Pl.vm_der(Vn); v = v_true + noise[k]
+                if viol and buf is not None:           # A5 metrics.tick_violation over ALL buses, two scalars per tick
+                    vb = np.abs(Pl.full_V(Vn)); dev = np.maximum(0.0, np.abs(vb - 1.0) - BAND)
+                    buf["vm_flag"].append(bool(dev.max() > 0)); buf["v_int"].append(float(dev.sum()))
+                    if _debug_vbus:
+                        buf.setdefault("_v_bus", []).append(vb)
                 b = T_CPU(); acc["plant"] += b - a
                 if est is not None:
                     Xt = None
@@ -297,7 +324,7 @@ def run(spec: RunSpec, run_dir: pathlib.Path | None = None, *, return_trace: boo
                     else:
                         y = v - prev["v"]; phi = np.r_[q - prev["q"], pk - prev["p"]]; z = np.r_[d - prev["d"], pk - prev["p"]]
                     obs = base.Obs(t=t, v=v, q=q, q_c=q_c, d=d, p=pk, qmax=qmax, y=y, phi=phi, z=z,
-                                   minute_of_day=k, day_of_year=day)
+                                   minute_of_day=k, day_of_year=day + sched.profile_start)
                     lab = int(sched.config[t - spec.label_latency]) if (spec.label_latency is not None and t >= spec.label_latency) else 0
                     if leak_probe:
                         lab = (lab + 7) % len(W.cfgs)
@@ -354,7 +381,7 @@ def run(spec: RunSpec, run_dir: pathlib.Path | None = None, *, return_trace: boo
                                            for k, v in buf.items()})
                 if full is not None:
                     for k_, v_ in buf.items():
-                        full[k_].extend(v_)
+                        full.setdefault(k_, []).extend(v_)
                 for v_ in buf.values():
                     v_.clear()                                   # I-056: nothing of the day stays in memory
                 if _debug_day_end is not None:

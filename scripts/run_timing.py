@@ -44,16 +44,15 @@ def time_all(arms, method, a, hps, out):
             cls = run_one.estimator_class(arm)
             off_cpu = None
             if offline.has_offline_phase(cls):
-                if f not in recs:
+                if f not in recs:                          # D-022 rule on the timing draw: 36 REC days, timing only
                     recs[f] = out / f"rec_{f}"
-                    offline.record_nominal_day(f, "33-i" if f == "case33bw" else "MV-mix", seeds.TIMING_DRAW, 0, recs[f])
+                    offline.record(f, seeds.TIMING_DRAW, recs[f])
                 W = world.get(f); lib, _, _ = world.library(f)
                 from cvvbench.estimators import base
                 ctx = base.Context(feeder=f, m=len(W.F.der_buses), X0=W.X0, R0=W.R0, vertices=W.V, bank=lib, S=W.F.S,
                                    v_ref=W.F.v_ref, a_d=0.1, sigma_n=2e-3)
-                est = cls(hp, ctx, seeds.arm_rng(f, c, seeds.TIMING_DRAW, 0, arm))
                 t0 = time.process_time()
-                offline.make_offline_state(est, recs[f], out / f"off_{f}_{arm}_{method}", feeder=f, arm=arm, hp=hp,
+                offline.make_offline_state(cls, ctx, hp, recs[f], out / f"off_{f}_{arm}_{method}", feeder=f, arm=arm,
                                            timing_only=True)
                 off_cpu = time.process_time() - t0
                 kw["offline_state"] = str(out / f"off_{f}_{arm}_{method}")

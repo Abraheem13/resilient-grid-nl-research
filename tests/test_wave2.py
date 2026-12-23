@@ -28,7 +28,7 @@ A7 = pathlib.Path("/tmp/claude-0/s/127954732872/scratchpad/a7p3")
 
 def test_year_is_366_days():
     assert schedules.MIN_YEAR == 527_040 and RunSpec("case33bw", "33-i", D, 0, "B0").days == 366
-    for cell in schedules.CELLS:
+    for cell in ("33-i", "33-ii", "33-iii", "MV-mix"):
         s = schedules.generate(cell, D)
         assert len(s.config) == 527_040
     mix = schedules.generate("MV-mix", D)
@@ -301,32 +301,142 @@ def test_offline_state_accepted_and_recorded_in_manifest(tmp_path):
     st = cls({}, ctx, np.random.default_rng(0)).state_dict()
     meta = dict(arm="B4", feeder="case33bw", hp_sha256=offline.hp_sha({}), recording_sha256=rm["sha256"],
                 recording_file=str(rp.with_suffix(".npz")), draw_class="timing")
-    sm = offline.write_state(tmp_path / "b4", st, meta)
+    offline.write_state(tmp_path / "b4_nosig", st, meta)                    # no offline_sig: A6's guard refuses
+    with pytest.raises(offline.OfflineStateError):
+        run(RunSpec("case33bw", "33-ii", D, 0, "B4", days=0, offline_state=str(tmp_path / "b4_nosig")))
+    sm = offline.write_state(tmp_path / "b4", st, dict(meta, offline_sig="sig-from-offline_init"))
     r = run(RunSpec("case33bw", "33-ii", D, 0, "B4", days=0, offline_state=str(tmp_path / "b4")))
     assert r["offline_state_sha256"] == sm["sha256"] and r["offline_recording_sha256"] == rm["sha256"]
 
 
 def test_make_offline_state_refused_before_freeze(tmp_path):
-    rm, rp = _fake_recording(tmp_path, draw_class="tuning", draw=1000)
-    est = type("E", (), {"ctx": type("C", (), {"X0": np.eye(6), "R0": np.eye(6)})()})()
-    with pytest.raises(PermissionError):
-        offline.make_offline_state(est, rp, tmp_path / "s", feeder="case33bw", arm="N3", hp={})
-    with pytest.raises(PermissionError):                                     # timing recording, but not asked for timing
-        rm2, rp2 = _fake_recording(tmp_path)
-        offline.make_offline_state(est, rp2, tmp_path / "s", feeder="case33bw", arm="N3", hp={})
+    cls = run_one._registry()["N3"]                       # never constructed: both refusals come first
+    ctx = type("C", (), {"X0": np.eye(6), "R0": np.eye(6)})()
+    _fake_recording(tmp_path, draw_class="tuning", draw=1000)
+    with pytest.raises(PermissionError):                  # no timing_only
+        offline.make_offline_state(cls, ctx, {}, tmp_path / "rec", tmp_path / "s", feeder="case33bw", arm="N3")
+    with pytest.raises(PermissionError):                  # timing_only, but a tuning-class recording
+        offline.make_offline_state(cls, ctx, {}, tmp_path / "rec", tmp_path / "s", feeder="case33bw", arm="N3",
+                                   timing_only=True)
 
 
 def test_recorded_from_synthetic_trace(tmp_path):
     rm, rp = _fake_recording(tmp_path)
-    rec, meta = offline.load_recording(rp, np.zeros((6, 12)))
-    assert rec.kappa.shape == (49, 12) and rec.resid.shape == (49, 6) and rec.p.shape == (49, 6)
+    days, g0, meta = offline.load_recording(rp, np.zeros((6, 12)))
+    assert len(days) == 1 and days[0].kappa.shape == (49, 12) and days[0].resid.shape == (49, 6) and g0.shape == (12, 12)
     assert meta["draw_class"] == "timing"
+
+
+def test_pooled_gamma0_and_days_synthetic():
+    rng = np.random.default_rng(1)
+    arr = {k: rng.normal(size=(3, 40, 6)) for k in ("q", "d", "v", "p")}
+    days, g0 = offline.recorded_days(arr, np.zeros((6, 12)))
+    from cvvbench.estimators.common import pooled_gamma0
+    Sp = sum(d.S_phiz for d in days); Sz = sum(d.S_zz for d in days)
+    assert len(days) == 3 and np.allclose(g0, Sp @ np.linalg.pinv(Sz, rcond=1e-10, hermitian=True))
+    assert np.allclose(g0, pooled_gamma0(days))
+    _, phi, z = offline._diffs(arr["q"][1], arr["d"][1], arr["v"][1], arr["p"][1])
+    assert np.allclose(days[1].S_phiz, phi.T @ z) and np.allclose(days[1].kappa[0], g0 @ z[0])
 
 
 def test_record_nominal_day_b0_timing_draw(tmp_path):
     meta = offline.record_nominal_day("case33bw", "33-i", D, 0, tmp_path / "rec")
-    assert meta["draw_class"] == "timing" and meta["status"] == "OK"
-    rec, _ = offline.load_recording(tmp_path / "rec", np.hstack([world.get("case33bw").X0, world.get("case33bw").R0]))
-    assert rec.kappa.shape == (1439, 12) and np.all(np.isfinite(rec.resid))
+    assert meta["draw_class"] == "timing" and meta["status"] == ["OK"]
+    W = world.get("case33bw")
+    days, _, _ = offline.load_recording(tmp_path / "rec", np.hstack([W.X0, W.R0]))
+    assert days[0].kappa.shape == (1439, 12) and np.all(np.isfinite(days[0].resid))
     with pytest.raises(offline.OfflineStateError):
         offline.record_nominal_day("case33bw", "33-i", 0, 0, tmp_path / "rec_eval")
+
+
+# ------------------------------------------------------------------------------------- vertex-set scale (W2-1), I-054
+
+def test_vc612_scale_is_x0_norm():
+    """Independent check of the stored units: A5's vertex (base, load x 1.0, PV 0, q 0) is file row 13 (certC2.verts
+    loop order), i.e. run-time vertex 14 after X0 is prepended; it must equal the exact AC X at that point."""
+    W = world.get("case33bw"); F = W.F; P = W.plants[0]
+    V = P.solve(P.S_from(F.net.load.p_mw.values, F.net.load.q_mvar.values, np.zeros(len(F.net.sgen))))
+    X = P.sens(V, "q")
+    assert np.linalg.norm(W.V[14] - X, 2) / np.linalg.norm(X, 2) < 1e-8
+    assert W.V.shape == (613, 6, 6) and np.array_equal(W.V[0], W.X0)
+
+
+def test_rebuild_matches_frozen_case33bw():
+    from cvvbench.data import frozen, rebuild
+    W = world.get("case33bw")
+    try:
+        Fz = np.load(frozen.locate(W.F.decl["vertex_set"]["file"], W.F.decl["vertex_set"]["sha256"]))
+    except frozen.FrozenInputError:
+        pytest.skip("frozen vertex set not on this host")
+    c = rebuild.compare(Fz, rebuild.rebuild(W))
+    assert c["shape_ok"] and c["within_tol"]
+    print(f"I-054 rebuild case33bw: Hausdorff {c['hausdorff']:.2e} x ||X0|| (tol {c['rel_tol']:.0e})")
+
+
+# ------------------------------------------------------------------------------------- matrix, timing revert (D-021)
+
+def test_run_matrix_counts():
+    from cvvbench.runner import matrix
+    doc = matrix.generate(None, draft=True)
+    s = doc["summary"]
+    assert doc["n_runs"] == 2210
+    assert s["core/33-ii"]["runs"] == 18 * 50 and s["core/33-iii"]["runs"] == 13 * 50
+    assert s["core/33-i"]["runs"] == 10 * 30 and s["core/MV-mix"]["runs"] == 10 * 30
+    assert s["safety_pair/safety_pair"]["runs"] == 60 and s["safety_pair/safety_pair"]["arms"] == ["B2", "N3"]
+    assert {"B8/L30", "B8/Linf", "B7/L0"} <= set(s["core/33-iii"]["arms"])
+    half = matrix.generate(None, n_seeds=8, mv_months=6, secondaries=(2, 3), draft=True)
+    mv = [r for r in half["runs"] if r["cell"] == "MV-mix"]
+    assert all(r["days"] == 183 and r["episode_days"] == 183 for r in mv) and len(mv) == 10 * 24
+    assert half["summary"]["secondary_2/33-iii_ad020"]["runs"] == 10 * 24
+    with pytest.raises(FileNotFoundError):
+        matrix.generate(None)
+    with pytest.raises(ValueError):
+        matrix.generate(None, n_seeds=7, draft=True)
+    rs = matrix.to_runspec(next(r for r in doc["runs"] if r["arm"] == "U2" and r["cell"] == "MV-mix"), {})
+    assert rs.hp == {"refresh": 15}
+    with pytest.raises(offline.OfflineStateError):
+        matrix.to_runspec(next(r for r in doc["runs"] if r["arm"] == "N3"), {})
+
+
+def test_matrix_needs_full_checkpoint_decision(tmp_path):
+    from cvvbench.runner import matrix
+    p = tmp_path / "d.json"
+    p.write_text(json.dumps({"method": "wolfe2", "arms": ["B0", "U2"]}))
+    with pytest.raises(ValueError):
+        matrix.generate(str(p))
+    p.write_text(json.dumps({"method": "wolfe2", "arms": list(matrix.SET_F)}))
+    doc = matrix.generate(str(p))
+    assert doc["projection"] == "wolfe2" and all(r["projection"] in ("wolfe2", "none") for r in doc["runs"])
+
+
+def test_timing_revert_rule_is_automatic():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("run_timing", pathlib.Path(__file__).parents[1] / "scripts" / "run_timing.py")
+    rt = importlib.util.module_from_spec(spec); spec.loader.exec_module(rt)
+    assert rt.decide({"a": {"cap_hits": 0, "nonconverged": 0}}) == ("wolfe3", [])
+    assert rt.decide({"a": {"cap_hits": 0, "nonconverged": 0}, "b": {"cap_hits": 1, "nonconverged": 0}}) == ("wolfe2", ["b"])
+    assert rt.decide({"a": {"cap_hits": 0, "nonconverged": 2}})[0] == "wolfe2"
+
+
+def test_default_projection_is_wolfe3_on_frozen_sets():
+    r = run(RunSpec("case33bw", "33-ii", D, 0, "U2", days=1))
+    assert r["projection"]["method"] == "wolfe3" and r["projection"]["cap_hits"] == 0
+
+
+def test_unprojected_mode_only_for_safety_pair():
+    with pytest.raises(ValueError):
+        run(RunSpec("case33bw", "33-ii", D, 0, "U2", days=1, projection="none"))
+
+
+# ------------------------------------------------------------------------------------- I-064 all-bus violation
+
+def test_all_bus_violation_scalars_after_freeze_only(monkeypatch):
+    from cvvbench.protocol import metrics
+    pre = run(RunSpec("case33bw", "33-i", D, 0, "B_nc", days=1), return_trace=True)["trace"]
+    assert pre["vm_flag"].size == 0 and pre["v_int"].size == 0               # withheld before the freeze
+    monkeypatch.setattr(run_one.manifest, "frozen", lambda: True)
+    monkeypatch.setattr(run_one, "_debug_vbus", True)
+    T = run(RunSpec("case33bw", "33-i", D, 0, "B_nc", days=1), return_trace=True)["trace"]
+    vm, vi = metrics.tick_violation(T["_v_bus"])
+    assert T["vm_flag"].shape == (1440,) and T["vm_flag"].dtype == bool and T["_v_bus"].shape == (1440, 33)
+    assert np.array_equal(T["vm_flag"], vm) and np.allclose(T["v_int"], vi, rtol=0, atol=1e-15)   # asserted, not printed

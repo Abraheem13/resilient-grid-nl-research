@@ -17,12 +17,13 @@ MV-mix (A7 C2, text as given): (ii) switching as above over its 7 configurations
 """
 from __future__ import annotations
 
+import dataclasses
 from dataclasses import dataclass, field
 
 import numpy as np
 
 from ..grid import configs as gcfg
-from . import seeds
+from . import exo, seeds, simbench_io
 
 DAY = 1440
 YEAR_DAYS = 366                 # 2016 profile year: 35,136 quarter-hours = 366 x 96 (I-053, I-058)
@@ -42,14 +43,43 @@ class CellSpec:
     D_r: int = 120                # minutes
     W: int = 120                  # minutes
     event_end_rule: str = "redraw"   # D-020 item 3: 'redraw' (ruled) | 'truncate' (not ruled; kept for a sensitivity run only)
+    scale_counts: bool = True        # counts scale with days/366 (A7 C5); TP episodes use fixed counts (D-022)
+    event_cfg_rule: str = "uniform"  # 'uniform' per event | 'permutation' (TP: a random permutation over the onsets)
+    placement: str = "year"          # 'year' (profile day = episode day) | 'tp' (s_k = 112 k + U{0..111}) | 'free'
+    mixture_visits: bool = False     # 33-i: J_mix visits (A6_tuning_schedules.md §2, D-022 item 2)
 
 
 CELLS = {
-    "33-i": CellSpec("33-i", "case33bw", "i"),
+    "33-i": CellSpec("33-i", "case33bw", "i", mixture_visits=True),
     "33-ii": CellSpec("33-ii", "case33bw", "ii"),
     "33-iii": CellSpec("33-iii", "case33bw", "iii"),
     "MV-mix": CellSpec("MV-mix", "mvrural_x2", "mix"),
+    # D-022 / A6_tuning_schedules.md §1: TP episodes (draws 1000-1002), 30 days, fixed counts, every (iii) config once
+    # (case33bw: 28; MV: the first 32 of a permutation of the 87 admissible ones), placement s_k = 112 k + U{0..111}.
+    "TP-1": CellSpec("TP-1", "case33bw", "mix", days=30, days_per_config=3, lambda_ev=28, scale_counts=False,
+                     event_cfg_rule="permutation", placement="tp"),
+    "TP-2": CellSpec("TP-2", "mvrural_x2", "mix", days=30, days_per_config=2, lambda_ev=32, scale_counts=False,
+                     event_cfg_rule="permutation", placement="tp"),
+    # D-022 item 3: dedicated recording key; base topology; the 36 recorded days are chosen in runner/offline.py
+    "REC": CellSpec("REC", "*", "i"),
 }
+ST_DRAW = 1003                    # D-022 item 4: sparse-density check S-T, one 90-day episode per feeder
+TP_DRAWS = (1000, 1001, 1002)
+
+
+def cell_spec(cell: str, feeder: str | None = None, draw: int | None = None) -> CellSpec:
+    """The schedule spec of a run. 'REC' takes the run's feeder. TP-n on draw 1003 is the S-T episode: 90 days,
+    events at 12 per year (3) and switching scaled from the evaluation rule (24 days per configuration per year),
+    uniform configurations, placement 'free' (start day = first integer U{0..276}; reading RL-10)."""
+    cs = CELLS[cell]
+    if cell == "REC":
+        if feeder is None:
+            raise ValueError("REC needs the feeder")
+        return dataclasses.replace(cs, feeder=feeder)
+    if cell in ("TP-1", "TP-2") and draw == ST_DRAW:
+        return dataclasses.replace(cs, days=90, days_per_config=24, lambda_ev=12, scale_counts=True,
+                                   event_cfg_rule="uniform", placement="free")
+    return cs
 
 
 @dataclass
@@ -57,7 +87,10 @@ class Schedule:
     spec: CellSpec
     draw: int
     config: np.ndarray                       # int16 per tick: configuration index (0 = base), configs.load() order
-    entries: list = field(default_factory=list)   # dicts: t, end, cfg, family, kind ('switch'|'event'), first (bool)
+    entries: list = field(default_factory=list)   # dicts: t, end, cfg, family, kind ('switch'|'event'|'mix_visit'), first
+    profile_start: int = 0                   # profile day of episode day 0 (TP placement; 0 for the year cells)
+    visits: list = field(default_factory=list)    # 33-i mixture visits: dicts day, t0, r1, r2, u, L_fac, P_fac
+    log: list = field(default_factory=list)       # e.g. blocks without a visit after 100 redraws (D-022 item 2)
 
     def window_tags(self) -> list:
         return [dict(e) for e in self.entries]
@@ -65,6 +98,8 @@ class Schedule:
 
 def _scaled(spec: CellSpec):
     """Counts scale with the episode length (A7 C5)."""
+    if not spec.scale_counts:
+        return spec.days_per_config, spec.lambda_ev
     f = spec.days / YEAR_DAYS
     return max(1, int(round(spec.days_per_config * f))), max(1, int(round(spec.lambda_ev * f)))
 
@@ -110,8 +145,17 @@ def _events(spec, rng, cfgs_iii, config, entries, n_min, allowed_days=None):
         if any(t < b and a < t + span for a, b in taken):
             continue                             # overlaps an earlier event's interval: redrawn (A7 C1)
         taken.append((t, t + span))
-        c = cfgs_iii[int(rng.integers(len(cfgs_iii)))]
-        events.append((t, c))
+        if spec.event_cfg_rule == "uniform":
+            events.append((t, cfgs_iii[int(rng.integers(len(cfgs_iii)))]))
+        else:
+            events.append((t, None))
+    if spec.event_cfg_rule == "permutation":         # D-022 / A6 §1.3: drawn after the onsets, assigned in time order
+        if n_ev > len(cfgs_iii):
+            raise ValueError("more events than admissible configurations")
+        perm = rng.permutation(len(cfgs_iii))
+        events = [(t, cfgs_iii[int(perm[i])]) for i, (t, _) in enumerate(sorted(events, key=lambda e: e[0]))]
+    elif spec.event_cfg_rule != "uniform":
+        raise ValueError(spec.event_cfg_rule)
     seen = set()
     for t, c in sorted(events, key=lambda e: e[0]):
         config[t:t + spec.D_r] = c.index
@@ -119,10 +163,52 @@ def _events(spec, rng, cfgs_iii, config, entries, n_min, allowed_days=None):
         seen.add(c.index)
 
 
+MIX = dict(blocks=52, block_days=7, t0=(540, 781), length=240, u=(0.25, 0.75), pv_min=0.05, max_redraw=100, mask=360)
+
+
+def _mixture_visits(rng, n_days):
+    """A6_tuning_schedules.md §2 with D-022 item 2: one 4-h visit per 7-day block, drawn from the 33-i schedule stream
+    (d, t0, (r1, r2), u, in this order); redrawn if the segment's mean PV multiplier < 0.05 or a rescaled tick's PV
+    multiplier > 1; after 100 redraws the block has no visit (logged). Loads (P and Q) are scaled by L*/mean(lm) and
+    the PV shape by P*/mean(pm) over the segment, before OU and the PV clip; base topology."""
+    from ..grid import regimes
+    lm, pm = simbench_io.aggregate_shapes()
+    cen, _ = regimes.centroids()
+    visits, log = [], []
+    for b in range(MIX["blocks"]):
+        if 7 * b + 6 >= n_days:
+            break
+        for _ in range(MIX["max_redraw"]):
+            d = 7 * b + int(rng.integers(0, 7)); t0 = int(rng.integers(*MIX["t0"]))
+            r1, r2 = (int(x) for x in rng.choice(len(cen), 2, replace=False)); u = float(rng.uniform(*MIX["u"]))
+            t = d * DAY + t0
+            L = exo.interp15(lm[:, None], t, MIX["length"])[:, 0]; P = exo.interp15(pm[:, None], t, MIX["length"])[:, 0]
+            Ls, Ps = u * cen[r1] + (1 - u) * cen[r2]
+            if P.mean() < MIX["pv_min"] or np.any(P * (Ps / P.mean()) > 1.0):
+                continue
+            visits.append(dict(day=d, t0=t0, t=t, r1=r1, r2=r2, u=u, L_fac=float(Ls / L.mean()), P_fac=float(Ps / P.mean())))
+            break
+        else:
+            log.append(dict(block=b, event="no visit after 100 redraws"))
+    return visits, log
+
+
 def generate(cell: str, draw: int, spec: CellSpec | None = None) -> Schedule:
     spec = spec or CELLS[cell]
+    if spec.feeder == "*":
+        raise ValueError("REC needs cell_spec(cell, feeder)")
     rng = seeds.schedule_rng(spec.feeder, spec.cell, draw)
     n_days = spec.days; n_min = n_days * DAY
+    start = 0
+    if spec.placement == "tp":                       # A6 §1.2: the first integer of the stream
+        k = draw - seeds.TUNING_DRAW_MIN
+        if not 0 <= k <= 2:
+            raise ValueError("TP placement is for draws 1000-1002")
+        start = 112 * k + int(rng.integers(0, 112))
+    elif spec.placement == "free":
+        start = int(rng.integers(0, YEAR_DAYS - n_days + 1))
+    elif spec.placement != "year":
+        raise ValueError(spec.placement)
     config = np.zeros(n_min, dtype=np.int16)
     entries: list = []
     allc = gcfg.load(spec.feeder)
@@ -137,5 +223,11 @@ def generate(cell: str, draw: int, spec: CellSpec | None = None) -> Schedule:
         _events(spec, rng, iii, config, entries, n_min, allowed_days=set(range(n_days)) - sw_days)
     elif spec.kind != "i":
         raise ValueError(spec.kind)
+    visits, log = ([], [])
+    if spec.mixture_visits:
+        visits, log = _mixture_visits(rng, n_days)
+        for v in visits:
+            entries.append(dict(t=v["t"], end=v["t"] + MIX["length"], cfg=0, label=f"mix{v['r1']}{v['r2']}", family="i",
+                                kind="mix_visit", first=True, mask_end=v["t"] + MIX["mask"]))
     entries.sort(key=lambda e: e["t"])
-    return Schedule(spec=spec, draw=draw, config=config, entries=entries)
+    return Schedule(spec=spec, draw=draw, config=config, entries=entries, profile_start=start, visits=visits, log=log)

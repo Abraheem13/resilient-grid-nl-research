@@ -68,6 +68,8 @@ def core(n_seeds: int = 10, mv_days: int = schedules.YEAR_DAYS, secondaries: tup
                       **({} if mv_days == schedules.YEAR_DAYS else dict(days=mv_days, episode_days=mv_days)))
     rows += [dict(r, projection="none", cell_role="safety_pair", analysis_family="safety_pair")
              for r in _arm_rows("33-ii", [("B2", None), ("N3", None)], range(3), n_seeds)]
+    if "T" in secondaries:                                 # S-T first (D-022 item 4: before S2)
+        rows += secondary_st()
     if 2 in secondaries:                                   # a_d = 0.20, 33-iii, set R, 3 draws (box 0.80 Q_max)
         rows += [dict(r, a_d=0.20, cell_role="secondary_2", analysis_family="33-iii_ad020")
                  for r in _arm_rows("33-iii", _plain(SET_R), range(3), n_seeds)]
@@ -76,6 +78,44 @@ def core(n_seeds: int = 10, mv_days: int = schedules.YEAR_DAYS, secondaries: tup
                  for r in _arm_rows("33-ii", _plain(("B0", "B5", "B6", "U1", "U2")), range(3), n_seeds)]
     for r in rows:
         r.setdefault("projection", projection)
+    return rows
+
+
+TUNED = {"case33bw": ("B1", "B2", "B3", "B4", "B5", "B6", "B8", "B9", "B10", "N0", "N1", "N2", "N3"),   # A1 §A6.2 TP-1: 13
+         "mvrural_x2": ("B1", "B2", "B4", "B5", "B6", "N3")}                                            # TP-2: 6
+REFS = ("B_nc", "U1")            # J_tune endpoint: c^orc from U1, J^nc from B_nc on the same draw and seed (A6 §1.4)
+
+
+def n_trials(arm: str) -> int:
+    return 64 if arm in ("N0", "N1", "N2", "N3") else 32          # D-019 item 5
+
+
+def _tp_row(feeder, draw, arm, days, hp_key, role):
+    cell = seeds.TP_CELL[feeder]
+    return dict(feeder=feeder, cell=cell, draw=draw, seed=0, arm=arm, days=days, label_latency=L30 if arm == "B8" else None,
+                variant="L30" if arm == "B8" else "", hp_key=hp_key, analysis_family=cell, cell_role=role)
+
+
+def tuning(feeder: str) -> list:
+    """TP-1/TP-2 (A6_tuning_schedules.md §1, D-022): every trial of every tuned arm on draws 1000-1002, seed 0, 30 days;
+    references once per draw. hp_key 'trial<i>' = Sobol point i (seeds.sobol_points); offline arms re-initialise per
+    trial from the REC recording."""
+    rows = []
+    for d in schedules.TP_DRAWS:
+        rows += [_tp_row(feeder, d, a, 30, "", "tuning_ref") for a in REFS]
+        for a in TUNED[feeder]:
+            rows += [_tp_row(feeder, d, a, 30, f"trial{i}", "tuning") for i in range(n_trials(a))]
+    return rows
+
+
+def secondary_st() -> list:
+    """S-T (D-022 item 4): top 4 trials of every tuned arm by J_tune, one 90-day episode per feeder, draw 1003;
+    reported only, never used for selection. Placed before S2 under the first-misfit rule."""
+    rows = []
+    for f in TUNED:
+        rows += [_tp_row(f, schedules.ST_DRAW, a, 90, "", "secondary_T_ref") for a in REFS]
+        for a in TUNED[f]:
+            rows += [_tp_row(f, schedules.ST_DRAW, a, 90, f"top{j}", "secondary_T") for j in range(1, 5)]
     return rows
 
 
@@ -94,11 +134,13 @@ def to_runspec(row: dict, hp_table: dict, offline_dir: str | None = None) -> Run
     hp = dict(hp_table.get(row["feeder"], {}).get(row["arm"], {}))
     if row["arm"] == "U2" and row["cell"] == "MV-mix":
         hp.setdefault("refresh", 15)
+    if row.get("hp_key"):                                  # tuning trial / S-T top-j: hp_table[feeder][arm][hp_key]
+        hp = dict(hp_table.get(row["feeder"], {}).get(row["arm"], {}).get(row["hp_key"], {}))
     kw["hp"] = hp
     if row["arm"] in offline.OFFLINE_ARMS:
         if offline_dir is None:
             raise offline.OfflineStateError(f"{row['arm']} needs an offline state directory")
-        kw["offline_state"] = str(pathlib.Path(offline_dir) / row["feeder"] / row["arm"])
+        kw["offline_state"] = str(pathlib.Path(offline_dir) / row["feeder"] / row["arm"] / (row.get("hp_key") or "frozen"))
     return RunSpec(**kw)
 
 
@@ -123,14 +165,20 @@ def generate(decision_path: str | None, n_seeds: int = 10, mv_months: int = 12, 
         missing = sorted(set(SET_F) - set(dec.get("arms", [])) - {"B_nc", "B1"})
         if missing and not draft:
             raise ValueError(f"the checkpoint decision did not time arms {missing}")
+    if not set(secondaries) <= {"T", 2, 3}:
+        raise ValueError("secondaries: 'T', 2, 3")
     if n_seeds not in (10, 8, 5) or mv_months not in (12, 6):
         raise ValueError("ladder: seeds in {10, 8, 5}, MV-mix months in {12, 6} (A1 §A6.3)")
     mv_days = schedules.YEAR_DAYS if mv_months == 12 else 183
     rows = core(n_seeds, mv_days, tuple(secondaries), method)
-    return dict(version=VERSION, source="A1 v2.3 §A6.2, §A6.3, §A8.1", projection=method, projection_decision=dec,
-                ladder=dict(seeds=n_seeds, mv_months=mv_months, secondaries=list(secondaries)),
-                draws=dict(evaluation_event_cells=[0, 1, 2, 3, 4], evaluation_other=[0, 1, 2], timing=seeds.TIMING_DRAW),
-                n_runs=len(rows), summary=summary(rows), runs=rows)
+    tun = [dict(r, projection=method) for f in TUNED for r in tuning(f)]
+    return dict(version=VERSION, source="A1 v2.3 §A6.2, §A6.3, §A8.1; A6_tuning_schedules.md (D-022)", projection=method,
+                projection_decision=dec, ladder=dict(seeds=n_seeds, mv_months=mv_months, secondaries=[str(x) for x in secondaries]),
+                draws=dict(evaluation_event_cells=[0, 1, 2, 3, 4], evaluation_other=[0, 1, 2], tuning=list(schedules.TP_DRAWS),
+                           sparse_check=schedules.ST_DRAW, recording=dict(cell="REC", draw=seeds.TUNING_DRAW_MIN, days=36),
+                           timing=seeds.TIMING_DRAW),
+                n_runs=len(rows), summary=summary(rows), runs=rows,
+                n_tuning_runs=len(tun), tuning_summary=summary(tun), tuning_runs=tun)
 
 
 def write(doc: dict, out: pathlib.Path) -> None:

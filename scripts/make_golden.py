@@ -12,7 +12,8 @@ from cvvbench.runner.run_one import RunSpec, run
 CASES = [("case33bw", "33-ii", "B0", {}, 0), ("case33bw", "33-ii", "U2", {}, 0), ("case33bw", "33-iii", "B0", {}, 0),
          ("mvrural_x2", "MV-mix", "B0", {}, 0), ("mvrural_x2", "MV-mix", "U2", {"refresh": 15}, 0),
          ("case33bw", "33-ii", "B0", {}, 3), ("case33bw", "33-iii", "B1", {}, 0), ("case33bw", "33-iii", "B_nc", {}, 0),
-         ("case33bw", "33-i", "U2", {}, 0), ("mvrural_x2", "MV-mix", "B0", {}, 1)]
+         ("case33bw", "33-i", "U2", {}, 0), ("mvrural_x2", "MV-mix", "B0", {}, 1),
+         ("case33bw", "33-i", "B0", {}, 6)]                       # first 33-i mixture-visit day of draw 2000 (D-022)
 
 
 def key(f, c, a, d):

@@ -955,13 +955,14 @@ On the three MV feeders Q_max sits at the 0.44 S cap, so the box is constant.
   - days (33-ii-T5; ring 288; ring 221; 33-i);
   - (day, start) event windows (f31 c35).
 - **Erratum to the 14.2 table.** Its f31 c35 row used IMM with day clusters. The **primary unit value** (RERUN-4) uses the family-best arm lib_ML with event-window clusters: **0.077 [0.038, 0.127]**. With event-window clusters, the IMM row is 0.049 [0.025, 0.075].
+- **Erratum 2 (2026-12-23, orchestrator review O-6).** [0.038, 0.127] used clusters = (day, start minute), 24 clusters (the rule of A7's `gate3/percfg.py`, which gave the v2.3 reference [0.032, 0.123]). A1 v2.4 §A4.5 and the orchestrator use `an4.cell` with day clusters, the rule of every other single-configuration unit (T5, ring 288, ring 221): 6 clusters, **0.077 [0.050, 0.114]**, t-interval [0.027, 0.126]. **The day-cluster value is the primary value**; (day, start) is a sensitivity row (t-interval [0.028, 0.125]). Both are below the floor: the code (N-V) does not change. With 6 clusters the percentile bootstrap is likely too narrow, so the t-interval is the better companion. Recomputed today from `resK2_ii_iii_rb0.25_ab0.15_box.pkl`.
 
 | Slot | Quantity | Pre-D-018 | **D-018 box** |
 |---|---|---|---|
 | RERUN-1 | 33-ii family, mean [CI] (lib_ML) | 0.188 [0.029, 0.473] | **0.187 [0.028, 0.473]** |
 | RERUN-2 | 33-ii t-interval upper (df 4) | 0.584 | **0.584** |
 | RERUN-3 | 33-ii-T5 (IMM) | 0.524 [0.373, 0.713] | **0.524 [0.373, 0.713]** |
-| RERUN-4 | 33-iii f31 c35, lib_ML (primary unit value) | 0.072 [0.032, 0.122] | **0.077 [0.038, 0.127]** |
+| RERUN-4 | 33-iii f31 c35, lib_ML (primary unit value) | 0.072 [0.032, 0.122] | **0.077 [0.050, 0.114]** (day clusters; Erratum 2); (day, start) clusters [0.038, 0.127] |
 | RERUN-5 | f31 c35, IMM | 0.035 [0.016, 0.056] | **0.049 [0.025, 0.075]** |
 | RERUN-6 | 33-iii family (lib_ML) | 0.065 [0.042, 0.090] | **0.064 [0.044, 0.086]** |
 | RERUN-7 | 33-iii largest configuration (lib_ML) | 0.268 (f6 c34) | **0.245 (f6 c34)** |
@@ -1026,7 +1027,7 @@ On the three MV feeders Q_max sits at the 0.44 S cap, so the box is constant.
 | 1 | 33-i | inactive | proxy −0.006 (v1 −0.02) | N-I → N-I | no |
 | 2 | 33-ii | active | family **0.187** [0.028, 0.473]; t upper 0.584 | N-V (marginal; ρ-dependent) → **unchanged** (bootstrap upper < 0.5 < t upper) | no |
 | 2a | 33-ii-T5 (exploratory, Q-2) | active | 0.524 [0.373, 0.713] | outside F1 by ruling → unchanged | — (never F1) |
-| 3 | 33-iii | active | f31 c35 **0.077** [0.038, 0.127] (lib_ML); family 0.064 | N-V → N-V | no |
+| 3 | 33-iii | active | f31 c35 **0.077** [0.050, 0.114] (lib_ML, day clusters; Erratum 2); family 0.064 | N-V → N-V | no |
 | 3a | G2-HO (reported only) | — | 0.087; held-out 0.165 | N-V → N-V | — |
 | 4 | MV-rural ×2 (i) | inactive | v1 0.000 (not re-run) | N-I → N-I | no |
 | 5 | MV-rural ×2 (ii) | inactive | 0.025 [−0.001, 0.058] | N-I + N-V → unchanged | no |
@@ -1036,7 +1037,7 @@ On the three MV feeders Q_max sits at the 0.44 S cap, so the box is constant.
 | 11 | urban (ii) | active | ring 288 **−0.002** [−0.220, 0.166] | N-V, not admitted → unchanged | no |
 | 12 | urban (iii) | inactive | not computed | N-I | no |
 | 13 | comm (i) | inactive | not computed | N-I | no |
-| 14 | comm (ii) | inactive (by 0.6 %) | family 0.117 [−0.058, 0.465] | N-I + N-V → unchanged | no |
+| 14 | comm (ii) | inactive (by 0.6 %) | family 0.117 [−0.058, 0.465], t upper 0.542 | N-I + N-V (marginal) (corrected 2026-12-23, O-5: "marginal" applies to every N-V cell) | no |
 | 15 | comm (iii) | inactive | not computed | N-I | no |
 
 - **Result: 0 of 15 cells eligible. F1 stays empty. No code changes.** None of FR's trigger cases (a)–(d) in §A17 A.2 occurs:

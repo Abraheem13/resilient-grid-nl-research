@@ -21,7 +21,7 @@ import numpy as np
 import yaml
 
 FEEDER_ID = {"case33bw": 1, "mvrural_x2": 2}
-CELL_ID = {"33-i": 1, "33-ii": 2, "33-iii": 3, "MV-mix": 5, "TP-1": 11, "TP-2": 12}
+CELL_ID = {"33-i": 1, "33-ii": 2, "33-iii": 3, "MV-mix": 5, "TP-1": 11, "TP-2": 12, "REC": 21}   # REC: D-022 item 3
 ARMS = ("B_nc", "B0", "B1", "B2", "B3", "B4", "B5", "B6", "B7", "B8", "B9", "B10", "N0", "N1", "N2", "N3", "U1", "U2")
 ARM_ID = {a: i for i, a in enumerate(ARMS)}
 STREAM = {"schedule": 0, "load": 1, "pv": 2, "noise": 3, "dither": 4}
@@ -62,11 +62,29 @@ def arm_rng(feeder: str, cell: str, draw: int, seed: int, arm: str) -> np.random
     return np.random.default_rng(np.random.SeedSequence(root(draw), spawn_key=_key(feeder, cell, draw, seed, 100 + ARM_ID[arm])))
 
 
-def offline_rng(feeder: str, cell: str, draw: int, seed: int, arm: str) -> np.random.Generator:
-    """Offline-initialisation randomness of an arm (OE surrogate days, k-means seeding): spawn key
-    (feeder, cell, draw, seed, 200 + arm) of the RECORDING's draw and seed, so every trial and evaluation run that
-    shares a recording and hyper-parameters gets the same offline state (D-020 item 7). A8 extension of A1 §A8.2."""
-    return np.random.default_rng(np.random.SeedSequence(root(draw), spawn_key=_key(feeder, cell, draw, seed, 200 + ARM_ID[arm])))
+TP_CELL = {"case33bw": "TP-1", "mvrural_x2": "TP-2"}
+
+
+def oe_rng(feeder: str, arm: str, draw: int = TUNING_DRAW_MIN) -> np.random.Generator:
+    """`rng` of offline_init (A6_tuning_schedules.md §1.1, D-022 item 9): spawn key (feeder, TP-n, 1000, 0, 200 + arm),
+    the same in every tuning trial and every evaluation cell of the feeder. draw = 2000 gives the timing-only key."""
+    if draw not in (TUNING_DRAW_MIN, TIMING_DRAW):
+        raise ValueError("OE seed key: draw 1000 (production) or 2000 (timing only)")
+    return np.random.default_rng(np.random.SeedSequence(root(draw), spawn_key=_key(feeder, TP_CELL[feeder], draw, 0, 200 + ARM_ID[arm])))
+
+
+def sobol_seed(feeder: str, arm: str) -> np.random.SeedSequence:
+    """Sobol scramble seed per arm and feeder (A6 §1.1): spawn key (feeder, TP-n, 0, 300 + arm), frozen ROOT."""
+    return np.random.SeedSequence(root(TUNING_DRAW_MIN), spawn_key=(FEEDER_ID[feeder], CELL_ID[TP_CELL[feeder]], 0, 300 + ARM_ID[arm]))
+
+
+def sobol_points(feeder: str, arm: str, d: int, T: int) -> np.ndarray:
+    """Trial points in [0, 1)^d: point i of scipy.stats.qmc.Sobol(d, scramble=True, seed).random_base2(log2 T).
+    Mapping to hyper-parameter values (ranges, log scale) is A6's (configs/methods/arms.yaml)."""
+    from scipy.stats import qmc
+    if T not in (32, 64):
+        raise ValueError("T = 32 (d <= 4) or 64 (N0-N3), D-019 item 5")
+    return qmc.Sobol(d, scramble=True, seed=np.random.default_rng(sobol_seed(feeder, arm))).random_base2(int(np.log2(T)))
 
 
 def draw_class(draw: int) -> str:

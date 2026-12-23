@@ -2,9 +2,11 @@
 
 Three steps, each with a file and a SHA-256:
 
-1. `record_nominal_day`: one B0 nominal-loop AC day (base topology, D-018 box, dither) on a tuning seed - after the
-   freeze, step 0 of TP-1/TP-2 - or on the timing draw 2000 (timing only). Written as `<name>.npz` + `<name>.json`.
-   It is shared by every offline arm of the feeder (D-020 item 7).
+1. `record`: the D-022 recording - B0 (dither on), base topology forced, seed 0, cell key "REC", draw 1000 (tuning
+   class, refused before the freeze), 36 profile days r = 0..35 at day 10 r + U{0..9} from schedule_rng(feeder, "REC",
+   1000). On the timing draw 2000 the same rule gives a timing-only recording. Written as `<name>.npz` + `.json`, shared
+   by every offline arm of the feeder (D-020 item 7). `load_recording` returns the 36 `Recorded` days and the pooled
+   Gamma_0 = (sum S_phiz)(sum S_zz)^+ (A6 `common.pooled_gamma0`), which make_offline_state passes as hp["gamma0"].
 2. `make_offline_state`: `est.offline_init(rec, rng, E_off, N_pass)` with the arm's hyper-parameters, saved as
    `<name>.npz` (the arm's state_dict) + `<name>.json` (meta: arm, feeder, hp hash, recording hash, draw class).
    Re-run per tuning trial; once per (arm, feeder) for evaluation with the frozen hyper-parameters.
@@ -32,17 +34,23 @@ STATE_VERSION = "cvvbench-offline-v1"
 E_OFF, N_PASS = 200, 3                                         # A6 §3.5 (D-020 item 8 is applied inside A6's arms)
 
 
-class OfflineStateError(RuntimeError):
-    """An arm with an offline phase has no valid offline state (I-055, D-020 item 11)."""
+REC_DAYS = 36                                                  # D-022 item 3
+try:                                                           # one exception type for the runner and A6's arms
+    from ..estimators.arm import OfflineStateError
+except ModuleNotFoundError:                                    # pragma: no cover
+    class OfflineStateError(RuntimeError):
+        """An arm with an offline phase has no valid offline state (I-055, D-020 item 11)."""
 
 
 def has_offline_phase(cls) -> bool:
-    """True if the estimator class overrides A6Arm.offline_init (the declared offline arms)."""
-    try:
-        from ..estimators.arm import A6Arm
-    except ModuleNotFoundError:
-        return False
-    return isinstance(cls, type) and issubclass(cls, A6Arm) and cls.offline_init is not A6Arm.offline_init
+    """A6's `needs_offline` flag (B4, B9, B10, N0-N3); the override test is a cross-check in the tests."""
+    return isinstance(cls, type) and bool(getattr(cls, "needs_offline", False))
+
+
+def rec_days(feeder: str, draw: int) -> list:
+    """The 36 recorded profile days: 10 r + rng.integers(0, 10), r = 0..35, from schedule_rng(feeder, 'REC', draw)."""
+    rng = seeds.schedule_rng(feeder, "REC", draw)
+    return [10 * r + int(rng.integers(0, 10)) for r in range(REC_DAYS)]
 
 
 def hp_sha(hp: dict) -> str:
@@ -86,27 +94,73 @@ def _read(path) -> tuple[dict, dict]:
 # ------------------------------------------------------------------------------------------------ 1. recording
 
 
+def _diffs(q, d, v, p):
+    y = np.diff(v, axis=0)
+    phi = np.concatenate([np.diff(q, axis=0), np.diff(p, axis=0)], 1)
+    z = np.concatenate([np.diff(d, axis=0), np.diff(p, axis=0)], 1)
+    return y, phi, z
+
+
+def recorded_days(arr: dict, Theta0: np.ndarray):
+    """(list of common.Recorded, pooled Gamma_0) from recorded arrays q, d, v, p of shape (R, 1440, m).
+    Pass 1: each day's IV sums S_phiz = sum phi z^T, S_zz = sum z z^T (ticks 1..1439). Gamma_0 is pooled over the days
+    (A6 common.pooled_gamma0). Pass 2: each day's kappa from a fresh F_IV started at the pooled Gamma_0 (reading RL-9),
+    nu = y, residuals nu - Theta0 kappa."""
+    from ..estimators.common import FIV, Recorded, pooled_gamma0
+    q, d, v, p = (np.asarray(arr[k], float) for k in ("q", "d", "v", "p"))
+    if q.ndim == 2:
+        q, d, v, p = q[None], d[None], v[None], p[None]
+    R, T, m = q.shape; n = 2 * m
+    raw, tmp = [], []
+    for r in range(R):
+        y, phi, z = _diffs(q[r], d[r], v[r], p[r])
+        raw.append((y, phi, z))
+        tmp.append(Recorded(kappa=np.zeros((T - 1, n)), resid=np.zeros((T - 1, m)), p=p[r, 1:], v=v[r, 1:],
+                            minute=np.arange(1, T), S_phiz=phi.T @ z, S_zz=z.T @ z))
+    g0 = pooled_gamma0(tmp)
+    days = []
+    for r, (y, phi, z) in enumerate(raw):
+        fiv = FIV(n, gamma0=g0)
+        K = np.empty((T - 1, n))
+        for t in range(T - 1):
+            K[t], _ = fiv.step(t + 1, phi[t], z[t], y[t])
+        days.append(Recorded(kappa=K, resid=y - K @ Theta0.T, p=tmp[r].p, v=tmp[r].v, minute=tmp[r].minute,
+                             S_phiz=tmp[r].S_phiz, S_zz=tmp[r].S_zz))
+    return days, g0
+
+
 def recorded_from_trace(tr: dict, Theta0: np.ndarray):
-    """common.Recorded from one recorded day (arrays q, d, v, p per tick): F_IV with Gamma_0 = I_n (A6 §3.1 default;
-    the recording is shared, so it cannot depend on an arm's hp['gamma0']), residuals nu - Theta0 kappa."""
-    from ..estimators.common import FIV, Recorded
-    q, d, v, p = (np.asarray(tr[k], float) for k in ("q", "d", "v", "p"))
-    m = q.shape[1]; n = 2 * m
-    fiv = FIV(n)
-    K, R = [], []
-    for t in range(1, len(q)):
-        y = v[t] - v[t - 1]
-        phi = np.r_[q[t] - q[t - 1], p[t] - p[t - 1]]
-        z = np.r_[d[t] - d[t - 1], p[t] - p[t - 1]]
-        kap, nu = fiv.step(t, phi, z, y)
-        K.append(kap); R.append(nu - Theta0 @ kap)
-    minute = np.asarray(tr.get("minute", np.arange(len(q))), int)[1:]
-    return Recorded(kappa=np.asarray(K), resid=np.asarray(R), p=p[1:], v=v[1:], minute=minute)
+    """One synthetic or recorded day (arrays (T, m)) -> one common.Recorded (kept for tests and tools)."""
+    days, _ = recorded_days(tr, Theta0)
+    return days[0]
+
+
+def record(feeder: str, draw: int, out: pathlib.Path) -> dict:
+    """D-022 recording: 36 base-topology B0 days on cell 'REC' (draw 1000 = production, tuning class, refused before
+    the freeze; draw 2000 = timing only)."""
+    from .run_one import RunSpec, run
+    cls = seeds.draw_class(draw)
+    if draw not in (seeds.TUNING_DRAW_MIN, seeds.TIMING_DRAW):
+        raise OfflineStateError("the offline recording uses draw 1000 (REC) or the timing draw 2000 only")
+    dl = rec_days(feeder, draw)
+    arr = {k: [] for k in ("q", "d", "v", "p")}
+    status = []
+    for day in dl:
+        spec = RunSpec(feeder=feeder, cell="REC", draw=draw, seed=0, arm="B0", days=day + 1, topology_override="base",
+                       cell_role="offline_recording", analysis_family="offline")
+        r = run(spec, return_trace=True, first_day=day)
+        status.append(r["status"])
+        for k in arr:
+            arr[k].append(r["trace"][k])
+    arrays = {k: np.stack(v) for k, v in arr.items()}
+    arrays["days"] = np.asarray(dl)
+    meta = dict(version=RECORDING_VERSION, feeder=feeder, cell="REC", draw=draw, seed=0, days=dl, draw_class=cls,
+                status=sorted(set(status)), code_tree_sha256=manifest.code_tree_sha())
+    return _write(out, arrays, meta)
 
 
 def record_nominal_day(feeder: str, cell: str, draw: int, seed: int, out: pathlib.Path, day: int = 0) -> dict:
-    """Run B0 for one day on the base topology (`topology_override='base'`) and save the raw recording.
-    `day` is the day of the 2016 profile year (not specified by A6 §3.5; issue RL-4, default 0)."""
+    """One-day recording (wave-2 interim; tests and quick timing only). Production uses `record` (D-022)."""
     from .run_one import RunSpec, run
     cls = seeds.draw_class(draw)
     if cls == "evaluation":
@@ -115,40 +169,44 @@ def record_nominal_day(feeder: str, cell: str, draw: int, seed: int, out: pathli
                    cell_role="offline_recording", analysis_family="offline")
     r = run(spec, return_trace=True, first_day=day)
     tr = {k: r["trace"][k] for k in ("q", "d", "v", "p")}
-    tr["minute"] = np.arange(1440)
-    meta = dict(version=RECORDING_VERSION, feeder=feeder, cell=cell, draw=draw, seed=seed, day=day, draw_class=cls,
-                status=r["status"], code_tree_sha256=manifest.code_tree_sha())
+    meta = dict(version=RECORDING_VERSION, feeder=feeder, cell=cell, draw=draw, seed=seed, days=[day], draw_class=cls,
+                status=[r["status"]], code_tree_sha256=manifest.code_tree_sha())
     return _write(out, tr, meta)
 
 
 def load_recording(path, Theta0: np.ndarray):
+    """(list of Recorded, pooled Gamma_0, meta)."""
     arrays, meta = _read(path)
     if meta.get("version") != RECORDING_VERSION:
         raise OfflineStateError(f"{path}: not a recording ({meta.get('version')})")
-    return recorded_from_trace(arrays, Theta0), meta
+    days, g0 = recorded_days(arrays, Theta0)
+    return days, g0, meta
 
 
 # ------------------------------------------------------------------------------------------------ 2. offline state
 
 
-def make_offline_state(est, rec_path, out: pathlib.Path, *, feeder: str, arm: str, hp: dict, E_off: int = E_OFF,
+def make_offline_state(cls, ctx, hp: dict, rec_path, out: pathlib.Path, *, feeder: str, arm: str, E_off: int = E_OFF,
                        N_pass: int = N_PASS, timing_only: bool = False) -> dict:
-    """Run est.offline_init on a recording and save the resulting state. `est` is constructed by the caller with
-    the run's Context (library in ctx.bank)."""
-    rec, rmeta = load_recording(rec_path, np.hstack([est.ctx.X0, est.ctx.R0]))
+    """Construct the arm with hp + the pooled Gamma_0 (hp["gamma0"], A6 §1.6), run offline_init over the recorded
+    days with the arm's OE seed (seeds.oe_rng), save state + meta. Re-run per tuning trial; once per (arm, feeder)
+    for evaluation."""
+    if not manifest.frozen() and not timing_only:
+        raise PermissionError("before the freeze an offline state may only be made for timing (PHASE4_BRIEF)")
+    days, g0, rmeta = load_recording(rec_path, np.hstack([ctx.X0, ctx.R0]))
     if rmeta["feeder"] != feeder:
         raise OfflineStateError("recording is for another feeder")
-    if not manifest.frozen():
-        if not (timing_only and rmeta["draw_class"] == "timing"):
-            raise PermissionError("before the freeze an offline state may only be made from a timing-draw recording, "
-                                  "for timing (PHASE4_BRIEF; D-020 item 7)")
-    rng = seeds.offline_rng(feeder, rmeta["cell"], rmeta["draw"], rmeta["seed"], arm)
-    est.offline_init(rec, rng, E_off=E_off, N_pass=N_pass)
+    if not manifest.frozen() and rmeta["draw_class"] != "timing":
+        raise PermissionError("before the freeze only a timing-draw recording may be used (D-020 item 7)")
+    hp_full = dict(hp, gamma0=g0)
+    est = cls(hp_full, ctx, seeds.arm_rng(feeder, seeds.TP_CELL[feeder], rmeta["draw"], 0, arm))
+    est.offline_init(days, seeds.oe_rng(feeder, arm, rmeta["draw"]), E_off=E_off, N_pass=N_pass)
     st = est.state_dict()
     meta = dict(version=STATE_VERSION, arm=arm, feeder=feeder, hp_sha256=hp_sha(hp), recording_sha256=rmeta["sha256"],
                 recording_file=str(pathlib.Path(rec_path).with_suffix(".npz").resolve()), recording_draw=rmeta["draw"],
-                recording_seed=rmeta["seed"], draw_class=rmeta["draw_class"], E_off=E_off, N_pass=N_pass,
-                code_tree_sha256=manifest.code_tree_sha())
+                recording_days=len(days), gamma0_sha256=hashlib.sha256(np.ascontiguousarray(g0).tobytes()).hexdigest(),
+                draw_class=rmeta["draw_class"], E_off=E_off, N_pass=N_pass,
+                offline_sig=getattr(est, "offline_sig", None), code_tree_sha256=manifest.code_tree_sha())
     return _write(out, st, meta)
 
 

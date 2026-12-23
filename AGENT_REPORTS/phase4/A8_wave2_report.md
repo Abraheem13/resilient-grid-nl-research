@@ -1,0 +1,173 @@
+# A8 — Phase 4 wave 2: integration (I-054…I-058, IR-1…IR-3, D-020, D-021)
+
+| Field | Value |
+|---|---|
+| Author | A8 (software engineering and reproducibility) |
+| Written | 2026-12-22 / 23 (system clock UTC) |
+| Prompts | `_prompts/2026-12-22_phase4_wave2.md` (A8 section); coordinator messages: D-020 items 1–5, 7, 9, 11; D-021 (wolfe3); D-022 (tuning schedules, §9); I-064 (all-bus violation, §9) |
+| Read | ISSUE_TRACKER I-053…I-058; `phase4/A6_wave1_report.md` §4; `gate3/A7_addendum_year_length.md`; `phase4/FR_spec_rulings_D020.md`; A5 §14.9(c); A1 v2.3 §A6.2, §A6.3, §A7, §A8; `phase4/A6_tuning_schedules.md`, `phase4/FR_ruling_tuning_schedules.md` (D-022); `protocol/metrics.py`; A5 code `certC2.py`, `certC3.py`, `mvr_cert2.py`, `sim2.py`, `run_g2b.py`; A7 `fam12.py`, `fam3.py` |
+| Blinding | No learning arm was built on feeder data or run. Closed loops ran only for B_nc, B0, B1, U2 and a synthetic stub, on the timing draw 2000. No cost, voltage, violation or box-change count was printed or read. |
+| Git | None. Nothing SimBench-derived was written into the repository. |
+
+## 1. Summary
+
+All seven wave-2 items are built and tested. D-020 items 1–5, 7, 9 and 11, D-021, D-022 (REC recording, TP-1/TP-2, S-T, J_mix visits, Sobol and OE keys) and I-064 are implemented. Each ruling has one named switch whose default is the ruling. The final fast suite gives **279 passed, 0 failed** (§4).
+
+**One wave-1 bug of mine, found and fixed (W2-1, flag for A5/orchestrator).**
+- In wave 1 `configs/feeders/case33bw.yaml` stated `scale: 0.1` for `VC612.npy`.
+- The file actually stores X/‖X₀‖ (A5 `certC2.verts`), so the scale must be ‖X₀‖ = 0.106362.
+- The 612 non-X₀ vertices of the `case33bw` hull were therefore 6 % too small, which means the run-time hull was not the certified hull.
+- The scale is now `x0_norm`, and a test pins it against an exact AC point: vertex 14 equals X(base, nominal load, PV 0, q 0) to < 1e-8.
+- Golden hashes are regenerated.
+- What it touched: only timing and hashes, since no outcome exists. Wave-1 U2 `case33bw` timing was measured on the shrunken hull, and the checkpoint re-times it. MV-rural was correct.
+
+## 2. Items
+
+| # | Item | Done | Where |
+|---|---|---|---|
+| 1 | 366-day year everywhere; golden regenerated (I-053, I-058) | `YEAR_DAYS = 366`, `MIN_YEAR = 527,040`; counts scale by days/366; MV-mix has 198 non-switch days. Golden set: 5 → 10 cases (adds a switch day, the 33-iii reconnect day for B1 and B_nc, 33-i, MV day 1) | `data/schedules.py`, `runner/run_one.py`, `scripts/make_golden.py`, `tests/golden/timing_draw2000.json` |
+| 2 | Clear the daily trace buffers (I-056) + memory test | One-day buffer, cleared after each `trace_day_XXX.npz`. Test: buffers are empty after every day, and peak traced memory is 5.3 MB for both 1 and 3 days | `run_one.py`, `test_wave2.py::test_day_buffers_cleared_after_each_day` |
+| 3 | `common.Library` for both feeders, passed as `ctx.bank` (IR-3) | `grid/library.py` fills A6's container: θ_j = [X_j, R_j] (m × 2m), cfg id, features (mean p/S, mean v−1), true (load, PV) multipliers, base_cfg 0. **110 / 97** entries, asserted. `case33bw` vs A7 G1 pickles: 110 entries, max rel. error **1.50e-11**; MV: 97 entries, 5.6e-13. Built once per worker (MV 1.6 CPU-s). Given only to arms with a library or an offline phase. U1 gets the per-tick true multipliers by the same function | `grid/library.py`, `configs/feeders/*_library.yaml` (time indices only), `runner/world.library` |
+| 4 | IR-1 (B3 excitation), IR-2 (offline init), I-055 refusal | B3: ξ at the dither's position (D-020 item 9). Offline arms: recording → offline state → validated load (D-020 items 7, 11). Details in §3 | `run_one.py`, `runner/offline.py` |
+| 5 | `scripts/build_inputs.py` (I-054) | Rebuilds both A5 vertex sets with A5's recipes on the package plant, checks the SHA-256 and reports the Hausdorff distance: **9.8e-10 ×‖X₀‖** (`case33bw`) and **1.2e-11** (MV), tolerance 1e-8. `--install` copies transferred files after a SHA check. The runner still accepts only the frozen bytes | `data/rebuild.py`, `scripts/build_inputs.py` |
+| 6 | `runner/matrix.py` + run-matrix generator (A1 §A6.2) | Core = **2,210 runs** (33-ii 900, 33-iii 650, 33-i 300, MV-mix 300, safety pair 60); with secondaries T, 2, 3: 2,740, plus 2,316 tuning runs (§9). Ladder switches: seeds 10/8/5, MV 12/6 months (`episode_days` scales the counts), secondaries 2 and 3, escalation. hp and offline-state paths are resolved at run time. A D-021 decision file covering every arm is required. Unprojected mode `projection="none"` is limited to `cell_role="safety_pair"` | `runner/matrix.py`, `scripts/make_run_matrix.py` |
+| 7 | CI + `docs/WSL2_SETUP.md` | `.github/workflows/tests.yml` has two jobs. The hosted job has no frozen inputs: tests that need them are reported as skipped, with the reason (opt-in hook). The self-hosted `wsl2` job runs the full suite + build check. The doc has copy-paste blocks; the WSL, transfer and runner steps are marked untested | `.github/workflows/tests.yml`, `tests/conftest.py`, `docs/WSL2_SETUP.md` |
+
+`prereg/` is A1's, so I did not write `prereg/run_matrix.yaml`. A draft (projection `PENDING_CHECKPOINT`) is at `/tmp/claude-0/s/127954732872/scratchpad/a8p4/run_matrix_draft.yaml`. The command for the real file is in WSL2_SETUP §8.
+
+## 3. D-020 / D-021 switches (one per ruling; default = ruling)
+
+| Ruling | Switch (default) | Behaviour | Test |
+|---|---|---|---|
+| D-020-1 D4 cadence | `RunSpec.d4_every = 60`, `d4_window_every = 15` | D4 at minute 0 of every hour, plus onset, onset+15, … < onset + W in each W-window, in every arm. D4 keeps its own wolfe2 projector | `test_d4_hourly_plus_window_cadence` (exact tick set) |
+| D-020-2 reconnect | `reconnect_rule = "g2"`, `reconnect_minutes = 5`; `RECONNECT_FEEDERS = {case33bw}` | Port of A5 `sim2.py` l. 72–82, with island = `run_g2b.py` l. 9. At the event minute, q_c (OFO) or the droop state of DERs cut off by the fault is reset to 0. For 5 min those DERs have p = q = d = 0. Q_max comes from PV availability, as in A5. Applies to every arm. MV: not modelled | `test_restored_ders_match_a5_g2_island_rule` (28/28 vs A5's tree), `test_reconnect_rule_every_arm[B0, B1]`, `test_reconnect_not_modelled_on_mv` |
+| D-020-3 year end | `CellSpec.event_end_rule = "redraw"` (`"truncate"` kept) | Onsets whose span passes the episode end are redrawn; an unknown value raises | `test_event_end_rule_switch` |
+| D-020-4 PV clip | `pv_clip_upper = 1.1` (None = no upper clip) | [0, 1.1 × rating] on both feeders | `test_pv_clip_switch[case33bw, MV]` |
+| D-020-5 box change | `BOX_CHANGE_WITHHELD_BEFORE_FREEZE = True` | Before the freeze it is not counted at all, so the checkpoint stores 0. After the freeze it goes to the manifest. My wave-1 test print is now an assertion on the flag path | `test_box_change_not_counted_before_freeze`; `test_runner.py` |
+| D-020-7 recording | `runner/offline.record_nominal_day`, `make_offline_state(…, timing_only)` | B0 day, base topology. Evaluation draws are refused. Before the freeze an offline state can be made only from a timing-draw recording, and only on explicit request | `test_record_nominal_day_b0_timing_draw`, `test_make_offline_state_refused_before_freeze` |
+| D-020-9 B3 | `excitation_cap = "uniform_scale"` | Box (1 − a_d) Q_max. q = q_c + ξ, with ξ from the arm's previous step; no dither; ξ is not fed into q_c. If any \|ξ_i\| > a_d Q_max,i, ξ is scaled uniformly, and `xi_scaled_ticks` goes to the manifest after the freeze. a_x > a_d is refused | `test_excitation_at_dither_position` (synthetic stub, not A6's B3) |
+| D-020-11 refusal | `RunSpec.offline_state` + `offline.check_offline_state` | B4, B9, B10, N0–N3 are refused before anything is built unless the state's SHA, recording SHA, hp hash, arm, feeder and draw class all match. A timing recording is accepted on draw 2000 only. The manifest records both hashes | `test_offline_arm_refused_without_state[7 arms]`, `test_offline_state_mismatches_refused[7 arms]`, `test_offline_state_accepted_and_recorded_in_manifest` (B4, days = 0, no tick) |
+| D-021 wolfe3 | `projection.DEFAULT_METHOD = "wolfe3"`; `WOLFE3_RATIFIED_SETS` = the two frozen file SHAs; `scripts/run_timing.decide` | wolfe3 runs only on the frozen sets (any other set raises). Cap hits are counted in every run (`cap_hits` = first warm pass at its cap, via a transparent wrapper, so the frozen files are byte-identical; `nonconverged` = A5's count). **run_timing.py reverts automatically:** any hit in any arm re-times every arm with wolfe2 and writes `projection_decision.json`; `matrix.generate` requires that file | `test_wolfe3_only_on_ratified_vertex_sets`, `test_cap_hit_counter_sees_capped_first_pass`, `test_timing_revert_rule_is_automatic`, `test_default_projection_is_wolfe3_on_frozen_sets`, `test_matrix_needs_full_checkpoint_decision` |
+
+## 4. Tests (actual output, container, nice 10, 1 process)
+
+```
+$ uv run --frozen pytest -m "not slow" -q -s      # excerpt
+case33bw: 238 checks, max|dV| 5.83e-11 p.u. ...   mvrural_x2 subset: 64 checks, max|dV| 1.35e-12
+case33bw: X0 vs A7 rel 1.49e-13; |V| = 613; ||V[0] - X0||/||X0|| = 0.00e+00
+mvrural_x2: X0 vs A7 rel 2.26e-14; |V| = 874; ||V[0] - X0||/||X0|| = 0.00e+00
+case33bw: |V|=613 exterior tight vs NNLS 6.0e-09 ||X0||, KKT 6.9e-16; counters {... 'cap_hits': 0}
+B0 case33bw 1 d: 0.199 CPU-s/day ... MV-mix 1 d: B0 0.272, U2/15 0.672 CPU-s/day; |V| 874
+cut 4: MV sens 0.65 ms (default) vs 1.71 ms (A7 dense)
+library vs A7 G1: 110 entries, max rel err 1.50e-11
+I-056: peak traced memory 1 d 5.3 MB, 3 d 5.3 MB
+I-054 rebuild case33bw: Hausdorff 9.81e-10 x ||X0|| (tol 1e-08)
+207 passed, 1 deselected in 105.85s   (mid-wave run; final: 279 passed, below)
+```
+
+That run came before one fix: cut-3's comparison had become wolfe3 vs wolfe3 once wolfe3 was the default, so the test was vacuous. Re-run after the fix:
+`cut 3: U2 1 d wolfe3 vs wolfe2: max |dq_c|/Q_max 7.9e-15; proj CPU 1.531 vs 2.075 s` — 1 passed.
+
+`scripts/build_inputs.py --out …`:
+```
+case33bw   VC612.npy        |V|  612  Hausdorff 9.81e-10 x ||X0||  OK (frozen bytes present; rebuild within tolerance)
+mvrural_x2 VMV_mvr_x2.npy   |V|  874  Hausdorff 1.25e-11 x ||X0||  OK (frozen bytes present; rebuild within tolerance)
+```
+
+**Golden hashes (366 d, D-020, D-021, scale fix):**
+
+| Case | Hash | Note |
+|---|---|---|
+| 33-ii/B0 | 6fb01f5925e244e9 | unchanged from wave 1 |
+| 33-ii/U2 | 9a016ef5ab6dafc6 | was 96440a90; changed by wolfe3 and the scale fix |
+| 33-iii/B0 | c75680fda03fb682 | new schedule, reconnect |
+| MV-mix/B0 | d586bc1efb4d38a0 | unchanged |
+| MV-mix/U2 | f65fd579b9fcc21f | wolfe3 |
+| 33-ii/B0/day3 | 4c8dee29368492ce | new case |
+| 33-iii/B1 | 2a5a21b7ae0f8a66 | new case |
+| 33-iii/B_nc | 7ddc4b63ceaf961b | new case |
+| 33-i/U2 | 748340deeba177b4 | new case |
+| MV-mix/B0/day1 | 9ac89dc340050a1a | new case |
+
+On non-event day 0, B0 is unchanged: D4 and the year length do not touch the trajectory. `first_day` cases start from q_c = 0 on that day, so they are test trajectories, not slices of a year run.
+
+**Final fast suite, after D-022 and I-064:**
+```
+cut 3: U2 1 d wolfe3 vs wolfe2: max |dq_c|/Q_max 7.9e-15; proj CPU 1.760 vs 2.321 s
+library vs A7 G1: 110 entries, max rel err 1.50e-11
+I-056: peak traced memory 1 d 27.5 MB, 3 d 27.5 MB
+I-054 rebuild case33bw: Hausdorff 9.81e-10 x ||X0|| (tol 1e-08)
+279 passed, 1 deselected in 144.60s
+```
+- The I-056 peak rose from 5.3 to 27.5 MB because of the one-off regime and centroid build (33-i). It is still flat in run length, which is what the test checks.
+- After that run I made one more edit (the runner calls A6's `B3.scale_to_box`) and re-ran the B3 and offline tests: 18 passed.
+- New golden case `case33bw/33-i/B0/day6` (first mixture-visit day): `1f72e1be6d2b7eee`.
+
+The hosted-CI simulation (`CVVBENCH_NO_FALLBACK=1 CVVBENCH_ALLOW_MISSING_FROZEN=1`) result is in §8.
+
+## 5. Deviations
+
+- **DV-6 (fix of my DV-less wave-1 error):** VC612 scale is `x0_norm`, not 0.1 (W2-1, §1).
+- **DV-7:** the offline recording uses `topology_override="base"`, because A6 §3.5 asks for base-topology data and MV has no base-only cell. Its F_IV uses Γ₀ = I, because a recording shared by all arms cannot depend on an arm's `hp['gamma0']`.
+- **DV-8:** the D4 projector stays wolfe2 v2 (diagnostic; hourly, so its cost is negligible). Arm projections use wolfe3.
+- **DV-9:** the cap-hit rule triggers on first-pass cap hits **or** A5's `nonconverged`. This is stricter than A5's table, which counted `nfail`. The only cost of a false trigger is the budgeted wolfe2.
+- **DV-10:** `xi_scaled_ticks` (B3) and `box_change_minutes` go to the manifest only after the freeze.
+- **DV-11:** `RunSpec` gained `episode_days`, `topology_override`, `offline_state` and `projection="none"`, and `run()` gained `first_day`. `run_id` changes because the spec has new fields.
+
+## 6. Open issues (to the issue list; nothing settled silently)
+
+| ID | To | Issue |
+|---|---|---|
+| W2-1 | A5, orchestrator | VC612 scale bug (fixed). A5 please confirm that their certificate scripts used ×‖X₀‖ (`sim2.py` does). Should wave-1 `case33bw` U2 timings be annotated as measured on a 6 %-shrunk hull? |
+| RL-1 | A6, A1 | MV library "97 entries" is read as one entry per configuration at the annual mean. The `case33bw` rule (10 snapshots + X₀ + 3 operating points per configuration) would give 299 on MV. Please confirm. |
+| RL-2 | FR, A6 | "Hold-outs excluded" is read as: no G2-HO configuration hold-out (G2-HO is not a cell) and no A5 envelope hold-out samples. `exclude: []` in `*_library.yaml` is the switch. If the 7-of-28 hold-out was meant, its seed lives in `prereg/thresholds.yaml`, which does not exist yet. |
+| RL-3 | A6 | U1 multipliers are defined as (Σ load / annual peak of aggregate profile load, Σ PV / annual peak of aggregate PV), taken at the tick including OU and reconnect. The library uses the same function at the entry's snapshot. |
+| RL-4 | — | Closed by D-022: 36 REC days (§9). `record_nominal_day` remains for tests only. |
+| RL-5 | A6 | IR-2 says `hp['gamma0']` comes "from the same day". The shared recording uses Γ₀ = I (DV-7), so A6 must derive gamma0 inside `offline_init` if it is wanted. |
+| RL-6 | FR, A5 | Reconnect, ported verbatim: q_c of a disconnected DER keeps evolving in the OFO recursion during the 5 min, and Q_max is taken from PV availability. FR's text does not say otherwise. |
+| RL-7 | A5 | Cap-hit definition (DV-9). |
+| RL-8 | orchestrator | The hosted CI job cannot run runner tests without the frozen bytes. The self-hosted `wsl2` job is the real gate. |
+
+## 7. Not done / could not do
+
+- **No learning-arm timing and no `offline_init` timing** (ask first). FR flags `offline_init` as the main budget risk, and it is still unmeasured. `run_timing.py` supports it (`--include-learning`, recording + timing-only state per arm).
+- No B3 closed loop: the hook is tested on a synthetic stub. A6's B3 a_x calibration rule is pending (D-020 item 7).
+- WSL2, file transfer and the self-hosted runner were not tested (no access).
+- The recording and the TP episodes were not run on draws 1000–1003: they are refused before the freeze, by design.
+
+## 8. Hosted-CI simulation
+
+```
+$ CVVBENCH_NO_FALLBACK=1 CVVBENCH_ALLOW_MISSING_FROZEN=1 uv run --frozen pytest -m "not slow" -q
+SKIPPED [1] tests/test_wave2.py:408: frozen input absent (VC612.npy not found in [] (set CVVBENCH_DATA))
+155 passed, 52 skipped, 1 deselected in 205.24s
+```
+Without the frozen bytes, 52 tests are skipped, each with its reason; a SHA mismatch would still fail. Hosted CI is therefore a partial gate (RL-8).
+
+## 9. D-022 (tuning schedules) and I-064 (all-bus violation)
+
+| Item | Implementation | Test (`tests/test_d022.py`, `test_wave2.py`) |
+|---|---|---|
+| REC recording cell | `seeds.CELL_ID["REC"] = 21`. `schedules.cell_spec("REC", feeder)` gives base topology all year, and the runner refuses REC without `topology_override="base"`. `offline.record(feeder, draw)`: B0, seed 0, 36 days at 10r + U{0..9} from `schedule_rng(feeder, "REC", draw)`, with streams keyed by REC. Draw 1000 = production (tuning class, refused before the freeze); draw 2000 = timing only. `load_recording` returns 36 `Recorded` with each day's S_φz, S_zz and the pooled Γ̂₀ (A6 `pooled_gamma0`). `make_offline_state` passes Γ̂₀ as `hp["gamma0"]` and uses the OE seed | REC refused before the freeze; REC and TP-1 stream keys differ; 36-day rule; 2-day timing recording (shapes); pooled Γ̂₀ = (ΣS_φz)(ΣS_zz)⁺ on synthetic days |
+| TP-1 / TP-2 episodes | `CELLS["TP-1"/"TP-2"]`, draws 1000–1002, 30 days. Placement s_k = 112k + U{0..111} (the first integer of the stream). Fixed counts: 15 / 14 switch days (3 / 2 per configuration). 28 events (every admissible (iii) configuration exactly once) / 32 (the first 32 of a permutation of 87), on non-switch days, with overlap and end redraw. Profiles at day s + d; OU, noise and dither keyed by the episode day | Counts, placement windows, disjoint switch and event days, each configuration once, spacing ≥ 2 h (seed root monkeypatched: schedule shape only, no arm); TP runs refused before the freeze |
+| S-T episode | `cell_spec(TP-n, draw=1003)`: 90 days, events at 12 per year (3), switching scaled, uniform configurations, start day U{0..276} (RL-10) | 90 d, 3 events |
+| 33-i mixture visits | `schedules._mixture_visits`, A6 §2 with the 100-redraw stop. Visits and the no-visit log are in `Schedule.visits` / `.log`. Entries `kind="mix_visit"` carry `mask_end` = t₀ + 360 for A5's masks; they are excluded from D4 windows and reconnect. `_day_exo` rescales the load and PV shapes over the visit, before OU and the clip. Centroids: `grid/regimes.py` rebuilds A7's k-means by Lloyd iterations from A7's 8 representatives (sklearn is not a dependency) | 52 blocks; ranges; same for every seed; exact rescaling (visit-mean load = target); vs A7: **label agreement 0.9958, max centroid difference 3.7e-3** (RL-11) |
+| Sobol and OE keys | `seeds.sobol_seed` / `sobol_points` (spawn key (F, TP-n, 0, 300 + arm), scrambled Sobol `random_base2`). `seeds.oe_rng` (F, TP-n, 1000, 0, 200 + arm); 2000 = timing. Mapping to hp values is A6's | Deterministic, arm- and feeder-specific, shapes 64×8 / 32×4 |
+| Matrix | `matrix.tuning(feeder)`: **2,316 tuning runs** (TP-1: 3 × (9×32 + 4×64) = 1,632; TP-2: 3 × (5×32 + 64) = 672; references B_nc and U1, 12). Secondary **S-T**: 13×4 + 6×4 = 76 runs + 4 references, placed before S2. `to_runspec` resolves `hp_key` (trial i / top j) and the offline state per trial. Draft with T, 2, 3: 2,740 runs + 2,316 tuning | counts; hp and offline-state resolution |
+| A6 interface (A6-T4) | Runner: after loading an offline state it sets `offline_sig` and calls `est.require_offline(sig)` before tick 0. A state file without `offline_sig` is refused by A6's guard. The run keeps its own arm-internal RNG (RL-12). B3: the runner calls `B3.scale_to_box` at the application tick | runner refusal without a signature; 7 offline arms refused without a state |
+| **I-064** | Two scalars per tick, **after the freeze only**: `vm_flag` (any bus outside 0.95–1.05) and `v_int` = Σ_bus max(0, \|V\| − 1\| − 0.05) over all buses (`full_V`), with the band from `protocol.metrics.BAND`. Trace keys are `vm_flag` and `v_int`, the argument names of `metrics.run_metrics`. I could not find the agreement id `a6b3abe9bbcca8584` in the repository or in git, so A5 please confirm (RL-13). No all-bus voltages are stored (`_debug_vbus` is a test hook) | pre-freeze trace empty; post-freeze (monkeypatched, B_nc, draw 2000) equal to `metrics.tick_violation` on all 33 buses, asserted, not printed |
+
+**Further readings (to the issue list):**
+
+| ID | To | Issue |
+|---|---|---|
+| RL-9 | A6 | Recorded κ uses a fresh F_IV per day started at the pooled Γ̂₀ (two passes). A6 §1.6 does not say which Γ applies inside a recorded day. |
+| RL-10 | A6, FR | S-T placement for a 90-day episode is unspecified (the s_k rule is for 30 days). I used start day = U{0..276} as the first integer of the stream, switching scaled from 24 days per configuration per year (6 days), and uniform (iii) configurations. |
+| RL-11 | A6, FR | Centroids rebuilt by Lloyd iterations agree with A7's sklearn labels on 99.58 % of hours, with a maximum centroid difference of 0.0037 in multiplier units: sklearn stops at tol = 1e-4, before a Lloyd fixed point. Declare "A8 rebuild" as the frozen definition, or commit the 16 centroid numbers (SimBench-derived statistics; ODbL question for the orchestrator). |
+| RL-12 | A6 | An offline state's `_rng*` keys are not loaded into a run, so each (cell, draw, seed) keeps its own arm stream (CRN). |
+| RL-13 | A5 | Trace key names `vm_flag` and `v_int` (see I-064 above). |
+| RL-14 | A6 | TP event configurations: the permutation is drawn **after** all onsets and assigned in time order. A6 §1.3 gives the stream order (s, switching, events) but not the position of the permutation draw. |
+
+## 10. Sources
+
+A1 v2.3 §A6.2, §A6.3, §A7, §A8; A5 report §3.3, §14.9(c) and code `certC2.py`, `certC3.py`, `mvr_cert2.py`, `sim2.py` (l. 72–82), `run_g2b.py` (l. 9); A6 wave-1 report §4 (IR-1…IR-3), A6 spec §2.3, §3.5, §6.2; A7 G1 `fam12.py`, `fam3.py` and pickles; `gate3/A7_addendum_year_length.md`; FR D-020, D-022 (`FR_ruling_tuning_schedules.md`); `A6_tuning_schedules.md` §1–§4, §6; `protocol/metrics.py` (`tick_violation`, `run_metrics`); ISSUE_TRACKER I-064; coordinator messages on D-021, D-022 and I-064.

@@ -1,0 +1,45 @@
+# Fast test suite (pytest -m "not slow"), A8 wave 2. Nothing SimBench-derived is stored here: the networks and profiles
+# come from the pinned simbench wheel; the two frozen vertex sets are needed for most runner tests.
+#  - job `hosted`: GitHub-hosted runner, no frozen inputs -> tests that need them are reported as skipped (with reason);
+#  - job `workstation`: self-hosted runner (labels: self-hosted, wsl2) with CVVBENCH_DATA holding the frozen files
+#    (docs/WSL2_SETUP.md); runs everything, then the golden hashes and the frozen-input rebuild check.
+name: tests
+on:
+  workflow_dispatch:      # manual only: private-repository runs use the account's Actions minutes
+    inputs:
+      workstation:
+        description: Also run on the self-hosted wsl2 runner
+        type: boolean
+        default: false
+env:
+  OPENBLAS_CORETYPE: Haswell
+  OPENBLAS_NUM_THREADS: "1"
+  OMP_NUM_THREADS: "1"
+  MKL_NUM_THREADS: "1"
+  PYTHONHASHSEED: "0"
+jobs:
+  hosted:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      CVVBENCH_ALLOW_MISSING_FROZEN: "1"
+      CVVBENCH_NO_FALLBACK: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.11.32"
+      - run: uv python install 3.13
+      - run: uv sync --frozen
+      - run: uv run --frozen pytest -m "not slow" -p no:cacheprovider -q
+  workstation:
+    if: inputs.workstation
+    runs-on: [self-hosted, wsl2]
+    timeout-minutes: 120
+    env:
+      CVVBENCH_NO_FALLBACK: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - run: uv sync --frozen
+      - run: uv run --frozen pytest -m "not slow" -p no:cacheprovider -q
+      - run: uv run --frozen python scripts/build_inputs.py --out "$RUNNER_TEMP/build_inputs"

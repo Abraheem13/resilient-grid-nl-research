@@ -33,8 +33,9 @@ def test_cut2_b0_projection_skip_is_exact(monkeypatch):
 
 
 def test_cut3_wolfe3_closed_loop_agreement():
-    a = run(RunSpec("case33bw", "33-ii", D, 0, "U2", days=1), return_trace=True)
-    b = run(RunSpec("case33bw", "33-ii", D, 0, "U2", days=1, projection="wolfe3", allow_unratified_projection=True), return_trace=True)
+    a = run(RunSpec("case33bw", "33-ii", D, 0, "U2", days=1, projection="wolfe2"), return_trace=True)
+    b = run(RunSpec("case33bw", "33-ii", D, 0, "U2", days=1, projection="wolfe3"), return_trace=True)   # ratified, D-021
+    assert a["projection"]["method"] == "wolfe2" and b["projection"]["method"] == "wolfe3"
     dq = np.abs(a["trace"]["q_c"] - b["trace"]["q_c"]).max() / a["trace"]["qmax"].max()
     print(f"cut 3: U2 1 d wolfe3 vs wolfe2: max |dq_c|/Q_max {dq:.1e}; proj CPU {b['cpu_parts_s']['proj']:.3f} vs {a['cpu_parts_s']['proj']:.3f} s")
     assert dq <= 1e-9

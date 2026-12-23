@@ -1,6 +1,7 @@
 """Frozen external inputs (A5 vertex sets, A7 X0 pickles) located by SHA-256, never committed (ODbL-derived).
 
-Search order: $CVVBENCH_DATA, then the Phase-3 scratchpad folders (container only). Each file is hash-checked.
+Search order: $CVVBENCH_DATA, then the Phase-3 scratchpad folders (container only; disabled by CVVBENCH_NO_FALLBACK=1).
+Each file is hash-checked. Missing files: transfer them and run scripts/build_inputs.py --install (I-054).
 """
 from __future__ import annotations
 
@@ -27,7 +28,9 @@ def sha256(path) -> str:
 
 
 def locate(name: str, digest: str | None = None) -> pathlib.Path:
-    dirs = ([pathlib.Path(os.environ["CVVBENCH_DATA"])] if os.environ.get("CVVBENCH_DATA") else []) + _FALLBACK
+    dirs = ([pathlib.Path(os.environ["CVVBENCH_DATA"])] if os.environ.get("CVVBENCH_DATA") else [])
+    if not os.environ.get("CVVBENCH_NO_FALLBACK"):         # set on the workstation / CI to ignore the container paths
+        dirs += _FALLBACK
     for d in dirs:
         p = d / name
         if p.exists():
