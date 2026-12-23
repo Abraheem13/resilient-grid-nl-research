@@ -100,6 +100,28 @@ The credit rule is unchanged.
 - B0 − B1 in 33-i, 33-ii, 33-iii and **MV-mix**, on the cell's primary cost endpoint, **VM and VI**: 12 tests.
 - MV-mix is added because the droop result is to be stated for both feeders. Adding it now, blind, makes each test harder.
 
+**Addendum (D-027 apply, 2026-12-23 14:02 UTC): F4 in MV-mix, and the per-day VM margin.**
+
+**F4 in MV-mix.** **All three MV-mix endpoints are tested:** background J_exc, (ii) J_exc in W and (iii) J_post. Each is tested on cost, VM and VI, so MV-mix contributes 9 tests. **F4 = 2 + 9 (33-i, 33-ii, 33-iii) + 9 (MV-mix) = 20 tests, one Holm family.**
+- **Reason:** choosing one endpoint now would be a choice of which part of the MV year speaks for the droop result. Testing all three matches F2's MV-mix roster.
+- **Wording:** "certified OFO outperformed tuned droop" may be written for MV-mix only if all three cost contrasts are W and no VM or VI contrast is significantly worse. Otherwise each family is worded separately.
+- **Whom it favours:** against OFO's engineering claim (more tests, more conditions).
+
+**The +1 VM per simulated day margin, 33-i and MV-mix background.**
+
+The levels below are A5's G2 v1 levels (A5 report, lines 30, 447, 458). The rule itself was fixed without any learner data.
+
+- **33-i:**
+  - Without control there are about 102 VM per day; B0 brings this to about 0.
+  - +1 VM per day is therefore about 1 % of the uncontrolled violation level.
+  - Per minute it is 12 times **stricter** than the event-cell margin of +1 VM per 2-h window (1/1,440 against 1/120).
+  - A learner that adds even one violation-minute a day on average, which B0 does not have, fails it.
+- **MV-mix background:**
+  - B0 keeps about 50 VM per day (×2 (i)). That level is Q-capacity-limited and **identical across estimators** (ΔVM ≤ 1 in every window, mean 0.00).
+  - +1 VM per day is therefore about 2 % of B0's level, a tight relative margin. Because ΔVM varies so little across estimators, the test is still powered.
+- **Why one absolute unit, not a percentage of B0:** a relative margin would be undefined in 33-i, where B0 has about 0 VM. The day is also the family-(i) window unit of J_tune.
+- **Whom it favours:** neutral to slightly against the learners. In 33-i it is stricter per minute than the event margin.
+
 **F5: VM non-inferiority of every other certified arm vs B0** (H1(b)). Pre-registered and Holm-adjusted, not called confirmatory. Holm size 35:
 - 33-ii: B2–B10 and N0–N2, 12 tests;
 - 33-iii: B2, B4, B5, B6, B7, B8(30), B8(∞), 7 tests;

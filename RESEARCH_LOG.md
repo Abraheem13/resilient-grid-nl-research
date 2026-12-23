@@ -88,3 +88,4 @@
 - Correction: the overall progress figure given so far (about 74 %) had no written basis and was too high. A10's estimate: about 75 % of the way to the freeze and about 45 % of the whole project. From now on both figures are reported separately.
 - A7, independently of A10: NOT freeze-ready (I-079 extended, I-082, I-083). Both blocking findings confirmed by the orchestrator. Seed streams, schedules, windows, masks and power arithmetic check out.
 - D-027 answers both reviews. Roster sizes checked by the orchestrator (12, 4, 14, 35); one gap returned to FR (F4 endpoint in MV-mix). A1 v2.8, A5 and A8 to apply; then A10 and A7 recheck.
+- D-027 addendum: F4 has 20 tests (all three MV-mix endpoints). The per-day VM levels quoted for the margin (102 without control, about 50 for B0 on the rural feeder) were traced to A5's G2 v1 values; they predate the final controller settings and are used only to explain the margin.
