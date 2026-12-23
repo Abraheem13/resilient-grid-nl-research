@@ -44,3 +44,4 @@ Required for MDPI AI-use disclosure (A2 Gate 1 condition S3; I-003). Every AI-ge
 | 2026-12-23 | A1 | Pre-registration v2.6 (full prompt: _prompts/2026-12-23_A1_v26.md) | phase3/A1_preregistration_v2.md; prereg/ drafts (pending) | Timing evidence taken from the commit history |
 | 2026-12-23 | A8; FR; A5 | Library-arm timing, last confirmations, violation-count check (full prompts: _prompts/2026-12-23_close_open_points.md) | phase4 reports (pending) | Tests re-run and budget gap estimated by orchestrator |
 | 2026-12-23 | FR | Compute cap and ladder at the measured cost (full prompt: _prompts/2026-12-23_FR_budget.md) | phase4/FR_ruling_compute_cap.md (pending) | Library line recomputed by orchestrator |
+| 2026-12-23 | A1; A8 | Apply D-024 and D-025 (full prompts: _prompts/2026-12-23_A1_v27_A8_cap.md) | prereg/ drafts v2.7; runner/matrix.py, run_timing.py, WSL2 guide (pending) | Ruling read in full by orchestrator |
