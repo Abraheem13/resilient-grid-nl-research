@@ -584,3 +584,94 @@ def test_online_arms_need_no_offline_state():
     ctx, _ = world()
     for aid in ["B2", "B3", "B5", "B6", "U1"]:
         make(aid, ctx).require_offline()
+
+
+# ----------------------------------------------------------------------------------------------- D-022 item 3
+
+def _rec_days(ctx, R, T=120):
+    days = []
+    for r in range(R):
+        g = np.random.default_rng(100 + r)
+        n = 2 * ctx.m
+        Z = 0.05 * g.standard_normal((T, n))
+        Ph = Z + 0.01 * g.standard_normal((T, n))
+        days.append(Recorded(kappa=0.05 * g.standard_normal((T, n)), resid=1e-4 * g.standard_normal((T, ctx.m)),
+                             p=np.abs(0.3 + 0.05 * g.standard_normal((T, ctx.m))),
+                             v=1 + 0.01 * g.standard_normal((T, ctx.m)), minute=np.arange(T) % 1440,
+                             S_phiz=Ph.T @ Z, S_zz=Z.T @ Z))
+    return days
+
+
+def test_oe_day_e_uses_recorded_day_e_mod_R():
+    from cvvbench.estimators.common import oe_days
+    ctx, _ = world()
+    R, E = 36, 80
+    days = _rec_days(ctx, R)
+    for e, (kap, nu, p, v, minute, ent) in enumerate(oe_days(ctx.bank, days, E, np.random.default_rng(0))):
+        d = days[e % R]
+        assert kap is d.kappa and p is d.p and v is d.v and minute is d.minute
+        res = nu - np.einsum("tij,tj->ti", ctx.bank.thetas[ent], d.kappa)     # bootstrap rows of THAT day only
+        dist = lambda D: np.abs(D.resid[None] - res[:, None]).max(2).min(1)    # noqa: E731
+        assert dist(d).max() < 1e-15
+        assert dist(days[(e + 1) % R]).max() > 1e-6                            # another day's residuals do not fit
+    assert e == E - 1
+
+
+def test_single_recorded_equals_one_day_list():
+    from cvvbench.estimators.common import oe_days
+    ctx, _ = world()
+    d = _rec_days(ctx, 1)[0]
+    a = list(oe_days(ctx.bank, d, 5, np.random.default_rng(3)))
+    b = list(oe_days(ctx.bank, [d], 5, np.random.default_rng(3)))
+    for x, y in zip(a, b):
+        for u, w in zip(x, y):
+            np.testing.assert_array_equal(u, w)
+
+
+def test_pooled_gamma0_pools_sums():
+    from cvvbench.estimators.common import pooled_gamma0
+    ctx, _ = world()
+    days = _rec_days(ctx, 4)
+    Sp = sum(d.S_phiz for d in days); Sz = sum(d.S_zz for d in days)
+    np.testing.assert_allclose(pooled_gamma0(days), Sp @ np.linalg.inv(Sz), rtol=1e-9, atol=1e-12)
+    per_day = np.mean([d.S_phiz @ np.linalg.inv(d.S_zz) for d in days], axis=0)
+    assert not np.allclose(pooled_gamma0(days), per_day, rtol=1e-6, atol=0)     # pooled, not averaged
+    G = np.random.default_rng(1).standard_normal((6, 6))                        # exact case: S_phiz = G S_zz
+    ex = [Recorded(**{**d.__dict__, "S_phiz": G @ d.S_zz}) for d in days]
+    np.testing.assert_allclose(pooled_gamma0(ex), G, rtol=1e-8, atol=1e-10)
+    with pytest.raises(ValueError):
+        pooled_gamma0([Recorded(**{**days[0].__dict__, "S_zz": None})])
+
+
+@pytest.mark.parametrize("aid", OFFLINE_ARMS)
+def test_offline_signature_covers_every_recorded_day(aid):
+    ctx, _ = world()
+    days = _rec_days(ctx, 36)
+    a = make(aid, ctx, offline=False)
+    a.offline_init(days, np.random.default_rng(11), E_off=2, N_pass=1)
+    sig = a.offline_sig
+    last = days[-1]
+    changed = days[:-1] + [Recorded(**{**last.__dict__, "resid": last.resid + 1e-12})]
+    full = a.offline_signature(days, E_off=2, N_pass=1)
+    assert a.offline_signature(changed, E_off=2, N_pass=1) != full          # a change in day 36 alone is seen
+    assert a.offline_signature(days[:-1], E_off=2, N_pass=1) != full        # a missing day is seen
+    a.require_offline(sig)
+    with pytest.raises(Exception):
+        a.require_offline(a.offline_signature(changed, E_off=2, N_pass=1))
+
+
+def test_rec_streams_differ_from_tuning_day0(monkeypatch):
+    """D-022 item 3: the REC recording streams are disjoint from TP-n day 0 (and from the timing draw)."""
+    from cvvbench.data import seeds
+    if "REC" not in seeds.CELL_ID:
+        pytest.skip("REC cell key not yet in seeds.CELL_ID (A8)")
+    monkeypatch.setattr(seeds, "root", lambda draw: 12345)                     # fixed test entropy, no prereg read
+    for feeder, tp in (("case33bw", "TP-1"), ("mvrural_x2", "TP-2")):
+        assert not np.array_equal(seeds.schedule_rng(feeder, "REC", 1000).random(64),
+                                  seeds.schedule_rng(feeder, tp, 1000).random(64))
+        for s in seeds.STREAM:
+            if s == "schedule":
+                continue
+            rec = seeds.stream_rng(feeder, "REC", 1000, 0, s, 0).random(64)
+            for cell, draw in ((tp, 1000), (tp, 1001), (tp, 1002), ("33-i", 0), ("33-i", seeds.TIMING_DRAW)):
+                assert not np.array_equal(rec, seeds.stream_rng(feeder, cell, draw, 0, s, 0).random(64))

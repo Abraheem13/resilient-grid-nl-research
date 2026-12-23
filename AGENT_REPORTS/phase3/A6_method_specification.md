@@ -143,7 +143,7 @@ The vertices sample only 3 operating points per topology (11 on the base topolog
 - S_zz,t = λ_Γ S_zz,t−1 + z_t z_tᵀ, and S_φz,t = λ_Γ S_φz,t−1 + φ_t z_tᵀ, with λ_Γ = 1 − 1/1440.
 - κ_t = Γ̂_{t−1} z_t ∈ ℝ^n (causal); ν_t = y_t.
 - Γ̂ is refreshed every 15 ticks. The pseudo-inverse uses relative tolerance 10⁻¹⁰, because Δp ≡ 0 at night.
-- Γ̂ is initialised from one nominal-loop day on the tuning seed (O = 1, base topology).
+- Γ̂ is initialised from the 36-day nominal-loop recording of `A6_tuning_schedules.md` §1.6, with Γ̂₀ = S_φz S_zz⁺ pooled over the 36 days (O = 1, base topology) [D-022 item 3].
 
 **State and cost:** 390 floats (Γ̂ 144, S_zz 78, S_φz 144, buffers 24); ≈ 640 mult-adds per tick.
 
@@ -200,13 +200,13 @@ All 8 features are standardised with offline mean and standard deviation.
 
 - **Episode:** E_off = 200 surrogate days. Each day is a sequence of segments with dwell U(2 h, 6 h). Each segment uses one configuration j drawn uniformly from the offline set (bank entries θ_j from the AC Jacobian).
 - **Stream:** ν_t = θ_j κ_t + e_t.
-  - κ_t is a recorded F_IV key sequence from one nominal-loop AC day on a tuning seed.
-  - e_t is a 60-min block bootstrap of recorded residuals ν − Θ₀κ on base-topology data.
-  - Features come from the recorded day. The fingerprint is computed from the surrogate stream.
+  - κ_t is a recorded F_IV key sequence from the 36-day nominal-loop recording of `A6_tuning_schedules.md` §1.6 [D-022 item 3]. OE surrogate day e (0…E_off − 1) uses recorded day e mod 36: its κ, p, v, minute and its residuals for the bootstrap.
+  - e_t is a 60-min block bootstrap of that recorded day's residuals ν − Θ₀κ on base-topology data.
+  - Features come from the recorded days (day e mod 36). The fingerprint is computed from the surrogate stream.
 - **No extra AC solves are used:** the offline-configuration count O is the same N_b.
 - **Uses:** NL level-3 initialisation, the B10 meta-training, the B9 prior data and the B4/N0 initialisation.
 - **Passes [D-020 item 8, replaces "N_pass = 3 for every learned arm"]:** exact accumulators (posterior precision, RLS or least-squares information, counts) are formed from **one** pass over the E_off recorded days; iterative updates (gradient, meta, BPTT steps, implicit or proximal fits) use **N_pass = 3** passes over the same days. Per-arm classification: `AGENT_REPORTS/phase4/A6_tuning_schedules.md` §4.
-- **Recording and re-runs [D-020 item 7]:** one B0 nominal-loop recording per feeder on the tuning seed, shared by every offline arm. Offline initialisation is re-run for every tuning trial and run once per (arm, feeder) for evaluation with the frozen hyper-parameters. A recording on the timing draw (2000) is for timing only.
+- **Recording and re-runs [D-020 item 7]:** one B0 nominal-loop recording per feeder (36 days on the dedicated `REC` stream, D-022 item 3), shared by every offline arm. Offline initialisation is re-run for every tuning trial and run once per (arm, feeder) for evaluation with the frozen hyper-parameters. A recording on the timing draw (2000) is for timing only.
 
 ### 3.6 Step-size normalisation [DECLARED]
 

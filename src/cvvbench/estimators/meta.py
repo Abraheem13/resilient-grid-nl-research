@@ -12,7 +12,7 @@ from __future__ import annotations
 import numpy as np
 
 from .arm import A6Arm
-from .common import KeyPipeline, KeyStatic, oe_passes, pack_sym, require_library, unpack_sym
+from .common import KeyPipeline, KeyStatic, as_days, oe_passes, pack_sym, require_library, unpack_sym
 from .keyed import oe_chunk_features
 
 
@@ -127,7 +127,7 @@ class B10(A6Arm):
         self.Bt[:, 0] = Vt[:self.d].reshape(self.d, self.m, self.n)
         raw, mu, sd, Ph = oe_chunk_features(self, rec, seed, E_off, self.Ck, self.T_h)
         self.kp = KeyPipeline(self.m, self.Theta0, self.ctx.S, KeyStatic(Ph, mu, sd), self.T_h)
-        eb = float(np.mean((rec.kappa ** 2).sum(1)))
+        eb = float(np.mean(np.concatenate([(d.kappa ** 2).sum(1) for d in as_days(rec)])))   # pooled over days
         mom, vel, it = np.zeros_like(self.Bt), np.zeros_like(self.Bt), 0
         for kap, nu, p, v, minute, _ in oe_passes(lib, rec, E_off, seed, N_pass):
             a, P = np.zeros(self.d), self.p0t / max(eb, 1e-300) * np.eye(self.d)

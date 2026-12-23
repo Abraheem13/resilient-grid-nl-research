@@ -209,38 +209,63 @@ class KeyPipeline:
 
 @dataclass(frozen=True)
 class Recorded:
-    """One recorded nominal-loop day (inputs to OE, §3.5). In Phase 4 the runner builds it from a tuning seed;
-    unit tests use synthetic arrays only (D-019 item 7)."""
+    """One recorded nominal-loop day (inputs to OE, §3.5). In Phase 4 the runner builds R = 36 of them on the
+    dedicated REC stream (D-022 item 3, A6_tuning_schedules.md §1.6); unit tests use synthetic arrays only
+    (D-019 item 7). S_phiz, S_zz: that day's IV sums sum(phi z^T), sum(z z^T), used for the pooled Gamma_0."""
     kappa: np.ndarray      # (T, n) F_IV key sequence
     resid: np.ndarray      # (T, m) residuals nu - Theta0 kappa on base-topology data
     p: np.ndarray          # (T, m) PV injection
     v: np.ndarray          # (T, m) DER voltages
     minute: np.ndarray     # (T,) minute of day
+    S_phiz: np.ndarray | None = None   # (n, n)
+    S_zz: np.ndarray | None = None     # (n, n)
 
 
-def oe_days(lib: Library, rec: Recorded, E_off: int, rng: np.random.Generator, block: int = 60,
+def as_days(rec) -> tuple:
+    """A recording as a tuple of `Recorded` days (a single `Recorded` is one day)."""
+    days = (rec,) if isinstance(rec, Recorded) else tuple(rec)
+    if not days or not all(isinstance(d, Recorded) for d in days):
+        raise TypeError("recording must be a Recorded or a non-empty sequence of Recorded")
+    return days
+
+
+def pooled_gamma0(rec, rtol: float = 1e-10) -> np.ndarray:
+    """Gamma_0 = S_phiz S_zz^+ with the sums POOLED over all recorded days (D-022 item 3), not an average of
+    per-day estimates. Same pseudo-inverse rule as F_IV."""
+    days = as_days(rec)
+    if any(d.S_phiz is None or d.S_zz is None for d in days):
+        raise ValueError("every recorded day needs S_phiz and S_zz for the pooled Gamma_0")
+    Sp = sum(np.asarray(d.S_phiz, float) for d in days)
+    Sz = sum(np.asarray(d.S_zz, float) for d in days)
+    return Sp @ np.linalg.pinv(Sz, rcond=rtol, hermitian=True)
+
+
+def oe_days(lib: Library, rec, E_off: int, rng: np.random.Generator, block: int = 60,
             dwell: tuple = (120, 360)):
-    """§3.5 offline episode generator: E_off surrogate days; segments of dwell U(2 h, 6 h), each with one library
-    entry j drawn uniformly; nu = theta_j kappa + e, e a `block`-tick block bootstrap of recorded residuals.
+    """§3.5 offline episode generator: E_off surrogate days; OE day e uses recorded day e mod R (D-022 item 3);
+    segments of dwell U(2 h, 6 h), each with one library entry j drawn uniformly; nu = theta_j kappa + e, e a
+    `block`-tick block bootstrap of that recorded day's residuals. `rec` is a list of `Recorded` (or one).
     Yields (kappa, nu, p, v, minute, entry) arrays of one day. No AC solve is used (O = N_b)."""
-    T = len(rec.kappa)
-    for _ in range(E_off):
+    days = as_days(rec)
+    for e_day in range(E_off):
+        r = days[e_day % len(days)]
+        T = len(r.kappa)
         ent = np.empty(T, int)
         t = 0
         while t < T:
             d = int(rng.integers(dwell[0], dwell[1] + 1))
             ent[t:t + d] = rng.integers(len(lib))
             t += d
-        e = np.empty_like(rec.resid)
+        e = np.empty_like(r.resid)
         for s in range(0, T, block):
             b = int(rng.integers(0, max(T - block, 0) + 1))
             L = min(block, T - s)
-            e[s:s + L] = rec.resid[b:b + L]
-        nu = np.einsum("tij,tj->ti", lib.thetas[ent], rec.kappa) + e
-        yield rec.kappa, nu, rec.p, rec.v, rec.minute, ent
+            e[s:s + L] = r.resid[b:b + L]
+        nu = np.einsum("tij,tj->ti", lib.thetas[ent], r.kappa) + e
+        yield r.kappa, nu, r.p, r.v, r.minute, ent
 
 
-def oe_passes(lib: Library, rec: Recorded, E_off: int, seed: int, N_pass: int):
+def oe_passes(lib: Library, rec, E_off: int, seed: int, N_pass: int):
     """N_pass passes over the SAME E_off surrogate days (each pass regenerates them from `seed`)."""
     for _ in range(N_pass):
         yield from oe_days(lib, rec, E_off, np.random.default_rng(seed))

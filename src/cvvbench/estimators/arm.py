@@ -115,12 +115,21 @@ class A6Arm(Estimator):
 
     # ---- offline-state validity (D-020 item 11, I-055)
     def offline_signature(self, rec, **kw) -> str:
-        """SHA-256 of the recording arrays, the arm's hyper-parameters and the offline settings (E_off, N_pass).
+        """SHA-256 over EVERY recorded day (all 36 in production, D-022 item 3: kappa, resid, p, v, minute and the IV
+        sums), the arm's hyper-parameters (arrays by their bytes) and the offline settings (E_off, N_pass, ...).
         The runner adds the draw class and records the value in the manifest."""
+        from .common import as_days
+        days = as_days(rec)
         h = hashlib.sha256(self.arm_id.encode())
-        for a in (rec.kappa, rec.resid, rec.p, rec.v, rec.minute):
-            h.update(np.ascontiguousarray(a).tobytes())
-        h.update(json.dumps({k: self.hp[k] for k in sorted(self.hp)}, sort_keys=True, default=str).encode())
+        h.update(len(days).to_bytes(4, "little"))
+        for d in days:
+            for a in (d.kappa, d.resid, d.p, d.v, d.minute, d.S_phiz, d.S_zz):
+                h.update(b"-" if a is None else np.ascontiguousarray(a, dtype=float).tobytes())
+        for k in sorted(self.hp):
+            v = self.hp[k]
+            h.update(k.encode())
+            h.update(np.ascontiguousarray(v, dtype=float).tobytes() if isinstance(v, np.ndarray)
+                     else json.dumps(v, default=str).encode())
         h.update(json.dumps(kw, sort_keys=True, default=str).encode())
         return h.hexdigest()
 

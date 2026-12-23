@@ -6,7 +6,7 @@
 | Date | 2026-12-22 |
 | Deliverable | Codeable definition of the TP-1/TP-2 tuning episodes, J_tune, the exclusions and the J_mix visits; exact-accumulator classification (D-020 item 8); measured CPU time of `offline_init` (I-059) |
 | Binding inputs | A1 v2.3 §A4.1, §A4.3, §A7 items 4–6, §A8.2; D-018; D-019 items 1, 5, 7; D-020; `src/cvvbench/data/seeds.py`, `schedules.py`; 366-day year (I-053) |
-| Status | **PROPOSED for FR ruling (D-020 item 6).** No tuning or evaluation draw was used. The only run was the `offline_init` timing on synthetic data (§3.1), which printed CPU seconds only. |
+| Status | **APPROVED WITH CHANGES by FR (D-022, `FR_ruling_tuning_schedules.md`, pending HOD); all D-022 text changes applied (items 2–8, marked [D-022 n]).** For the freeze manifest. No tuning or evaluation draw was used. The only run was the `offline_init` timing on synthetic data (§3.1), which printed CPU seconds only. |
 
 Notation: a tick is 1 min, a day is 1,440 ticks. `seeds.*` are functions of `src/cvvbench/data/seeds.py`; `_switching` and `_events` are functions of `schedules.py`. "s/init" is CPU seconds per `offline_init` call.
 
@@ -51,6 +51,7 @@ D-020 item 3 applies: an onset whose interval [t, t + max(W, D_r)) passes the ep
   - Evaluation has 12 events per year. Here every (iii) configuration of `case33bw` gets one tuning window per draw.
   - The (ii) share of days, 50 % / 47 %, is close to evaluation (33 % in 33-ii, 46 % in MV-mix).
   - Each (ii) configuration has a first entry and at least one repeat per draw, so memory arms are tuned with revisits.
+- **Sparse-density check (reported, never used for selection or comparators) [D-022 4]:** after tuning, the top 4 trials of every arm by J_tune are re-run on one 90-day episode per feeder (draw 1003, events at 12 per year, which gives 3; switching scaled), with the same J_tune formula. Reported: the rank correlation, and whether the selected trial stays first. It runs as secondary S-T (about 3 CPU-h), placed before S2 under the first-misfit rule.
 
 ### 1.4 J_tune (one number per trial; weights fixed before any run [D-020 6(e)])
 - **Per-window endpoint (D-019 item 1):** w = Σ_{t∈W}(c_t − c_t^orc) / J^nc_W, in %, with c^orc from U1 and J^nc_W from B_nc on the same draw and seed.
@@ -68,23 +69,24 @@ D-020 item 3 applies: an onset whose interval [t, t + max(W, D_r)) passes the ep
   - **The families get equal weight, not window-count weight.** One configuration serves every cell of the feeder, and window-count weighting would let the 15–16 background days dominate.
 - **Infeasible trial:** a KR-5 event or ESTIMATOR_FAIL in any draw sets J_tune = +∞.
 - **Selection:** the trial with the lowest J_tune; ties go to the lowest trial index.
-  - If every trial is infeasible, the arm is reported as "no feasible configuration" and FR rules. No trials are added.
+  - If every trial is infeasible, the arm's rows read 'no feasible configuration' in every cell. It is excluded from the comparator choice and counted as not beating its comparator. No ruling, and no added trials [D-022 8].
   - The arm is flagged "not converged" if the best index is ≥ 3T/4 (A6 C4).
 - **Comparator per cell (§A10.2 item 5):** the best non-oracle arm of the cell's arm set, ranked by that cell's own family mean on the tuning windows, averaged over the 3 draws. That is m̄_ii for 33-ii, m̄_iii for 33-iii, m̄_i for 33-i, and the equal-weight MV mean for MV-mix.
 - **Labels:** B8 is tuned at L = 30 min. B7 (L = 0) and B8 (L = ∞) reuse that configuration, because L is swept, not tuned.
 
 ### 1.5 Exclusions [D-020 6(d)]
 - **Mixture visits (§2) never occur** in tuning episodes, in OE or in the library.
-- **Hold-out configurations never occur.** G2-HO is not a cell, so the complete library is primary.
-  - If the frozen-seed G2-HO re-run (§A17) admits it before tuning, its 7 held-out configurations are removed from the `case33bw` tuning event set (21 events per draw, each once) and from that cell's library and OE.
-  - The matched-budget knobs then change (N_b 110 → 89), and that needs an FR ruling before tuning.
-- **Profile overlap (disclosure):** tuning and evaluation share the single real 2016 profile year. They are disjoint in schedule, OU, noise and dither streams, but not in the underlying load and PV shapes.
+- **Hold-out configurations never occur.** G2-HO is reported only (D-019); the library and tuning set are complete [D-022 7].
+- **Profile overlap (Limitations text) [D-022 5]:** "Tuning, offline recording and evaluation share the single 2016 profile year. Their streams are disjoint, but the load and PV shapes are not. The optimism this creates applies to every tuned arm, and is possibly larger for arms with more hyper-parameters." 
 
 ### 1.6 Step 0 of TP-1/TP-2 (after the freeze; D-020 item 7)
-- **Recording:** one B0 run (dither on, no learning) on draw 1000, seed 0, base topology forced, profile day s₁₀₀₀, 1 day. It yields `Recorded` (κ from F_IV, residuals ν − Θ₀κ, p, v, minute) and Γ̂₀ = S_φz S_zz⁺ at the day's end. One recording per feeder is shared by every offline arm and trial.
+- **Recording [D-022 3]:** B0 (dither on, no learning), base topology forced, seed 0, on the dedicated recording key `cell = "REC"` (new `CELL_ID`, draw 1000; tuning draw class, so it is refused before the freeze). It covers 36 profile days, r = 0…35, at day 10r + rng.integers(0, 10) from `schedule_rng(feeder, "REC", 1000)`. Its load, PV, noise and dither streams are keyed by `REC` and are disjoint from every TP, evaluation, timing and audit stream. The result is `Recorded` per day plus Γ̂₀ = S_φz S_zz⁺ pooled over the 36 days. OE surrogate day e (0…E_off − 1) uses recorded day e mod 36.
+  - *Code (A6):* `common.oe_days` takes a list of `Recorded`; day e uses `days[e % R]` (κ, p, v, minute and that day's residuals for the bootstrap). `Recorded` carries the day's IV sums `S_phiz`, `S_zz`; `common.pooled_gamma0(days)` returns (Σ S_φz)(Σ S_zz)⁺ (sums pooled, not an average of per-day estimates), which the runner passes as `hp["gamma0"]`. B10's e_κ normaliser is pooled over all days.
+  - *Owner of the REC key, its streams and the recording run:* A8 (`seeds.py`, runner).
+  - *Cost:* about 20 CPU-s per feeder for the recording; E_off and N_pass are unchanged, so §3.1 is unchanged.
 - **B3 a_x calibration:** the rule is in A6 §4.4, as amended by D-020 (FR's "§4.3" refers to B3's section, which is §4.4 in the spec). It runs per B3 trial on draw 1000 and reads only RMS(ξ).
 - **Offline initialisation:** re-run for every tuning trial with that trial's hyper-parameters and the arm's OE seed. For evaluation it runs once per (arm, feeder) with the frozen hyper-parameters and is stored as checkpointed state.
-- **Validity check (D-020 item 11):** the runner calls `est.require_offline(expected)` before tick 0. `offline_sig` is a SHA-256 of the recording, the hyper-parameters and (E_off, N_pass). The runner adds the draw class and writes the hash to the manifest.
+- **Validity check (D-020 item 11):** the runner calls `est.require_offline(expected)` before tick 0. `offline_sig` is a SHA-256 over **every** recorded day (all 36: κ, residuals, p, v, minute, S_φz, S_zz, and the day count), the hyper-parameters (arrays by their bytes, so Γ̂₀ is covered) and (E_off, N_pass, …). The runner adds the draw class and writes the hash to the manifest.
 
 ## 2. Mixture visits and J_mix (33-i only; A6 §7, A1 §A4.1)
 - **Regimes:** the 8 family-(i) k-means centroids (A7 §3.3). Each is a (load, PV) multiplier pair: total load / peak load, and PV / rated.
@@ -94,7 +96,7 @@ D-020 item 3 applies: an onset whose interval [t, t + max(W, D_r)) passes the ep
   2. start minute t₀ = rng.integers(540, 781), i.e. 09:00–13:00;
   3. (r₁, r₂) = rng.choice(8, 2, replace=False);
   4. u = rng.uniform(0.25, 0.75).
-- **Length and redraw:** each visit lasts 4 h (240 ticks). Steps 1–4 are redrawn if the segment's mean PV multiplier is < 0.05, or if any rescaled tick has a PV multiplier > 1.
+- **Length and redraw:** each visit lasts 4 h (240 ticks). Steps 1–4 are redrawn if the segment's mean PV multiplier is < 0.05, or if any rescaled tick has a PV multiplier > 1. After 100 redraws a block has no visit; this is logged. The 33-i masks follow the visits actually drawn [D-022 2].
 - **Rescaling:**
   - The target is (L*, P*) = u·centroid(r₁) + (1 − u)·centroid(r₂).
   - Over the visit, every bus load (P and Q, constant power factor) is multiplied by L*/mean(load multiplier), and the PV shape by P*/mean(PV multiplier), both over the segment.
@@ -175,10 +177,8 @@ D-020 item 3 applies: an onset whose interval [t, t + max(W, D_r)) passes the ep
 **Budget effect [ANALYSIS]:**
 - Measured offline initialisation adds **+8.0 CPU-h (central) / +9.0 (conservative)**, plus ≤ 0.9 for Step 0 and evaluation initialisation.
 - On FR's post-D-020 figure (about 131 / 139 median), that gives about **140 / 149**. This is below 150, with almost no margin on the conservative branch.
-- **Possible double count or gap, which FR or A8 should check:**
-  - My closed-loop TP-1 total at 32 trials for every arm is 10.5. That matches A1 §A6.2's 10.4 "(32 trials)".
-  - The 64-trial parity for N0–N3 (D-019 item 5) adds **+3.9 CPU-h**.
-  - If FR's 124 / 132 baseline was built on the 32-trial row, the totals are about **144 / 153**, and the conservative branch exceeds 150. D-019's ladder then applies, with no trial cut allowed.
+- **Resolved by FR [D-022 6]:** the 64-trial parity is already in D-019's 124 / 132 ("+3 / +3.5"), so the core is **about 140 / 149 CPU-h**. The D-019 ladder stands; on a small overrun, step (iii) (MV-mix to 6 months, about −9 CPU-h) acts first.
+- A1 §A6.3 step 1 (text by FR): "C includes the measured `offline_init`, Step 0 and D4 costs, all timed by the median of 3 runs on the production host; container figures are priors only." The §3.1 figures are therefore priors and are re-timed on the production host at the checkpoint.
 
 ## 4. Exact accumulators versus iterative components (D-020 item 8)
 
@@ -212,25 +212,29 @@ The numbers R-2 and R-5 were never assigned in the wave-1 report: the list skips
   - `needs_offline`, `offline_signature`, `require_offline` and `OfflineStateError` are added.
   - `_log*` state keys are not counted as memory (S unchanged: B3 S = 274).
 - `estimators/meta.py` and `estimators/nl.py`: `offline_init` records `offline_sig`.
-- `tests/test_estimators_a6.py`: 15 new tests (D-020 items 8, 9, 11). - **Test results:**
-  - The A6, metamorphic and contract test files: **103 passed**.
-  - The full fast suite: **199 passed and 2 failed**. The failures were `test_golden[…/U2]`, while `tests/golden/timing_draw2000.json` was being rewritten during the run (another agent, apparently I-058).
-  - Re-run alone, `tests/test_golden.py` gives 10 passed. U2 does not use any file I changed.
+- **D-022 item 3 (A6 code):** `estimators/common.py` gains `as_days`, `pooled_gamma0` and the `S_phiz`/`S_zz` fields of `Recorded`, and `oe_days`/`oe_passes` take a list of days (day e uses e mod R). A single `Recorded` still works as a one-day list, with identical output. `meta.py` pools e_κ over the days. `arm.offline_signature` hashes every day.
+- `tests/test_estimators_a6.py` has 15 tests for D-020 items 8, 9 and 11, plus the D-022 tests:
+  - `test_oe_day_e_uses_recorded_day_e_mod_R` (R = 36, E = 80; κ, p, v, minute and the residual rows come from day e mod 36 only);
+  - `test_single_recorded_equals_one_day_list`;
+  - `test_pooled_gamma0_pools_sums`;
+  - `test_offline_signature_covers_every_recorded_day` (for each of the 7 offline arms, a change in day 36 alone, or a missing day, changes the hash);
+  - `test_rec_streams_differ_from_tuning_day0` (REC versus TP-n draws 1000–1002 day 0, 33-i and the timing draw; it skips until A8 adds the key).
+- **Test results (2026-12-23):** the full fast suite gives **257 passed, 1 skipped** (the REC test). The earlier U2 golden failures came from a concurrent rewrite of the golden file and do not recur.
 - **Runner side (A8):**
   - Call `require_offline` before tick 0.
   - Apply ξ from `B3.excitation()` as q = q_c + ξ, in place of the dither, and re-apply `B3.scale_to_box(ξ, a_d·Q_max(t))` at the application tick.
   - Use the (1 − a_d) box for B3.
 
 ## Issues identified
-- **A6-T1 (Major, budget, I-059):** offline initialisation in tuning was unbudgeted. Measured, it adds +8.0 / +9.0 CPU-h. Depending on whether the 64-trial parity is already in FR's baseline, the core lands at about 140 / 149 or 144 / 153 (§3.2).
+- **A6-T1 (Major, budget, I-059):** offline initialisation in tuning was unbudgeted. Measured (container prior), it adds +8.0 / +9.0 CPU-h; FR confirms the core at about 140 / 149 (D-022 item 6). Conservative margin to 150 is about 1 CPU-h; it must be re-timed on the production host.
 - **A6-T2 (Minor):** J_mix needs changes to the 33-i exogenous generation and to the 33-i J_exc/J_ss masks (A8 `schedules.py`/`exo.py`; A5 metrics).
 - **A6-T3 (Minor):** new seed-tree keys (Sobol 300 + arm, OE 200 + arm) must be added to `seeds.py` and frozen with it (A8).
-- **A6-T4 (Minor, item 11):** `require_offline` is **not** called inside `step()`, because the orchestrator's `tests/test_metamorphic_nl.py` steps offline arms without `offline_init`. The arm-level guard is the runner's call. If FR wants `step()` itself to raise, that test needs an `offline_init` call (orchestrator's file).
+- **A6-T4 (Minor, item 11; accepted by D-022 9):** `require_offline` is called by the runner, not inside `step()`. A **runner** test must show that a missing initialisation raises (A8).
+- **A6-T6 (Minor, D-022 3):** the REC cell key, its streams and the 36-day recording run are A8's. The test `test_rec_streams_differ_from_tuning_day0` is in place and **skips** until `"REC"` is in `seeds.CELL_ID`.
 - **A6-T5 (Note):** FR's "A6 §4.3" for B3 is §4.4 in the specification. The rule was written there.
 
 ## Open questions
-1. FR: should J_tune use equal-family weighting (§1.4), or window-count weighting?
-2. FR: is the mixture design (52 visits, 4 h, 09:00–13:00) and the J_exc mask (§2) acceptable?
+None. The two earlier questions were settled by D-022 items 1 and 2.
 
 ## What I could not do
 - No tuning, recording or calibration was run (hard limit). B3 calibration and Step 0 costs are estimates from A8's per-day costs.
@@ -239,4 +243,4 @@ The numbers R-2 and R-5 were never assigned in the wave-1 report: the list skips
 - The family-(i) centroids were not re-read; they are A7's frozen values.
 
 ## Sources consulted
-D-020 (`phase4/FR_spec_rulings_D020.md`); `_prompts/2026-12-22_phase4_wave2.md`; A1 v2.3 §A4, §A6.2, §A7, §A8; `src/cvvbench/data/seeds.py`, `schedules.py`; A8 `pilot_code/a8p3_v2/budget_v4.txt`; A6 specification and wave-1 report. No external references were used.
+D-022 (`phase4/FR_ruling_tuning_schedules.md`); D-020 (`phase4/FR_spec_rulings_D020.md`); `_prompts/2026-12-22_phase4_wave2.md`; A1 v2.3 §A4, §A6.2, §A7, §A8; `src/cvvbench/data/seeds.py`, `schedules.py`; A8 `pilot_code/a8p3_v2/budget_v4.txt`; A6 specification and wave-1 report. No external references were used.
