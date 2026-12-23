@@ -36,7 +36,7 @@ Notation: a tick is 1 min, a day is 1,440 ticks. `seeds.*` are functions of `src
 The schedule stream is used in this order:
 1. s;
 2. switching, by `_switching` with `n_days = 30`;
-3. events, by `_events` with `allowed_days` = the non-switch days, with the configuration rule replaced as below.
+3. events, by `_events` with `allowed_days` = the non-switch days: onsets first; then one permutation draw, assigned in time order (§7 RL-14).
 
 D-020 item 3 applies: an onset whose interval [t, t + max(W, D_r)) passes the episode end is redrawn.
 
@@ -82,6 +82,7 @@ D-020 item 3 applies: an onset whose interval [t, t + max(W, D_r)) passes the ep
 ### 1.6 Step 0 of TP-1/TP-2 (after the freeze; D-020 item 7)
 - **Recording [D-022 3]:** B0 (dither on, no learning), base topology forced, seed 0, on the dedicated recording key `cell = "REC"` (new `CELL_ID`, draw 1000; tuning draw class, so it is refused before the freeze). It covers 36 profile days, r = 0…35, at day 10r + rng.integers(0, 10) from `schedule_rng(feeder, "REC", 1000)`. Its load, PV, noise and dither streams are keyed by `REC` and are disjoint from every TP, evaluation, timing and audit stream. The result is `Recorded` per day plus Γ̂₀ = S_φz S_zz⁺ pooled over the 36 days. OE surrogate day e (0…E_off − 1) uses recorded day e mod 36.
   - *Code (A6):* `common.oe_days` takes a list of `Recorded`; day e uses `days[e % R]` (κ, p, v, minute and that day's residuals for the bootstrap). `Recorded` carries the day's IV sums `S_phiz`, `S_zz`; `common.pooled_gamma0(days)` returns (Σ S_φz)(Σ S_zz)⁺ (sums pooled, not an average of per-day estimates), which the runner passes as `hp["gamma0"]`. B10's e_κ normaliser is pooled over all days.
+  - *Recorded κ of day r (§7 RL-9):* a fresh F_IV started at the pooled Γ̂₀, run over day r.
   - *Owner of the REC key, its streams and the recording run:* A8 (`seeds.py`, runner).
   - *Cost:* about 20 CPU-s per feeder for the recording; E_off and N_pass are unchanged, so §3.1 is unchanged.
 - **B3 a_x calibration:** the rule is in A6 §4.4, as amended by D-020 (FR's "§4.3" refers to B3's section, which is §4.4 in the spec). It runs per B3 trial on draw 1000 and reads only RMS(ξ).
@@ -89,7 +90,7 @@ D-020 item 3 applies: an onset whose interval [t, t + max(W, D_r)) passes the ep
 - **Validity check (D-020 item 11):** the runner calls `est.require_offline(expected)` before tick 0. `offline_sig` is a SHA-256 over **every** recorded day (all 36: κ, residuals, p, v, minute, S_φz, S_zz, and the day count), the hyper-parameters (arrays by their bytes, so Γ̂₀ is covered) and (E_off, N_pass, …). The runner adds the draw class and writes the hash to the manifest.
 
 ## 2. Mixture visits and J_mix (33-i only; A6 §7, A1 §A4.1)
-- **Regimes:** the 8 family-(i) k-means centroids (A7 §3.3). Each is a (load, PV) multiplier pair: total load / peak load, and PV / rated.
+- **Regimes:** the 8 family-(i) k-means centroids (A7 §3.3). Each is a (load, PV) multiplier pair under the multiplier function of §7 RL-3: Σ load / annual peak of aggregate profile load, and Σ PV / annual peak of aggregate PV. (This corrects "PV / rated". The rescaling ratios P*/mean(PV multiplier) only need one consistent function.)
 - **Count and timing:** **52 visits per 33-i draw-year**, one per 7-day block b = 0…51 (days 7b…7b + 6; days 364–365 have none).
 - **Draws per block**, all from the 33-i schedule stream `seeds.schedule_rng("case33bw", "33-i", draw)`, which `schedules.py` does not otherwise use, in this order:
   1. day d = 7b + rng.integers(0, 7);
@@ -225,6 +226,32 @@ The numbers R-2 and R-5 were never assigned in the wave-1 report: the list skips
   - Apply ξ from `B3.excitation()` as q = q_c + ξ, in place of the dither, and re-apply `B3.scale_to_box(ξ, a_d·Q_max(t))` at the application tick.
   - Use the (1 − a_d) box for B3.
 
+## 7. Answers to A8's readings (wave 3; `A8_wave2_report.md` §6, §9)
+
+| ID | Verdict | Settled text (clause) |
+|---|---|---|
+| **RL-1** | **Accepted** | MV-rural library = A7's 97-entry q = 0 bank, **one entry per configuration at the annual-mean snapshot**: base + 7 (ii) + 89 (iii) = 97. This is A1 v2.3 §A7, "Library and budget knobs" (A6 Gate 3 C2, D-019). The `case33bw` rule (10 + 1 + 3 per configuration) is **not** carried over; it would give 299 and change every MV knob. The 89 (iii) entries include the 2 out-of-hull configurations (lines 77, 78). They are library entries only and never occur as events (R5). This was frozen as given, and I do not propose removing them (that would make 95, a re-ruling). |
+| **RL-3** | **Accepted; my §2 corrected** | The multiplier of a tick is m(t) = (Σ_bus P_load(t) / max over the profile year of the aggregate profile load, Σ_DER P_PV(t) / max over the profile year of aggregate profile PV). It is taken at the tick, after OU variability, the PV clip and the reconnect rule. A library entry uses the same function at its snapshot. U1 picks, within the true configuration, the entry nearest in m (Euclidean, unweighted; `U1` code unchanged). The J_mix centroids and rescaling (§2) use the same function. |
+| **RL-5** | **Superseded by D-022 item 3, with a correction** | IR-2's "from the same day" is replaced by: **Γ̂₀ = pooled_gamma0 over the 36 REC days**, and A6 does not derive it inside `offline_init`. **Correction:** spec §3.1 (line 146, "Γ̂ is initialised from the 36-day recording", O = 1) applies to **every arm with an F_IV front-end**, not only the offline arms. A8's `make_offline_state` passes it to B4, B9, B10 and N0–N3. The runner must also pass `hp["gamma0"]` = the same pooled Γ̂₀ to **B5, B6, B7, B8 and U1** in tuning and evaluation. Otherwise they start at Γ = I, which is an unequal start. B2 and B3 have no F_IV. |
+| **RL-9** | **Accepted as the definition** | Recording pass 1 forms each day's S_φz, S_zz. These come from the B0 loop, so they do not depend on Γ. Pass 2 forms each recorded day's κ with a **fresh F_IV per day, started at the pooled Γ̂₀** and run with its normal forgetting and 15-tick refresh. This is the same start every run's F_IV gets at t = 0. Using all 36 days in Γ̂₀ before day r's κ is allowed, because the recording is offline. Text for §1.6: "Recorded κ of day r: a fresh F_IV started at the pooled Γ̂₀, run over day r." |
+| **RL-12** | **Accepted** | An offline state's `_rng*` keys are never loaded into a run. Online arm-internal randomness always comes from `arm_rng(feeder, cell, draw, seed, arm)` of that run (CRN, A1 §A8.2). OE randomness, including the k-means seeding, comes only from the OE seed (§1.1). Today no offline arm keeps an arm-internal generator; only B3 has `uses_rng`. The rule therefore matters only if one is added. |
+| **RL-14** | **Accepted, exact position** | In a TP episode, after the n_ev-th accepted onset, the schedule stream makes **one** call, `rng.permutation(len(admissible))`. The event that is i-th in time order gets configuration `perm[i]`. That is all 28 on `case33bw`, and the first 32 of 87 on MV. The onset loop draws no per-event configuration. This matches `schedules._events(event_cfg_rule="permutation")`. Text for §1.3: "(3) events: onsets first; then one permutation draw, assigned in time order." |
+
+**Library size behind every budget table (RL-1):**
+
+| Table | `case33bw` | MV-rural |
+|---|---|---|
+| A6 spec §6.2 budget table | 110 | — |
+| `phase3/pilot_code/a6g3/budget_mv.log` | — | **97** (primary rows); 95 rows are an alternative only |
+| `protocol/budget.py` `KNOBS`, `configs/methods/arms.yaml`, A1 v2.3 §A7 knobs | 110 | 97 |
+| §3.1 `offline_init` timing (synthetic library of that size) | 110 | 97 |
+| A8 `budget_v4` CPU-h (B5–B8 bank scoring scales with N_b) | not recorded in the log | not recorded in the log; A8 builds and asserts 97, so A8 should confirm 97 was timed |
+
+No table assumes 299. The budget therefore stands as long as A8 confirms that the MV timings used the 97-entry bank.
+
+- **Code:** no change. No reading showed an error in A6 code.
+- **Runner (A8):** the RL-5 correction is a runner change.
+
 ## Issues identified
 - **A6-T1 (Major, budget, I-059):** offline initialisation in tuning was unbudgeted. Measured (container prior), it adds +8.0 / +9.0 CPU-h; FR confirms the core at about 140 / 149 (D-022 item 6). Conservative margin to 150 is about 1 CPU-h; it must be re-timed on the production host.
 - **A6-T2 (Minor):** J_mix needs changes to the 33-i exogenous generation and to the 33-i J_exc/J_ss masks (A8 `schedules.py`/`exo.py`; A5 metrics).
@@ -234,7 +261,9 @@ The numbers R-2 and R-5 were never assigned in the wave-1 report: the list skips
 - **A6-T5 (Note):** FR's "A6 §4.3" for B3 is §4.4 in the specification. The rule was written there.
 
 ## Open questions
-None. The two earlier questions were settled by D-022 items 1 and 2.
+- A8: confirm that the MV timings in `budget_v4` used the 97-entry bank (§7, RL-1).
+- A8: pass the pooled Γ̂₀ to B5–B8 and U1 (§7, RL-5).
+Otherwise none. The two earlier questions were settled by D-022 items 1 and 2.
 
 ## What I could not do
 - No tuning, recording or calibration was run (hard limit). B3 calibration and Step 0 costs are estimates from A8's per-day costs.
