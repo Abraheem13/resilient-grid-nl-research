@@ -71,8 +71,11 @@ class B3(A6Arm):
     """§4.4 Amuda-style RLS on (y, phi) (no instrument) with excitation built into the regulator.
     Excitation: exact windowed Gram G_t of the applied Delta q over W_pe ticks (ring buffer, R-9); if
     lambda_min(G_t) < gamma_pe W_pe (a_d Qbar)^2, xi_t = s_t a_x Qbar u_min with s_t = +-1 from the arm's stream.
-    `excitation()` returns xi_t for the runner to add inside the next OFO step (interface request IR-1).
-    a_x must be calibrated so that RMS(xi) = a_d Qbar/sqrt(3) (R-10: not possible before the freeze)."""
+    D-020 item 9: xi_t enters at the DITHER'S POSITION, q = q_c + xi_t, and is never fed back into the q_c
+    recursion; q_c lives in the same (1 - a_d) Q_max box as every dithered arm. a_x <= a_d is a hard cap. If any
+    |xi_i| > a_d Q_max,i(t), xi is scaled UNIFORMLY (direction kept, never clipped element-wise) and the scaling is
+    counted (`_log_n_scaled`). `excitation()` returns xi_t for the runner (IR-1); the runner re-applies
+    `scale_to_box` with Q_max at the application tick. a_x is calibrated by the rule in A6 §4.3 (D-020 item 7)."""
     arm_id = "B3"
     uses_fiv = False
     uses_rng = True
@@ -85,8 +88,9 @@ class B3(A6Arm):
         self.p0t = float(self.hp.get("p0_tilde", 100.0))
         self.gpe = float(self.hp.get("gamma_pe", 0.2))
         self.W = int(self.hp.get("W_pe", 15))
-        self.ax = float(self.hp.get("a_x", ctx.a_d if ctx.a_d > 0 else 0.1))
         self.ad = float(self.hp.get("a_d_ref", ctx.a_d if ctx.a_d > 0 else 0.1))
+        self.ax = min(float(self.hp.get("a_x", self.ad)), self.ad)      # hard cap a_x <= a_d (D-020 item 9)
+        self.n_scaled = 0
         self.theta = self.Theta0.copy()
         self.P = np.zeros((self.n, self.n))
         self.buf = np.zeros((self.W, self.m))
@@ -116,22 +120,38 @@ class B3(A6Arm):
         w, V = np.linalg.eigh(G)
         if self.nbuf == self.W and w[0] < self.gpe * self.W * (self.ad * Qb) ** 2:
             s = 1.0 if self.rng.random() < 0.5 else -1.0
-            self.xi = s * self.ax * Qb * V[:, 0]
+            xi, scaled = self.scale_to_box(s * self.ax * Qb * V[:, 0], self.ad * np.asarray(obs.qmax, float))
+            self.xi = xi
+            self.n_scaled += int(scaled)
         else:
             self.xi = np.zeros(self.m)
+
+    @staticmethod
+    def scale_to_box(xi: np.ndarray, cap: np.ndarray) -> tuple:
+        """Uniform scaling of xi into |xi_i| <= cap_i (direction kept). Returns (xi, scaled?)."""
+        xi = np.asarray(xi, float)
+        cap = np.asarray(cap, float)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            r = np.where(cap > 0, np.abs(xi) / np.where(cap > 0, cap, 1.0), np.where(xi != 0, np.inf, 0.0))
+        rmax = float(r.max()) if r.size else 0.0
+        if rmax <= 1.0:
+            return xi.copy(), False
+        return (xi / rmax if np.isfinite(rmax) else np.zeros_like(xi)), True
 
     def excitation(self) -> np.ndarray:
         return self.xi.copy()
 
     def _arm_state(self):
         return {"theta": self.theta.copy(), "Pp": pack_sym(self.P), "buf": self.buf.copy(), "ptr": int(self.ptr),
-                "nbuf": int(self.nbuf), "xi": self.xi.copy(), "started": int(self.started)}
+                "nbuf": int(self.nbuf), "xi": self.xi.copy(), "started": int(self.started),
+                "_log_n_scaled": int(self.n_scaled)}
 
     def _arm_load(self, s):
         self.theta = np.array(s["theta"], float)
         self.P = unpack_sym(np.asarray(s["Pp"], float), self.n)
         self.buf, self.ptr, self.nbuf = np.array(s["buf"], float), int(s["ptr"]), int(s["nbuf"])
         self.xi, self.started = np.array(s["xi"], float), int(s["started"])
+        self.n_scaled = int(s.get("_log_n_scaled", 0))
 
     def budget(self):
         from ..protocol.budget import declared
@@ -166,6 +186,7 @@ class B4(A6Arm):
     Initial point: pooled offline LS over OE (offline_init), else Theta0."""
     arm_id = "B4"
     uses_library = True
+    needs_offline = True
     learned_keys = ("th_f", "P_f", "th_s", "P_s", "a")
 
     def __init__(self, hp, ctx, rng):
@@ -185,12 +206,14 @@ class B4(A6Arm):
         seed = int(rng.integers(2 ** 62))
         Skk = 1e-12 * np.eye(self.n)
         Cnk = np.zeros((self.m, self.n))
-        for kap, nu, *_ in oe_passes(self.ctx.bank, rec, E_off, seed, N_pass):   # pooled LS: passes repeat the same days
+        # pooled LS is an exact accumulator: one pass over the E_off days (D-020 item 8); N_pass is not used here
+        for kap, nu, *_ in oe_passes(self.ctx.bank, rec, E_off, seed, 1):
             Skk += kap.T @ kap
             Cnk += nu.T @ kap
         th = np.linalg.solve(Skk.T, Cnk.T).T
         self.f.theta, self.s.theta = th.copy(), th.copy()
         self.out = th[:, :self.m].copy()
+        self._mark_offline(rec, E_off=E_off, N_pass=1)
 
     def _core(self, obs, priv, kappa, nu):
         if not self.started:

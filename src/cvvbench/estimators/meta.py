@@ -67,6 +67,7 @@ def window_forward_backward(Bt, a0, P0, kap, nu0, hs, lam, want_grad=True):
 class B10(A6Arm):
     arm_id = "B10"
     uses_library = True
+    needs_offline = True
     learned_keys = ("a", "Pp")
 
     def __init__(self, hp, ctx, rng):
@@ -146,6 +147,7 @@ class B10(A6Arm):
                 self.Bt -= lr * (mom / (1 - 0.9 ** it)) / (np.sqrt(vel / (1 - 0.999 ** it)) + 1e-8)
                 a, P = self._advance(a, P, kap[sl], nu0[sl], hs[sl])
         self._refresh_Bh()
+        self._mark_offline(rec, E_off=E_off, N_pass=N_pass, window=window, lr=lr)
 
     def _advance(self, a, P, kap, nu0, hs):
         for t in range(len(kap)):

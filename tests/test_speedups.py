@@ -23,10 +23,10 @@ class B0Projected(B0):
 
 def test_cut2_b0_projection_skip_is_exact(monkeypatch):
     ref = run(RunSpec("case33bw", "33-ii", D, 0, "B0", days=1))
-    orig = run_one._estimator
-    monkeypatch.setattr(run_one, "_estimator", lambda spec, ctx, rng: B0Projected(spec.hp, ctx, rng))
+    reg = dict(run_one._registry(), B0=B0Projected)
+    monkeypatch.setattr(run_one, "_registry", lambda: reg)
     forced = run(RunSpec("case33bw", "33-ii", D, 0, "B0", days=1))
-    monkeypatch.setattr(run_one, "_estimator", orig)
+    monkeypatch.undo()
     assert forced["projection"]["calls"] == 1440 and ref["projection"]["calls"] == 0
     assert forced["traj_sha256"] == ref["traj_sha256"]
     print(f"cut 2: B0 with projection {forced['cpu_parts_s']['proj']:.3f} s/day of projection CPU, skipped: 0 calls, same hash")

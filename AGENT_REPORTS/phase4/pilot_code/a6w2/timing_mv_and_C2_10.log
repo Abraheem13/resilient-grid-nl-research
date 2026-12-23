@@ -1,0 +1,6 @@
+mvrural_x2 B4 C2=15 E_off=200 cpu_s 0.0 0.1 0.0 median 0.0
+mvrural_x2 N3 C2=15 E_off=200 cpu_s 73.1 83.5 98.4 median 83.5
+case33bw N0 C2=10 E_off=200 cpu_s 16.5 16.1 16.3 median 16.3
+case33bw N1 C2=10 E_off=200 cpu_s 91.9 110.1 118.3 median 110.1
+case33bw N2 C2=10 E_off=200 cpu_s 37.0 36.8 35.7 median 36.8
+case33bw N3 C2=10 E_off=200 cpu_s 130.4 101.0 134.2 median 130.4

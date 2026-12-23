@@ -7,15 +7,23 @@ import sys
 import cvvbench  # noqa: F401
 from cvvbench.runner.run_one import RunSpec, run
 
-CASES = [("case33bw", "33-ii", "B0", {}), ("case33bw", "33-ii", "U2", {}), ("case33bw", "33-iii", "B0", {}),
-         ("mvrural_x2", "MV-mix", "B0", {}), ("mvrural_x2", "MV-mix", "U2", {"refresh": 15})]
+# (feeder, cell, arm, hp, first_day): day 0 of each cell, plus the first day with a switch (33-ii day 3; MV-mix day 1
+# carries a switch) and B1/B_nc on the 33-iii day-0 events (reconnect rule, D-020 item 2). 366-day year (I-058).
+CASES = [("case33bw", "33-ii", "B0", {}, 0), ("case33bw", "33-ii", "U2", {}, 0), ("case33bw", "33-iii", "B0", {}, 0),
+         ("mvrural_x2", "MV-mix", "B0", {}, 0), ("mvrural_x2", "MV-mix", "U2", {"refresh": 15}, 0),
+         ("case33bw", "33-ii", "B0", {}, 3), ("case33bw", "33-iii", "B1", {}, 0), ("case33bw", "33-iii", "B_nc", {}, 0),
+         ("case33bw", "33-i", "U2", {}, 0), ("mvrural_x2", "MV-mix", "B0", {}, 1)]
+
+
+def key(f, c, a, d):
+    return f"{f}/{c}/{a}" + (f"/day{d}" if d else "")
 
 
 def compute():
     out = {}
-    for f, c, a, hp in CASES:
-        r = run(RunSpec(f, c, 2000, 0, a, days=1, hp=hp))
-        out[f"{f}/{c}/{a}"] = dict(spec=r["spec"], traj_sha256=r["traj_sha256"], status=r["status"])
+    for f, c, a, hp, d in CASES:
+        r = run(RunSpec(f, c, 2000, 0, a, days=d + 1, hp=hp), first_day=d)
+        out[key(f, c, a, d)] = dict(spec=r["spec"], first_day=d, traj_sha256=r["traj_sha256"], status=r["status"])
     return out
 
 

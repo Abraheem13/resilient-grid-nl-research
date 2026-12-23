@@ -42,3 +42,22 @@ def event_admissible(feeder: str) -> list[Config]:
     d = load_decl(feeder)
     excl = {(tuple(e["open_lines"]), tuple(tuple(c) for c in e["close"])) for e in d.get("events_exclude", [])}
     return [c for c in load(feeder) if c.family == "iii" and c.key not in excl]
+
+
+def restored_ders(F, cfg: Config) -> tuple:
+    """DER indices (controller order) on buses re-energised by the restoration switching of a family-(iii)
+    configuration: the buses cut off from the slack when the faulted line(s) open in the base topology, before the
+    tie closes. Port of A5's G2 rule (a5p3/code/run_g2b.py line 9, `island_inv`: DERs downstream of the faulted line
+    in the base tree), written for any radial feeder (D-020 item 2)."""
+    if cfg.family != "iii":
+        return ()
+    import networkx as nx
+    import pandapower.topology as top
+    net = F.apply_config(None)
+    for ln in cfg.spec["open_lines"]:
+        net.line.at[ln, "in_service"] = False
+    g = top.create_nxgraph(net, respect_switches=True, include_trafos=True, multi=False)
+    live = set()
+    for b in net.ext_grid.bus.values:
+        live |= nx.node_connected_component(g, int(b))
+    return tuple(i for i, b in enumerate(F.der_buses) if int(b) not in live)

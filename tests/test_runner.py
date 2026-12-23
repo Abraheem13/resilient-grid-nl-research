@@ -67,7 +67,8 @@ def test_d018_box_invariants_and_box_change_flag():
     assert np.all(np.abs(T["q"]) <= T["qmax"] + 1e-15)                          # never clips
     assert np.all(np.abs(T["q_c"]) <= 0.9 * T["qmax"] + 1e-15)                  # set-point box (1 - a_d) Q_max
     assert np.allclose(T["q"] - T["q_c"], T["d"], atol=1e-15) and np.all(np.abs(T["d"]) <= 0.1 * T["qmax"] + 1e-15)
-    print(f"U2 1 d: box-change minutes {int(T['box_change'].sum())} of 1440 (flag logged per tick)")
+    bc = T["box_change"]                                   # D-020 item 5: assert on the flag path, never print counts
+    assert bc.dtype == bool and bc.shape == (1440,)
 
 
 def test_mvrural_smoke():

@@ -1,28 +1,102 @@
-"""7-day timing checkpoint (A1 §A17 item 3; D-019 C3): every arm, 1 seed x 7 d on the timing draw 2000, 3 repeats,
-median reported with the maximum. Prints TIMING ONLY (no outcome field exists before the freeze).
+"""7-day timing checkpoint (A1 §A6.3 ladder step 1, §A17 item 3; D-019 C3; D-021 revert rule). Prints TIMING ONLY.
 
-    python scripts/run_timing.py --out <dir> [--arms B0 U2 ...] [--repeats 3] [--days 7] [--workers 1]
+Every arm: 1 seed x 7 d on the timing draw 2000, `--repeats` runs (default 3), median reported with the maximum, on
+33-ii (case33bw) and MV-mix (MV-rural x2). Numerical-health counters (projection calls, cap hits, non-converged,
+restarts) are printed; no cost, voltage, violation or box-change field exists before the freeze.
+
+D-021 revert rule (automatic, not a manual step): pass 1 times every arm with wolfe3. If ANY wolfe3 run of ANY arm logs
+a cap hit (first-pass cap hit or A5's non-converged count), every arm is re-timed with wolfe2 v2 and the decision file
+says "wolfe2"; otherwise it says "wolfe3". `runner/matrix.py` reads that file, so production runs use the decision.
+
+Offline arms (B4, B9, B10, N0-N3; D-020 item 7): one B0 recording per feeder on the timing draw, then the arm's
+offline_init is timed (timing-only state, refused on any other draw) before its run. Learning arms (PHASE4_BRIEF list)
+are timed only with --include-learning (not run in wave 2: the orchestrator asks first).
+
+    python scripts/run_timing.py --out <dir> [--arms B0 U2 ...] [--repeats 3] [--days 7] [--hp-json hp.json]
+           [--include-learning]
 """
 import argparse
 import json
 import pathlib
 import statistics
+import time
+
+LABEL = {"B7": 0, "B8": 30}
+
+
+def _hp(arm, cell, hps):
+    hp = dict(hps.get(arm, {}))
+    if arm == "U2" and cell == "MV-mix":
+        hp.setdefault("refresh", 15)                       # ladder step (ii), already applied (A1 §A6.2)
+    return hp
+
+
+def time_all(arms, method, a, hps, out):
+    from cvvbench.data import seeds
+    from cvvbench.runner import offline, run_one, world
+    from cvvbench.runner.run_one import RunSpec, run
+    res, health = {}, {}
+    recs = {}
+    for f, c in (("case33bw", "33-ii"), ("mvrural_x2", "MV-mix")):
+        for arm in arms:
+            hp = _hp(arm, c, hps)
+            kw = dict(projection=method, label_latency=LABEL.get(arm))
+            cls = run_one.estimator_class(arm)
+            off_cpu = None
+            if offline.has_offline_phase(cls):
+                if f not in recs:
+                    recs[f] = out / f"rec_{f}"
+                    offline.record_nominal_day(f, "33-i" if f == "case33bw" else "MV-mix", seeds.TIMING_DRAW, 0, recs[f])
+                W = world.get(f); lib, _, _ = world.library(f)
+                from cvvbench.estimators import base
+                ctx = base.Context(feeder=f, m=len(W.F.der_buses), X0=W.X0, R0=W.R0, vertices=W.V, bank=lib, S=W.F.S,
+                                   v_ref=W.F.v_ref, a_d=0.1, sigma_n=2e-3)
+                est = cls(hp, ctx, seeds.arm_rng(f, c, seeds.TIMING_DRAW, 0, arm))
+                t0 = time.process_time()
+                offline.make_offline_state(est, recs[f], out / f"off_{f}_{arm}_{method}", feeder=f, arm=arm, hp=hp,
+                                           timing_only=True)
+                off_cpu = time.process_time() - t0
+                kw["offline_state"] = str(out / f"off_{f}_{arm}_{method}")
+            xs, hl = [], []
+            for _ in range(a.repeats):
+                r = run(RunSpec(f, c, seeds.TIMING_DRAW, 0, arm, days=a.days, hp=hp, **kw))
+                xs.append(r["cpu_loop_s_per_day"]); hl.append(r["projection"] or {})
+            key = f"{f}/{c}/{arm}"
+            res[key] = dict(median=statistics.median(xs), max=max(xs), runs=xs, method=method, offline_init_cpu_s=off_cpu)
+            health[key] = {k: sum(int(h.get(k, 0)) for h in hl) for k in ("calls", "cap_hits", "nonconverged", "kkt_restarts")}
+            print(f"[{method}] {f:10s} {c:7s} {arm:4s} median {statistics.median(xs):.3f}  max {max(xs):.3f} CPU-s/day"
+                  f"  cap_hits {health[key]['cap_hits']}  nonconv {health[key]['nonconverged']}"
+                  + (f"  offline_init {off_cpu:.1f} CPU-s" if off_cpu is not None else ""), flush=True)
+    return res, health
+
+
+def decide(health_w3: dict) -> tuple[str, list]:
+    """D-021: any wolfe3 cap hit in any arm -> wolfe2 for every arm."""
+    hits = [k for k, h in health_w3.items() if h.get("cap_hits", 0) or h.get("nonconverged", 0)]
+    return ("wolfe2" if hits else "wolfe3"), hits
+
 
 if __name__ == "__main__":
     import cvvbench  # noqa: F401  -- pins first
-    from cvvbench.runner.run_one import RunSpec, run
+    from cvvbench.runner import manifest
 
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", required=True); ap.add_argument("--arms", nargs="+", default=["B0", "U2"])
     ap.add_argument("--repeats", type=int, default=3); ap.add_argument("--days", type=int, default=7)
+    ap.add_argument("--hp-json", default=None); ap.add_argument("--include-learning", action="store_true")
     a = ap.parse_args()
-    cells = [("case33bw", "33-ii"), ("mvrural_x2", "MV-mix")]
-    res = {}
-    for f, c in cells:
-        for arm in a.arms:
-            hp = {"refresh": 15} if (arm == "U2" and c == "MV-mix") else {}
-            xs = [run(RunSpec(f, c, 2000, 0, arm, days=a.days, hp=hp))["cpu_loop_s_per_day"] for _ in range(a.repeats)]
-            res[f"{f}/{c}/{arm}"] = dict(median=statistics.median(xs), max=max(xs), runs=xs)
-            print(f"{f:10s} {c:7s} {arm:4s} median {statistics.median(xs):.3f}  max {max(xs):.3f} CPU-s/day")
-    pathlib.Path(a.out).mkdir(parents=True, exist_ok=True)
-    (pathlib.Path(a.out) / "timing.json").write_text(json.dumps(res, indent=1))
+    out = pathlib.Path(a.out); out.mkdir(parents=True, exist_ok=True)
+    learn = [x for x in a.arms if x in manifest.LEARNING_ARMS]
+    if learn and not a.include_learning:
+        raise SystemExit(f"learning arms {learn} are timed only with --include-learning (timing draw, timing output only)")
+    hps = json.loads(pathlib.Path(a.hp_json).read_text()) if a.hp_json else {}
+    res3, h3 = time_all(a.arms, "wolfe3", a, hps, out)
+    method, hits = decide(h3)
+    res, h = (res3, h3)
+    if method == "wolfe2":
+        print(f"D-021 revert: wolfe3 cap hits in {hits}; re-timing every arm with wolfe2 v2", flush=True)
+        res, h = time_all(a.arms, "wolfe2", a, hps, out)
+    (out / "timing.json").write_text(json.dumps(dict(results=res, health=h, wolfe3_pass=dict(results=res3, health=h3)), indent=1))
+    (out / "projection_decision.json").write_text(json.dumps(dict(method=method, rule="D-021", wolfe3_hits=hits,
+                                                                  arms=a.arms, days=a.days, repeats=a.repeats), indent=1))
+    print(f"projection decision: {method}")

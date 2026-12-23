@@ -51,3 +51,13 @@ def get(feeder: str) -> World:
         pv_rating = F.net.sgen.sn_mva.values.copy()           # scaled ratings (feeders.build)
     return World(F=F, cfgs=cl, plants=plants, X0=X0, R0=R0, V=V, x0_norm=float(np.linalg.norm(X0, 2)), prof=prof,
                  pv_mask=pv_mask, pv_rating=pv_rating, n_load=len(F.net.load))
+
+
+@lru_cache(maxsize=2)
+def library(feeder: str):
+    """Declared offline AC library (IR-3) for arms with O = N_b, built once per worker; plus the multiplier
+    denominators used for U1's per-tick true multipliers. Returns (Library, op labels, mult_ref)."""
+    from ..grid import library as glib
+    W = get(feeder)
+    lib, ops = glib.build(W)
+    return lib, ops, glib.mult_ref(W.F)

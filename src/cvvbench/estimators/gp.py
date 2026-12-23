@@ -20,6 +20,7 @@ from .keyed import oe_chunk_features
 class B9(A6Arm):
     arm_id = "B9"
     uses_library = True
+    needs_offline = True
     learned_keys = ("Lam", "mu")        # eta is the information accumulator (MB-1)
 
     def __init__(self, hp, ctx, rng):
@@ -88,7 +89,8 @@ class B9(A6Arm):
 
     def offline_init(self, rec=None, rng=None, E_off=200, N_pass=3, **kw):
         """Inducing inputs by k-means on standardised OE chunk features; Lambda, eta pre-loaded with OE chunk
-        statistics at lambda_GP = 1 over N_pass passes (literal reading of §3.5, R-21)."""
+        statistics at lambda_GP = 1 over ONE pass: the posterior precision is an exact accumulator (D-020 item 8,
+        R-21 overruled). N_pass is not used here."""
         if rec is None:
             return
         seed = int(rng.integers(2 ** 62))
@@ -100,11 +102,12 @@ class B9(A6Arm):
         self.eta[:] = 0.0
         lg, self.lgp = self.lgp, 1.0
         self.psi = self.psi_of(self.kp.h)
-        for kap, nu, p, v, minute, _ in oe_passes(self.ctx.bank, rec, E_off, seed, N_pass):
+        for kap, nu, p, v, minute, _ in oe_passes(self.ctx.bank, rec, E_off, seed, 1):
             for t in range(len(kap)):
                 self._ingest(t, kap[t], nu[t], p[t], v[t], minute[t])
         self.lgp = lg
         self.out = self.theta()[:, :self.m].copy()
+        self._mark_offline(rec, E_off=E_off, N_pass=1)
 
     # state
     def _arm_state(self):

@@ -507,3 +507,80 @@ def test_oe_passes_repeat_the_same_days_and_bootstrap_recorded_residuals():
     seg = np.flatnonzero(np.diff(ent) != 0) + 1
     lengths = np.diff(np.r_[0, seg, len(ent)])
     assert np.all(lengths[:-1] >= 120) and np.all(lengths[:-1] <= 360 * 2)   # adjacent equal draws may merge
+
+
+# ----------------------------------------------------------------------------------------------- D-020 items 8, 9, 11
+
+OFFLINE_ARMS = ["B4", "B9", "B10", "N0", "N1", "N2", "N3"]
+
+
+@pytest.mark.parametrize("aid", ["B4", "B9"])
+def test_exact_accumulators_use_one_pass(aid):
+    """D-020 item 8: B4's pooled LS and B9's posterior precision see each OE day once, whatever N_pass says."""
+    ctx, _ = world()
+    rec = recorded(ctx)
+    a, b = make(aid, ctx, offline=False), make(aid, ctx, offline=False)
+    a.offline_init(rec, np.random.default_rng(11), E_off=3, N_pass=1)
+    b.offline_init(rec, np.random.default_rng(11), E_off=3, N_pass=3)
+    sa, sb = a.state_dict(), b.state_dict()
+    for k in sa:
+        np.testing.assert_array_equal(np.asarray(sa[k]), np.asarray(sb[k]))
+
+
+def test_iterative_arm_uses_n_pass():
+    ctx, _ = world()
+    rec = recorded(ctx)
+    a, b = make("N0", ctx, offline=False), make("N0", ctx, offline=False)
+    a.offline_init(rec, np.random.default_rng(11), E_off=2, N_pass=1)
+    b.offline_init(rec, np.random.default_rng(11), E_off=2, N_pass=3)
+    assert not np.array_equal(a.U, b.U)
+
+
+def test_b3_uniform_scaling_and_cap():
+    """D-020 item 9: |xi_i| <= a_d Q_max,i by uniform scaling (direction kept), counted; a_x <= a_d."""
+    B3 = ARMS["B3"]
+    xi = np.array([0.03, -0.01, 0.002])
+    cap = np.array([0.01, 0.05, 0.05])
+    s, scaled = B3.scale_to_box(xi, cap)
+    assert scaled and np.isclose(np.max(np.abs(s) / cap), 1.0)
+    np.testing.assert_allclose(s / np.linalg.norm(s), xi / np.linalg.norm(xi), rtol=0, atol=1e-15)
+    s2, sc2 = B3.scale_to_box(0.5 * s, cap)
+    assert not sc2 and np.array_equal(s2, 0.5 * s)
+    ctx, _ = world()
+    assert make("B3", ctx, a_x=0.5).ax == ctx.a_d                   # hard cap
+    # in-loop: unequal Q_max forces scaling; the count is logged and is not counted as estimator memory
+    a = make("B3", ctx, W_pe=15, gamma_pe=0.5, a_x=0.1)
+    qm = np.array([0.3, 0.003, 0.003])
+    n0 = a.n_state_floats()
+    for o in stream(ctx, 40):
+        if o.y is not None:
+            ph = np.zeros(6); ph[0] = 0.01
+            o = base.Obs(**{**o.__dict__, "phi": ph, "qmax": qm})
+        a.step(o, base.Privileged())
+        assert np.all(np.abs(a.excitation()) <= ctx.a_d * qm * (1 + 1e-12))
+    assert a.n_scaled > 0 and a.state_dict()["_log_n_scaled"] == a.n_scaled and a.n_state_floats() == n0
+
+
+@pytest.mark.parametrize("aid", OFFLINE_ARMS)
+def test_offline_state_required(aid):
+    """D-020 item 11 / I-055: an arm with an offline phase refuses to start without a valid offline state."""
+    from cvvbench.estimators.arm import OfflineStateError
+    ctx, _ = world()
+    a = make(aid, ctx, offline=False)
+    with pytest.raises(OfflineStateError):
+        a.require_offline()
+    rec = recorded(ctx)
+    a.offline_init(rec, np.random.default_rng(11), E_off=2, N_pass=1)
+    a.require_offline()
+    a.require_offline(a.offline_sig)
+    with pytest.raises(OfflineStateError):
+        a.require_offline("0" * 64)
+    b = make(aid, ctx, offline=False)
+    b.offline_init(recorded(ctx, seed=4), np.random.default_rng(11), E_off=2, N_pass=1)
+    assert b.offline_sig != a.offline_sig                        # a different recording gives a different hash
+
+
+def test_online_arms_need_no_offline_state():
+    ctx, _ = world()
+    for aid in ["B2", "B3", "B5", "B6", "U1"]:
+        make(aid, ctx).require_offline()

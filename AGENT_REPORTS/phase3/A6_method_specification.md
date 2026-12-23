@@ -204,7 +204,9 @@ All 8 features are standardised with offline mean and standard deviation.
   - e_t is a 60-min block bootstrap of recorded residuals ν − Θ₀κ on base-topology data.
   - Features come from the recorded day. The fingerprint is computed from the surrogate stream.
 - **No extra AC solves are used:** the offline-configuration count O is the same N_b.
-- **Uses:** NL level-3 initialisation, the B10 meta-training, the B9 prior data and the B4/N0 initialisation. Passes N_pass = 3 for every learned arm, so offline effort is equal.
+- **Uses:** NL level-3 initialisation, the B10 meta-training, the B9 prior data and the B4/N0 initialisation.
+- **Passes [D-020 item 8, replaces "N_pass = 3 for every learned arm"]:** exact accumulators (posterior precision, RLS or least-squares information, counts) are formed from **one** pass over the E_off recorded days; iterative updates (gradient, meta, BPTT steps, implicit or proximal fits) use **N_pass = 3** passes over the same days. Per-arm classification: `AGENT_REPORTS/phase4/A6_tuning_schedules.md` §4.
+- **Recording and re-runs [D-020 item 7]:** one B0 nominal-loop recording per feeder on the tuning seed, shared by every offline arm. Offline initialisation is re-run for every tuning trial and run once per (arm, feeder) for evaluation with the frozen hyper-parameters. A recording on the timing draw (2000) is for timing only.
 
 ### 3.6 Step-size normalisation [DECLARED]
 
@@ -264,12 +266,17 @@ init θ = Θ₀, P = p₀ I
 
 **Excitation:** replaces the dither.
 - Keep the windowed Gram G_t = Σ_{s=t−W_pe+1}^{t} Δq_s Δq_sᵀ.
-- If λ_min(G_t) < γ_pe·W_pe·(a_d Q̄)², add ξ_t = s_t·a_x·Q̄·u_min inside the OFO update: q_c,t+1 = Π_Q[q_c,t − α g_t + ξ_t]. Here u_min is the eigenvector of λ_min, s_t = ±1 comes from the CRN stream, and Q̄ is the mean Q_max.
-- a_x is calibrated on tuning draws so that the RMS of ξ equals the dither RMS a_d Q̄/√3 (matched excitation energy).
+- If λ_min(G_t) < γ_pe·W_pe·(a_d Q̄)², set ξ_t = s_t·a_x·Q̄·u_min, else ξ_t = 0. Here u_min is the eigenvector of λ_min, s_t = ±1 comes from the CRN stream, and Q̄ is the mean Q_max.
+- **Position and box [D-020 item 9, replaces "inside the OFO update"]:** ξ_t enters at the **dither's position**, q_t = q_c,t + ξ_t, and is never fed back into the q_c recursion. The set-point box is the same as every dithered arm, |q_c| ≤ (1 − a_d)Q_max(t) (D-018). a_x ≤ a_d is a hard cap. If any |ξ_i| > a_d·Q_max,i(t), ξ is **scaled uniformly** to the box (direction kept, never clipped element-wise); the scaling count is logged. q then never clips, so D = I as for every other arm.
+- **Calibration rule for a_x [D-020 item 7; run after the freeze as step 0 of TP-1/TP-2]:**
+  - *Objective:* RMS over all ticks and DERs of the applied ξ equals the dither RMS a_d·Q̄/√3 (matched excitation energy; ticks with ξ = 0 count).
+  - *Draws:* tuning draw 1000, seed 0, 30-day episode of that draw, separately for each B3 tuning trial (the RMS depends on γ_pe and W_pe).
+  - *Iteration:* a_x⁽⁰⁾ = a_d/√3; a_x⁽ʲ⁺¹⁾ = min(a_d, a_x⁽ʲ⁾·(a_d Q̄/√3)/RMS⁽ʲ⁾(ξ)); if RMS⁽ʲ⁾ = 0, a_x⁽ʲ⁺¹⁾ = a_d.
+  - *Tolerance and stop:* stop when |RMS/(a_d Q̄/√3) − 1| ≤ 0.05, or after 3 passes, or when a_x = a_d and RMS is still below target (cap binds: logged and disclosed with A6 C8). The trial then runs its 3 tuning draws with the last a_x. Only RMS(ξ) is read from the calibration runs.
 
 **Expected weakness [ANALYSIS]:** without an instrument, the feedback correlation (I-020) biases the estimate unless the excitation dominates. This is reported, not fixed.
 
-**Budget:** state 180 (θ 72, symmetric P 78, buffers 24, excitation state 6); writes 150 per tick (9,000 per hour); ≈ 540 mult-adds per tick; O = 1.
+**Budget [corrected, R-9 ratified by D-020]:** state S = 274 at W_pe = 15 (θ 72, symmetric P 78, Δq ring buffer 90, excitation and bookkeeping 10, runner buffers 24); the scaling count is a log, not memory; writes 150 per tick (9,000 per hour); ≈ 540 mult-adds per tick; O = 1.
 
 **Tuned:** 1 − λ (as B2); p̃₀; γ_pe ∈ [0.05, 1] (log); W_pe ∈ {15, 60} min.
 
@@ -347,12 +354,12 @@ out:   X̂ᴸ = Σ_j μ_j c_j X_j (mixture) or c_{j*}X_{j*} (MAP)
 **Chunk update** (chunk C_GP; key frozen within the chunk; S, C are the chunk statistics):
 
 ```
-Λ ← λ_GP Λ + (1−λ_GP) Λ₀ + (ψψᵀ ⊗ S)/σ_e² ,   Λ₀ = K_uu ⊗ I_n  (prior precision of the SoR weights)
+Λ ← λ_GP Λ + (1−λ_GP) Λ₀ + (ψψᵀ ⊗ S)/σ_e² ,   Λ₀ = K_uu⁻¹ ⊗ I_n  (prior precision of the SoR weights; corrected, R-18 ratified by D-020)
 η_i ← λ_GP η_i + ψ ⊗ (C_i − Θ₀,i S)ᵀ/σ_e²   (i = 1…m)
 μ_i = Λ⁻¹ η_i (one Cholesky per chunk, shared) ;  readout Δθ(h) = Σ_k ψ_k(h) reshape(μ)_k
 ```
 
-- **Offline:** Λ and η are pre-loaded with the OE chunk statistics (λ_GP = 1 during pre-load).
+- **Offline:** Λ and η are pre-loaded with the OE chunk statistics (λ_GP = 1 during pre-load) from **one** pass over the E_off days: the posterior precision is an exact accumulator (D-020 item 8; R-21 overruled). The inducing inputs come from k-means on the one-pass OE chunk features.
 - **Difference from N1 [ANALYSIS]:** a Bayesian posterior with fixed inducing inputs, versus N1's proximal writes with adaptive keys. Per my Gate-1 §2 analysis, this is the only structural difference.
 - **Budget (K_GP = 9, C_GP = 20):** state 8,314; writes 20,178 per hour; ≈ 29,900 mult-adds per tick, dominated by the per-chunk Cholesky of a 108 × 108 matrix; O = N_b.
 - **Tuned:** ℓ_h ∈ [0.1, 10] (log, standardised units); σ_f² ∈ [10⁻⁴, 10⁻¹]·‖Θ₀‖² (log); σ_e² ∈ [10⁻⁶, 10⁻²] (log); 1 − λ_GP ∈ [0, 10⁻²].
@@ -371,7 +378,7 @@ if g_t > h_cs: a ← 0, P ← P₀, g ← 0
 
 **Offline meta-training:**
 - B_j⁰ is initialised from the top-d_a principal components of {θ_j − Θ₀}, with B_j^l = 0.
-- Then the episodic online loss Σ_t‖ν_t − θ_tκ_t‖² of the RLS inner loop over OE is minimised: truncated backpropagation over 60-tick windows, Adam, learning rate 10⁻³, N_pass = 3 (equal offline effort with N3).
+- Then the episodic online loss Σ_t‖ν_t − θ_tκ_t‖² of the RLS inner loop over OE is minimised: truncated backpropagation over 60-tick windows, Adam, learning rate 10⁻³, N_pass = 3 (iterative, D-020 item 8; the key standardiser is one pass).
 
 **Budget (d_a = 11):** state 8,855; writes 5,196 per hour (flag L); ≈ 4,240 mult-adds per tick; O = N_b.
 

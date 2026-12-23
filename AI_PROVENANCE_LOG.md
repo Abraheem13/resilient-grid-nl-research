@@ -35,3 +35,4 @@ Required for MDPI AI-use disclosure (A2 Gate 1 condition S3; I-003). Every AI-ge
 | 2026-12-22 | A6; A7 | Estimators; year-length check (full prompts: _prompts/2026-12-22_phase4_wave1.md) | src/cvvbench/estimators; gate3/A7_addendum_year_length.md (pending) | A1 v2.3 spot-checked by orchestrator; A7 addendum read in full, wording applied by orchestrator; A6 pending |
 | 2026-12-22 | A8; A6 | Core package and estimators (code) | src/cvvbench, tests, configs, scripts; phase4/A8_wave1_report.md, A6_wave1_report.md | Tests run by orchestrator; core loop and NL arm read in full; own metamorphic tests added |
 | 2026-12-22 | FR; A6; A8 | Specification rulings; tuning schedules; integration (full prompts: _prompts/2026-12-22_phase4_wave2.md) | phase4/ (pending) | Pending |
+| 2026-12-23 | A1; A5 | Fill re-run slots and apply D-020 (v2.4); metrics, statistics and outcome codes | A1_preregistration_v2.md; src/cvvbench/protocol (pending) | Pending |

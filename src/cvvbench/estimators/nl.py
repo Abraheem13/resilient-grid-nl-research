@@ -21,6 +21,7 @@ class NLArm(A6Arm):
     keyed = True
     metamode = True
     uses_library = True
+    needs_offline = True
 
     def __init__(self, hp, ctx, rng):
         super().__init__(hp, ctx, rng)
@@ -159,6 +160,7 @@ class NLArm(A6Arm):
         if self.keyed:
             self._select(self.kp.h)
         self.out = (self.Theta0 + self.M())[:, :self.m].copy()
+        self._mark_offline(rec, E_off=E_off, N_pass=N_pass)
 
     # ---------------------------------------------------------------- state
     def _arm_state(self):

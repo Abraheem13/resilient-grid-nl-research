@@ -10,12 +10,18 @@ Adds, for every A6 arm:
 """
 from __future__ import annotations
 
+import hashlib
+import json
 from typing import Mapping
 
 import numpy as np
 
 from .base import Estimator
 from .common import FIV, rng_load, rng_state
+
+class OfflineStateError(RuntimeError):
+    """An arm with an offline phase was asked to run without a valid offline state (D-020 item 11, I-055)."""
+
 
 RUNNER_BUFFERS_PER_M = 4      # v, q, d, p of tick t-1 for differencing: held by the runner, counted in S (R-1)
 
@@ -25,6 +31,7 @@ class A6Arm(Estimator):
     uses_library: bool = False
     uses_rng: bool = False
     learned_keys: tuple = ()
+    needs_offline: bool = False      # True for the arms with O = N_b (B4, B9, B10, N0-N3)
 
     def __init__(self, hp: Mapping[str, float], ctx, rng: np.random.Generator):
         super().__init__(hp, ctx, rng)
@@ -34,6 +41,7 @@ class A6Arm(Estimator):
         self.fiv = FIV(self.n, gamma0=self.hp.get("gamma0")) if self.uses_fiv else None
         self.ebar = 0.0                  # e_kappa (EW mean of ||kappa||^2, 60-min), initialised at first key
         self.out = np.asarray(ctx.X0, float).copy()
+        self.offline_sig = None          # set by offline_init (or by the runner after loading a stored offline state)
 
     # ---- per tick
     def step(self, obs, priv):
@@ -86,8 +94,9 @@ class A6Arm(Estimator):
     def n_state_floats(self) -> int:
         n = 0
         for k, v in self.state_dict().items():
-            if k.startswith("_rng") or k == "out":
-                continue                 # generator state and the output cache (recomputable) are not counted (R-3, R-4)
+            if k.startswith("_rng") or k.startswith("_log") or k == "out":
+                continue                 # generator state, the output cache (R-3, R-4) and diagnostic log counters
+                                         # (e.g. B3's scaling count, D-020 item 9) are not estimator memory
             n += int(np.size(v)) if isinstance(v, np.ndarray) else 1
         return n
 
@@ -103,6 +112,30 @@ class A6Arm(Estimator):
 
     def all_learned_keys(self) -> tuple:
         return self.learned_keys + (self.fiv.learned_keys if self.fiv is not None else ())
+
+    # ---- offline-state validity (D-020 item 11, I-055)
+    def offline_signature(self, rec, **kw) -> str:
+        """SHA-256 of the recording arrays, the arm's hyper-parameters and the offline settings (E_off, N_pass).
+        The runner adds the draw class and records the value in the manifest."""
+        h = hashlib.sha256(self.arm_id.encode())
+        for a in (rec.kappa, rec.resid, rec.p, rec.v, rec.minute):
+            h.update(np.ascontiguousarray(a).tobytes())
+        h.update(json.dumps({k: self.hp[k] for k in sorted(self.hp)}, sort_keys=True, default=str).encode())
+        h.update(json.dumps(kw, sort_keys=True, default=str).encode())
+        return h.hexdigest()
+
+    def _mark_offline(self, rec, **kw) -> None:
+        self.offline_sig = self.offline_signature(rec, **kw)
+
+    def require_offline(self, expected: str | None = None) -> None:
+        """Raise unless an arm with an offline phase holds a valid offline state (hash match when given). The runner
+        calls this before tick 0; it is not called inside step() so that pure online unit tests still run."""
+        if not self.needs_offline:
+            return
+        if self.offline_sig is None:
+            raise OfflineStateError(f"{self.arm_id}: no offline state (offline_init not run, none loaded)")
+        if expected is not None and self.offline_sig != expected:
+            raise OfflineStateError(f"{self.arm_id}: offline-state hash mismatch")
 
     def offline_init(self, rec=None, rng: np.random.Generator | None = None, **kw) -> None:
         """Arms with O <= 1 have nothing to do offline."""

@@ -60,3 +60,21 @@ def stream_rng(feeder: str, cell: str, draw: int, seed: int, stream: str, day: i
 
 def arm_rng(feeder: str, cell: str, draw: int, seed: int, arm: str) -> np.random.Generator:
     return np.random.default_rng(np.random.SeedSequence(root(draw), spawn_key=_key(feeder, cell, draw, seed, 100 + ARM_ID[arm])))
+
+
+def offline_rng(feeder: str, cell: str, draw: int, seed: int, arm: str) -> np.random.Generator:
+    """Offline-initialisation randomness of an arm (OE surrogate days, k-means seeding): spawn key
+    (feeder, cell, draw, seed, 200 + arm) of the RECORDING's draw and seed, so every trial and evaluation run that
+    shares a recording and hyper-parameters gets the same offline state (D-020 item 7). A8 extension of A1 §A8.2."""
+    return np.random.default_rng(np.random.SeedSequence(root(draw), spawn_key=_key(feeder, cell, draw, seed, 200 + ARM_ID[arm])))
+
+
+def draw_class(draw: int) -> str:
+    """'timing' (2000), 'tuning' (1000-1999), 'evaluation' (0-999). A1 §A8.1-§A8.2."""
+    if draw == TIMING_DRAW:
+        return "timing"
+    if TUNING_DRAW_MIN <= draw < TIMING_DRAW:
+        return "tuning"
+    if 0 <= draw < TUNING_DRAW_MIN:
+        return "evaluation"
+    raise ValueError(f"draw id {draw} is in no declared class")

@@ -31,10 +31,32 @@ def test_files_are_the_frozen_ones():
         assert projection.file_sha(m) == projection.FROZEN_SHA[m]
 
 
-def test_wolfe3_needs_ratification(hull):
+def test_wolfe3_only_on_ratified_vertex_sets(hull):
+    """D-021: wolfe3 is ratified for the two frozen vertex sets only; any other set needs A5's test again."""
     _, V, X0 = hull
     with pytest.raises(PermissionError):
         projection.Projector(V, np.linalg.norm(X0, 2), method="wolfe3")
+    with pytest.raises(PermissionError):
+        projection.Projector(V, np.linalg.norm(X0, 2), method="wolfe3", vertex_set_sha="0" * 64)
+    for sha in projection.WOLFE3_RATIFIED_SETS:
+        P = projection.Projector(V, np.linalg.norm(X0, 2), method="wolfe3", vertex_set_sha=sha)
+        assert P.counters["cap_hits"] == 0
+
+
+def test_cap_hit_counter_sees_capped_first_pass(hull, monkeypatch):
+    """The wrapper counts a first pass that stops at its cap; forcing the cap to 1 iteration must register hits
+    while the retry still returns a valid convex combination."""
+    from cvvbench.control import wolfe3
+    _, V, X0 = hull
+    n0 = np.linalg.norm(X0, 2)
+    P = projection.Projector(V, n0, method="wolfe3", vertex_set_sha=next(iter(projection.WOLFE3_RATIFIED_SETS)))
+    inner = wolfe3.wolfe.__wrapped__
+    monkeypatch.setattr(wolfe3, "wolfe", projection._counting(
+        lambda P_, S=None, w=None, tol=1e-12, abst=0.0, itmax=500: inner(P_, S, w, tol, abst, 1 if itmax == 500 else itmax)))
+    rng = np.random.default_rng(3)
+    for _ in range(5):
+        P(X0 + 0.5 * n0 * rng.standard_normal(X0.shape) / 6)
+    assert P.counters["cap_hits"] > 0
 
 
 def test_vertices_interior_exterior(hull):
