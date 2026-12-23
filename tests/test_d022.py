@@ -142,8 +142,9 @@ def test_sobol_and_oe_keys(monkeypatch):
 def test_matrix_tuning_and_st_rows():
     doc = matrix.generate(None, secondaries=("T",), draft=True)
     ts = doc["tuning_summary"]
-    assert ts["tuning/TP-1"]["runs"] == 3 * (9 * 32 + 4 * 64) and ts["tuning/TP-2"]["runs"] == 3 * (5 * 32 + 64)
-    assert ts["tuning_ref/TP-1"]["runs"] == 6 and doc["n_tuning_runs"] == 1632 + 672 + 12
+    # A7 F-1: B1 has 5 dims and 64 trials (arms.yaml); TP-1 = 8 x 32 + 5 x 64, TP-2 = 4 x 32 + 2 x 64
+    assert ts["tuning/TP-1"]["runs"] == 3 * (8 * 32 + 5 * 64) and ts["tuning/TP-2"]["runs"] == 3 * (4 * 32 + 2 * 64)
+    assert ts["tuning_ref/TP-1"]["runs"] == 6 and doc["n_tuning_runs"] == 1728 + 768 + 12
     st = doc["summary"]
     assert st["secondary_T/TP-1"]["runs"] == 13 * 4 and st["secondary_T/TP-2"]["runs"] == 6 * 4
     r = next(x for x in doc["runs"] if x["cell_role"] == "secondary_T" and x["arm"] == "N3")

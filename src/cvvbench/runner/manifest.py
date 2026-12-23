@@ -10,19 +10,52 @@ PREREG = ROOT / "prereg"
 LEARNING_ARMS = frozenset({"N0", "N1", "N2", "N3", "B9", "B10"})       # PHASE4_BRIEF hard limits
 
 
+CODE_TREE_KEY = "@code_tree"     # SHA256SUMS pseudo-entry: code_tree_sha() at the freeze (A10 F-6)
+
+
+class CodeChangedError(PermissionError):
+    """The code tree differs from the one frozen in prereg/SHA256SUMS (A10 F-6): non-timing runs are refused."""
+
+
+def _sums() -> list[tuple[str, str]]:
+    out = []
+    for line in (PREREG / "SHA256SUMS").read_text().splitlines():
+        if line.strip() and not line.lstrip().startswith("#"):
+            digest, name = line.split(maxsplit=1)
+            out.append((digest, name.strip().lstrip("*")))
+    return out
+
+
 def frozen() -> bool:
-    """True only if prereg/SHA256SUMS exists and every listed file matches its hash."""
-    sums = PREREG / "SHA256SUMS"
-    if not sums.exists():
+    """True only if prereg/SHA256SUMS exists and every listed FILE matches its hash (a mismatch raises). The code-tree
+    entry is checked by check_code(), which every non-timing path calls (run_one, seeds.root, stats.frozen_entropy)."""
+    if not (PREREG / "SHA256SUMS").exists():
         return False
-    for line in sums.read_text().splitlines():
-        if not line.strip():
+    for digest, name in _sums():
+        if name.startswith("@"):
             continue
-        digest, name = line.split(maxsplit=1)
-        p = ROOT / name.strip().lstrip("*")
+        p = ROOT / name
         if not p.exists() or hashlib.sha256(p.read_bytes()).hexdigest() != digest:
             raise RuntimeError(f"freeze manifest mismatch: {name}")
     return True
+
+
+def frozen_code_sha() -> str:
+    for digest, name in _sums():
+        if name == CODE_TREE_KEY:
+            return digest
+    raise CodeChangedError(f"prereg/SHA256SUMS has no {CODE_TREE_KEY} entry (A10 F-6): non-timing runs refused")
+
+
+def check_code() -> str:
+    """Raise CodeChangedError unless the freeze is valid and the code tree equals the frozen one."""
+    if not frozen():
+        raise CodeChangedError("not frozen")
+    want, have = frozen_code_sha(), code_tree_sha()
+    if want != have:
+        raise CodeChangedError(f"code tree {have[:12]}... differs from the frozen {want[:12]}... (A10 F-6); a fix after "
+                               "the freeze is an amendment and needs a new freeze manifest")
+    return have
 
 
 def code_tree_sha() -> str:

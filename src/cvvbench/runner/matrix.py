@@ -89,8 +89,19 @@ TUNED = {"case33bw": ("B1", "B2", "B3", "B4", "B5", "B6", "B8", "B9", "B10", "N0
 REFS = ("B_nc", "U1")            # J_tune endpoint: c^orc from U1, J^nc from B_nc on the same draw and seed (A6 §1.4)
 
 
+ARMS_YAML = pathlib.Path(__file__).resolve().parents[3] / "configs" / "methods" / "arms.yaml"
+REUSES_B8 = ("B7",)          # A6_tuning_schedules §1.4: B7 (L = 0) and B8 (L = inf) reuse B8's L = 30 winner; not tuned
+
+
 def n_trials(arm: str) -> int:
-    return 64 if arm in ("N0", "N1", "N2", "N3") else 32          # D-019 item 5
+    """Trials per tuned arm, read from configs/methods/arms.yaml (generated from the code; A7 F-1: B1 has 5 dims and
+    64 trials). An arm with 0 trials, or B7 (reuses B8), has no tuning rows: asking for them is an error."""
+    if arm in REUSES_B8:
+        raise ValueError(f"{arm} is not tuned: it reuses B8's configuration")
+    t = int(yaml.safe_load(ARMS_YAML.read_text())["arms"][arm]["trials"])
+    if t <= 0:
+        raise ValueError(f"{arm} is not a tuned arm")
+    return t
 
 
 def _tp_row(feeder, draw, arm, days, hp_key, role):
@@ -130,15 +141,40 @@ WALL_CAP_H = 72.0                                              # D-025: C within
 # D-025 §3: escalations have NO cost ceiling (D-023's 70 and D-024's 80 are superseded); their bound is KR-6.
 
 
-def escalation(cell: str, n_seeds: int = 10, mv_days: int = schedules.YEAR_DAYS) -> list:
-    """Reduced-arm escalation (A1 §A6.3): the arms of set F not already run in the cell. MV-mix: F's arms without
-    TP-2 tuning (B3, B7, B8, B9, B10, N0-N2) are first tuned on TP-2 by the frozen rule (tuning draws only)."""
+LADDER_KEYS = ("seeds", "mv_months")
+
+
+def recorded_ladder(path=None) -> dict:
+    """The ladder step recorded in prereg/run_matrix.yaml (A7 F-2): seeds and MV-mix months the core ran with."""
+    path = pathlib.Path(path) if path is not None else pathlib.Path(__file__).resolve().parents[3] / "prereg" / "run_matrix.yaml"
+    lad = (yaml.safe_load(path.read_text()) or {}).get("ladder")
+    return _check_ladder(lad)
+
+
+def _check_ladder(lad) -> dict:
+    if not isinstance(lad, dict) or any(k not in lad for k in LADDER_KEYS):
+        raise ValueError(f"escalation needs the recorded ladder {LADDER_KEYS} (A7 F-2: no defaults)")
+    n, m = int(lad["seeds"]), int(lad["mv_months"])
+    if n not in (10, 8, 5) or m not in (12, 6):
+        raise ValueError("ladder: seeds in {10, 8, 5}, MV-mix months in {12, 6} (A1 §A6.3)")
+    return dict(seeds=n, mv_months=m)
+
+
+def escalation(cell: str, ladder: dict) -> list:
+    """Reduced-arm escalation (A1 §A6.3): the arms of set F not already run in the cell, with the SAME seeds and MV-mix
+    episode length as the core (A7 F-2: `ladder` is the recorded step, e.g. recorded_ladder(); no defaults). MV-mix:
+    F's arms without TP-2 tuning (B3, B8, B9, B10, N0-N2) are first tuned on TP-2 by the frozen rule (tuning draws
+    only); B7 reuses B8's winner."""
+    lad = _check_ladder(ladder)
+    n_seeds, mv_days = lad["seeds"], (schedules.YEAR_DAYS if lad["mv_months"] == 12 else 183)
     done = {a for a, _ in (_plain(SET_R) + ([("B7", 0), ("B8", L30), ("B8", "inf")] if cell == "33-iii" else []))}
     draws = range(5) if cell in ("33-ii", "33-iii") else range(3)
     rows = []
     if cell == "MV-mix":
         for d in schedules.TP_DRAWS:
             for a in MV_UNTUNED:
+                if a in REUSES_B8:
+                    continue
                 rows += [dict(_tp_row("mvrural_x2", d, a, 30, f"trial{i}", "escalation_tuning"))
                          for i in range(n_trials(a))]
     extra = {} if (cell != "MV-mix" or mv_days == schedules.YEAR_DAYS) else dict(days=mv_days, episode_days=mv_days)
@@ -183,7 +219,7 @@ def escalation_costs(n_seeds: int = 10, cost: dict = PRIOR_COST, mv_days: int = 
     """Per-cell escalation cost (CPU-h), with the MV-mix TP-2 tuning shown separately."""
     out = {}
     for c in ESCALATION_ORDER:
-        rows = escalation(c, n_seeds, mv_days)
+        rows = escalation(c, dict(seeds=n_seeds, mv_months=12 if mv_days == schedules.YEAR_DAYS else 6))
         tun = [r for r in rows if r["cell_role"] == "escalation_tuning"]
         out[c] = dict(runs=len(rows), tuning_runs=len(tun), cpu_h=cost_cpu_h(rows, cost),
                       tuning_cpu_h=cost_cpu_h(tun, cost) if tun else 0.0)

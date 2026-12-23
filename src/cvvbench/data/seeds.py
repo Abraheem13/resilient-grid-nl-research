@@ -36,20 +36,56 @@ class FreezeError(PermissionError):
     pass
 
 
+def _thresholds() -> dict:
+    from ..runner import manifest
+    return yaml.safe_load((manifest.PREREG / "thresholds.yaml").read_text())
+
+
 def root(draw: int) -> int:
-    """ROOT entropy for a draw. Timing draw: ROOT_TIMING. Any other draw: the frozen value, only after the freeze."""
+    """ROOT entropy for a draw. Timing draw: ROOT_TIMING. Any other draw: the frozen value, only after a VALID freeze
+    with the frozen code tree (manifest.frozen() and manifest.check_code(); A10 F-6)."""
     if draw == TIMING_DRAW:
         return ROOT_TIMING
-    if not (PREREG / "SHA256SUMS").exists():
+    from ..runner import manifest
+    if not manifest.frozen():
         raise FreezeError(f"draw {draw} refused: prereg/SHA256SUMS absent (only the timing draw {TIMING_DRAW} may run before the freeze)")
-    th = yaml.safe_load((PREREG / "thresholds.yaml").read_text())
-    v = (th.get("seeds") or {}).get("root_entropy")            # I-075: the key is seeds.root_entropy
+    manifest.check_code()
+    v = (_thresholds().get("seeds") or {}).get("root_entropy")      # I-075: the key is seeds.root_entropy
     if v is None:
         raise FreezeError("seeds.root_entropy is null in thresholds.yaml although prereg/SHA256SUMS exists")
     v = int(v)
     if v == ROOT_TIMING:
         raise FreezeError("seeds.root_entropy equals the pre-freeze timing entropy")
     return v
+
+
+def listed(cell: str, draw: int, seed: int, th: dict | None = None) -> bool:
+    """A7 m-3: is (cell, draw, seed) a run unit the frozen thresholds.yaml lists? Evaluation draws per cell with seeds
+    0..seeds_per_cell_draw-1 or the audit branch; tuning draws (TP cells, seed 0) and the S-T draw; the REC recording."""
+    th = th or _thresholds()
+    dr, sd = th["draws"], th["seeds"]
+    audit = {int(sd["audit_branch"]["seed_base"]) + int(i) for i in sd["audit_branch"]["ids"]}
+    if draw == TIMING_DRAW:
+        return True
+    if cell == "REC":
+        rec = (th.get("tuning") or {}).get("recording") or {"draw": TUNING_DRAW_MIN, "seed": 0}
+        return draw == int(rec["draw"]) and seed == int(rec["seed"])
+    if cell in ("TP-1", "TP-2"):
+        t = dr["tuning"]
+        ids = set(range(int(t["id_min"]), int(t["id_min"]) + int(t["count"])))
+        st = ((th.get("tuning") or {}).get("sparse_density_check") or {}).get("draw")
+        if st is not None:
+            ids.add(int(st))
+        return draw in ids and 0 <= seed < int(t["seeds"])
+    ev = dr["evaluation"].get(cell)
+    if ev is None:
+        return False
+    return draw in {int(x) for x in ev} and (0 <= seed < int(dr["seeds_per_cell_draw"]) or seed in audit)
+
+
+def check_listed(cell: str, draw: int, seed: int) -> None:
+    if not listed(cell, draw, seed):
+        raise FreezeError(f"({cell}, draw {draw}, seed {seed}) is not listed in the frozen thresholds.yaml (A7 m-3)")
 
 
 def _key(feeder, cell, draw, *rest):

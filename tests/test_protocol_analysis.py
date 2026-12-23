@@ -1,0 +1,115 @@
+"""Analysis driver end to end on synthetic runs with known truth (A10 B-1 item 3; D-027)."""
+import numpy as np
+import pytest
+
+from cvvbench.protocol import analysis as A
+from cvvbench.protocol import outcomes as O
+from cvvbench.protocol import stats as S
+
+import synth_runs as SR
+
+CFG = A.load_config()
+B = 999                    # bootstrap p >= 1/(B+1): B must allow 12 x p <= 0.05 for Holm
+
+
+def run(data, tun=None, **kw):
+    an = A.Analysis(data, CFG, tun or SR.tuning(CFG), SR.CEILINGS, entropy=S.STATS_ENTROPY, B=B, **kw)
+    return an, an.run()
+
+
+def f2(out):
+    return {(t.cell if isinstance(t, O.Contrast) else t["cell"], O.test_key(t)[3]): t for t, _ in out["F2"]}
+
+
+def test_config_from_thresholds_and_constants_equal():
+    assert {k: len(v) for k, v in CFG["rosters"].items()} == dict(F2=12, F3=4, F4=20, F5=35, E=5)
+    assert A.check_constants() == []
+    assert CFG["procedures"]["MV-mix:background"] == [("block7", None), ("block28", None), ("draw_t", 2)]
+    th = __import__("yaml").safe_load((A.manifest.PREREG / "thresholds.yaml").read_text())
+    th["families"]["F2"] = th["families"]["F2"][:-1]
+    with pytest.raises(ValueError, match="holm_sizes"):
+        A.load_config(th)                                                # any other roster is refused
+    th = __import__("yaml").safe_load((A.manifest.PREREG / "thresholds.yaml").read_text())
+    th["statistics"]["comparator_set"]["33-iii"].append("N3")
+    with pytest.raises(ValueError, match="comparator_set"):
+        A.load_config(th)
+    th = __import__("yaml").safe_load((A.manifest.PREREG / "thresholds.yaml").read_text())
+    th["statistics"]["tost"]["abs_margin_pct_Jnc"] = 0.3
+    assert [m[0] for m in A.check_constants(th)] == ["TIE_ABS"]
+
+
+def test_no_gap_gives_T_everywhere_and_full_rosters():
+    an, out = run(SR.make(CFG, rng=np.random.default_rng(1)))
+    assert len(out["F2"]) == 12 and len(out["F3"]) == 4 and len(out["F4"]) == 20 and len(out["F5"]) == 35
+    codes = {k: (t.code if isinstance(t, O.Contrast) else t["code"]) for k, t in f2(out).items()}
+    assert all(v == "T" for (c, k), v in codes.items() if k == "tost"), codes
+    assert all(v == "NI" for (c, k), v in codes.items() if k == "vm_ni"), codes
+    mv = [t for t, _ in out["F2"] if isinstance(t, O.Contrast) and t.cell.startswith("MV-mix")]
+    assert all("3 schedule draws; draw-level t, df 2" in t.flags and "conditional on the drawn schedules" in t.flags for t in mv)
+    c33i = next(t for t, _ in out["F2"] if isinstance(t, O.Contrast) and t.cell == "33-i")
+    assert [i.procedure for i in c33i.cost] == ["block7", "block28", "draw_t"] and c33i.cost[2].df == 2
+    assert all(t["code"] == "no difference shown" for t, _ in out["F4"])
+    assert out["wording_ofo_droop"]["MV-mix"].startswith("trade-off")
+
+
+def test_true_gain_true_harm_and_vm_harm():
+    d = {("33-ii", "N3"): -0.6, ("33-iii", "N3"): +1.0}
+    vm = {("MV-mix:ii", "N3"): +3.0}
+    an, out = run(SR.make(CFG, delta=d, vm_delta=vm, rng=np.random.default_rng(2)))
+    t = f2(out)
+    assert t[("33-ii", "tost")].code == "exceeds prediction" and t[("33-ii", "tost")].audit      # gain: audited
+    assert any("item 9" in f for f in t[("33-ii", "tost")].flags)
+    assert t[("33-iii", "tost")].code == "L"                                                       # harm
+    assert t[("MV-mix:ii", "tost")].code == "L" and t[("MV-mix:ii", "vm_ni")]["code"] == "harm"     # VM harm
+    assert t[("33-i", "tost")].code == "T"
+
+
+def test_ofo_beats_droop_wording():
+    d = {(mc, "B1"): +1.0 for mc in A.MATRIX_CELL}
+    an, out = run(SR.make(CFG, delta=d, rng=np.random.default_rng(3)))
+    f4 = {(t["cell"], t["arm"], t["vs"], t["metric"]): t["code"] for t, _ in out["F4"]}
+    assert all(f4[(mc, "B0", "B1", "cost")] == "W" for mc in A.MATRIX_CELL if mc != "33-ii-T5")
+    assert out["wording_ofo_droop"]["MV-mix"] == O.OFO_DROOP and out["wording_ofo_droop"]["33-i"] == O.OFO_DROOP
+
+
+def test_missing_draw_is_an_error_and_failed_runs_follow_the_rule():
+    with pytest.raises(ValueError, match="missing"):
+        run(SR.make(CFG, drop={("33-ii", "N3"): [(4, s) for s in range(10)]}))
+    lost = SR.make(CFG, fail={("33-ii", "N3"): [(4, s, "SOLVER_FAIL") for s in range(10)]}, rng=np.random.default_rng(4))
+    an, out = run(lost)
+    assert f2(out)[("33-ii", "tost")].code == "inconclusive (run failures: 10)"
+    assert f2(out)[("33-ii", "vm_ni")]["code"] == "inconclusive (run failures: 10)"
+    one = SR.make(CFG, fail={("33-iii", "N3"): [(1, 3, "ESTIMATOR_FAIL")], ("33-iii", "B4"): [(0, 0, "CERT_BREACH")]},
+                  rng=np.random.default_rng(5))
+    an, out = run(one)
+    c = f2(out)[("33-iii", "tost")]
+    assert c.code == "T" and any("1 (draw, seed) pairs" in f for f in c.flags)        # dropped pairwise, printed
+    b4 = next(t for t, _ in out["F5"] if t["cell"] == "33-iii" and t["arm"] == "B4")
+    assert b4["code"] == "not shown (certificate breach)"
+    comp = an.comparator["33-iii"]
+    bad = SR.make(CFG, fail={("33-iii", comp): [(d, s, "SOLVER_FAIL") for d in range(5) for s in range(2)]},
+                  rng=np.random.default_rng(6))
+    an, out = run(bad)                                                    # comparator fails 20 %: every contrast
+    assert f2(out)[("33-iii", "tost")].code.startswith("inconclusive (run failures")
+
+
+def test_n3_ranked_first_in_tuning_is_never_the_comparator():
+    an, out = run(SR.make(CFG, rng=np.random.default_rng(7)), SR.tuning(CFG, first="N3"))
+    assert set(an.comparator.values()) <= {"B0", "B1", "B2", "B3", "B4", "B5", "B6", "B9", "B10"}
+    assert an.comparator["33-ii"] == "B0" and "N3" not in an.comparator.values()
+    an2 = A.Analysis(SR.make(CFG), CFG, SR.tuning(CFG, scores={"33-iii": {"B5": 0.5}}), SR.CEILINGS,
+                     entropy=S.STATS_ENTROPY, B=B)
+    assert an2.comparator["33-iii"] == "B5"
+    an3 = A.Analysis(SR.make(CFG), CFG, SR.tuning(CFG, scores={"33-iii": {"B3": 0.1, "B9": 1.5, "B10": 1.5}}), SR.CEILINGS,
+                     entropy=S.STATS_ENTROPY, B=B, escalated=("33-iii",))          # D-027 §9: F- in an escalated cell
+    assert an3.comparator["33-iii"] == "B3"
+    for t, _ in out["F2"]:
+        if isinstance(t, O.Contrast):
+            assert set(t.vs_R) == set(CFG["comparator_set"][A.MATRIX_CELL[t.cell]])   # reference set from the yaml
+
+
+def test_s_all_marks_on_synthetic_cell():
+    an = A.Analysis(SR.make(CFG, delta={("33-iii", "B5"): -1.0}, rng=np.random.default_rng(8)), CFG, SR.tuning(CFG),
+                    SR.CEILINGS, entropy=S.STATS_ENTROPY, B=B)
+    m = an.s_all("33-iii")
+    assert m["B5"] == "best" and m["U1"] == m["B7"] == "reference" and m["B8_30min"] == "reference"

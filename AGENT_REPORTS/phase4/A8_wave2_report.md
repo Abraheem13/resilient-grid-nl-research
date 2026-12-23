@@ -379,6 +379,61 @@ test_wave2 + test_d022:                                                         
 test_runner + test_d023 + test_costing + test_post_freeze + test_data + test_equal_start + test_golden:  69 passed in 110.42s
 ```
 
+## 14. A10 / A7 findings fix and D-027 (A8 part): run side from runs to tables
+
+**Header.** A8, 2026-12-23. Prompts: `_prompts/2026-12-23_A10_findings_fix.md` (A8), `_prompts/2026-12-23_A7_findings_fix.md`
+(A8), `_prompts/2026-12-23_D027_apply.md` (A8); FR ruling `phase4/FR_ruling_A10_findings.md` §4, §5, §9. Synthetic run
+folders only; no arm ran on a tuning or evaluation draw; no SHA256SUMS in the repository's prereg/ (asserted); no git.
+
+### 14.1 What was done
+| Item | Where | What |
+|---|---|---|
+| Loader interface (first, for A5) | `docs/RUN_TABLES.md` | `runs.csv` (one row per run x metric cell), `windows.csv` (one row per window), `completeness.json`; references U1 / B_nc of the same group, else the core group; pairing assertion |
+| Loader | `runner/loader.py` | `read_run`, `load_tables`, `write_tables`, `schedule_of` (exact run_one rebuild); metrics only via A5's `run_metrics`, `cost_from_trace`, `revisit_latency` |
+| Failed runs (D-027 §4) | `runner/pool.py` | `run_with_retry`: one retry from scratch, `attempt1.json` kept; second failure = `final: true`, `attempts: 2`, never retried or imputed; crash = `CRASH:<type>`; refusals (FreezeError, PermissionError, OfflineStateError, ValueError) raise and are not recorded as failures. The loader gives such a run rows with empty metrics and counts it per (feeder, cell, arm) |
+| Run folders | `runner/pool.py` | **Bug found and fixed:** `run_dir` was `<cell>/d/s/<arm>`, so B8 L30/Linf, every tuning trial, REC of both feeders and the safety pair shared one folder (`_done` would then skip or overwrite). Now `<feeder>/<cell>/d/s/<arm>/<run_id[:16]>` |
+| Tuning driver | `runner/tuning.py` | `hp_from_unit` (arms.yaml `sampling`, file order; B1 via A6's `droop.hp_from_unit`), `trial_hps`, `hp_table_tuning`, `prepare_offline` (per trial, resumable by hp hash), `run_trials` (pool, resumable), `draw_terms` / `j_tune` (A6 §1.4), `select` (lowest, tie to lowest index, not-converged ≥ 3T/4, `no_feasible_configuration`), `evaluate`, `frozen_hp` (B7 and B8 both L reuse B8), `write_record` (atomic) |
+| F-6 lock | `runner/manifest.py`, `run_one.py`, `data/seeds.py`, `protocol/stats.py` | `@code_tree` entry in SHA256SUMS; `check_code()`; `run_one` refuses a mismatch on non-timing draws; `seeds.root()` and `stats.frozen_entropy()` go through `manifest.frozen()` + `check_code()` (the two-line `stats.py` edit is in A5's file, at the prompt's request) |
+| m-3 | `data/seeds.py` | `listed` / `check_listed`: evaluation ids per cell with seeds 0..9 or audit 10000+0..4; TP draws 1000-1002 + S-T 1003 seed 0; REC 1000/0; timing 2000. `run_one` calls it after the freeze |
+| Freeze script | `scripts/freeze.py` | dry run by default; `--write` refuses unless every placeholder is filled, `status: frozen`, `run_matrix.yaml` present, non-draft, with a valid ladder; a second freeze needs `--amend n --reason` (old file kept as `SHA256SUMS.amendment<n-1>`); help text = D-027 §5 amendment steps |
+| A7 F-1 | `runner/matrix.py` | `n_trials` reads `arms.yaml` (B1 = 64); B7 has no tuning rows anywhere (also removed from the MV escalation tuning, where it was tuned in error) |
+| A7 F-2 / D-027 §9 | `runner/matrix.py`, `costing.py` | `escalation(cell, ladder)` with no default; `recorded_ladder()` reads `prereg/run_matrix.yaml` |
+| WSL2 guide | `docs/WSL2_SETUP.md` | "well below 1 GB" replaced by the measured 1.55 GB per worker (about 8 workers in 20 GB) |
+| Manifest | `run_one.py` | adds `ofo = {rho, v_ref}` (cost parameters for the loader; not an outcome). The DroopParams line was not touched |
+
+Cost effect (container priors): C central 179.6 → 180.3 CPU-h, conservative 188.4 → 189.1 (B1 at 64 trials). Escalations
+84.5 → 83.8 (B7 no longer tuned on TP-2).
+
+### 14.2 Tests (actual output, nice 10)
+```
+tests/test_a10_fix.py                                                    14 passed in 12.86s
+tests/test_runner.py test_d023.py test_costing.py test_post_freeze.py    30 passed in 115.32s
+tests/test_data.py test_equal_start.py test_golden.py test_d022.py       51 passed (after the count update below)
+tests/test_wave2.py                                                      44 passed in 49.60s
+```
+- Independent references: per-tick cost and per-window excess by explicit loops; day windows of J_tune by a tick loop; hp map by closed form.
+- The freeze test runs the script on a temporary copy. It covers: dry run, refusal of a draft, write, lock, a code change being refused, and the amendment path.
+- Updated tests:
+  - `test_d022` tuning count: 3·(8·32 + 5·64) and 3·(4·32 + 2·64);
+  - `test_d023` escalation calls take a ladder, and B7 is not tuned;
+  - `test_post_freeze`: the temp SHA256SUMS lists `@code_tree`, and the null-entropy test patches `manifest.PREREG`.
+
+### 14.3 Deviations
+- `ValueError` raised in a run is treated as a refusal, not as a run failure (fail loud). A genuine numerical ValueError stops the pool instead of being retried.
+- The freeze script verifies the entropies but does not generate them. The orchestrator writes them into the copy of `thresholds.yaml` to be frozen.
+
+### 14.4 Open issues (nothing settled silently)
+1. **J_tune family (i):** "minutes outside switch and event intervals". I used each entry's [t, max(end, t + W)), the same as the MV-mix background mask. A6 or A1 to confirm.
+2. **Tuning failures other than KR-5 / ESTIMATOR_FAIL** (SOLVER_FAIL, CRASH) stop `evaluate` with an error. They do not make the trial infeasible. A ruling is needed.
+3. **`run_metrics` warns "Mean of empty slice"** for 33-ii-T5 when there is no T5 window (VM_W = NaN). A5 should decide whether it is NaN or an error.
+4. **Order of the Sobol dimensions** = order of `ranges` in arms.yaml. A6 to confirm this is the declared order.
+5. **Comparator selection code (B-3, D-027 §2)** is A5's. The tables give the per-window tuning data it needs only through `tuning.evaluate` `draws` terms, which hold family means per draw.
+
+### 14.5 Not done
+- No real tuning or evaluation run (blinding). `prepare_offline` and `run_trials` are exercised only up to the refusal path.
+- I have not checked that `thresholds.yaml` holds the D-027 keys (A1 is writing them).
+
 ## 10. Sources
 
 A1 v2.3 §A6.2, §A6.3, §A7, §A8; A5 report §3.3, §14.9(c) and code `certC2.py`, `certC3.py`, `mvr_cert2.py`, `sim2.py` (l. 72–82), `run_g2b.py` (l. 9); A6 wave-1 report §4 (IR-1…IR-3), A6 spec §2.3, §3.5, §6.2; A7 G1 `fam12.py`, `fam3.py` and pickles; `gate3/A7_addendum_year_length.md`; FR D-020, D-022 (`FR_ruling_tuning_schedules.md`), D-023 (`FR_ruling_outcome_rules.md` §3 P-14, §4, RL-6, RL-11); I-070 prompt; `phase3/pilot_code/a8p3_v2/budget_v4.py`; `A6_tuning_schedules.md` §1–§4, §6; `protocol/metrics.py` (`tick_violation`, `run_metrics`); ISSUE_TRACKER I-064; coordinator messages on D-021, D-022 and I-064.
+- Prompts and ruling of §14: `_prompts/2026-12-23_A10_findings_fix.md`, `_prompts/2026-12-23_A7_findings_fix.md`, `_prompts/2026-12-23_D027_apply.md`; `phase4/FR_ruling_A10_findings.md`; `phase4/A10_prefreeze_review.md`; `phase4/A7_prefreeze_review.md`; `phase4/A6_tuning_schedules.md` §1.4.

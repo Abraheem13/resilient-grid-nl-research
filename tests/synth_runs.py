@@ -1,0 +1,91 @@
+"""Synthetic run tables in the docs/RUN_TABLES.md format (+ the proposed days table) with KNOWN truth, for the
+analysis driver's end-to-end tests and A5's rate checks. No simulator, no learner, no outcome data (blinding)."""
+from __future__ import annotations
+
+import itertools
+
+import numpy as np
+
+from cvvbench.protocol import analysis as A
+
+N_DAYS = {"33-i": 366, "MV-mix:background": 183}
+N_WIN = 6
+CEILINGS = {"33-ii": dict(mean=0.187, lo=0.028, hi=0.473), "33-ii-T5": dict(mean=0.524, lo=0.373, hi=0.713),
+            "33-iii": dict(mean=0.077, lo=0.050, hi=0.114), "33-i": dict(mean=-0.006, lo=-0.011, hi=-0.001),
+            "MV-mix:ii": dict(mean=0.025, lo=-0.001, hi=0.058), "MV-mix:iii": dict(mean=0.365, lo=0.228, hi=0.536),
+            "MV-mix:background": dict(mean=0.02, lo=-0.01, hi=0.05)}
+
+
+def arms_of(cfg) -> dict:
+    out = {}
+    for mc, cell in A.MATRIX_CELL.items():
+        s = {"B0", "U1", "N3", "B_nc"} | set(cfg["comparator_set"][cell])
+        for f in cfg["rosters"].values():
+            for e in f:
+                if e["cell"] == mc:
+                    s |= {e["arm"]} | ({e["vs"]} if e["vs"] != "C" else set())
+        out[mc] = sorted(s)
+    return out
+
+
+def _arm_cols(a):
+    if a.endswith("_30min"):
+        return a[:-6], "L30"
+    if a.endswith("_inf"):
+        return a[:-4], "Linf"
+    return a, ""
+
+
+def make(cfg, *, excess=0.2, delta=None, vm_delta=None, draw_sd=0.02, seed_sd=0.02, noise=0.05, vm_noise=0.3,
+         fail=None, drop=None, rng=None) -> A.Data:
+    """Per-window excess x = excess (all non-oracle arms) + delta[(mc, arm)] + arm x draw effect (draw_sd) +
+    run effect (seed_sd, shared by the run's windows) + window noise; U1 x = 0. VM per window (window cells) or per
+    day (whole-run cells) = 0.5 + vm_delta[(mc, arm)] + noise. fail: {(mc, arm): [(draw, seed, status)]};
+    drop: {(mc, arm): [(draw, seed)]} rows removed from the tables."""
+    rng = rng or np.random.default_rng(0); delta = delta or {}; vm_delta = vm_delta or {}
+    fail = fail or {}; drop = drop or {}
+    runs, wins, days = [], [], []
+    for mc, arms in arms_of(cfg).items():
+        cell = A.MATRIX_CELL[mc]
+        for a in arms:
+            de = {d: rng.normal(0, draw_sd) for d in cfg["draws"][cell]}
+            fl = {(d, s): st for d, s, st in fail.get((mc, a), [])}
+            for d, s in itertools.product(cfg["draws"][cell], cfg["seeds"]):
+                if (d, s) in drop.get((mc, a), []):
+                    continue
+                rid = f"{mc}|{a}|{d}|{s}"; arm, var = _arm_cols(a)
+                st = fl.get((d, s), "OK")
+                runs.append(dict(run_id=rid, metric_cell=mc, cell=cell, arm=arm, variant=var, draw=d, seed=s, status=st))
+                if st != "OK":
+                    continue
+                base = 0.0 if a == "U1" else excess + delta.get((mc, a), 0.0) + de[d] + rng.normal(0, seed_sd)
+                vmb = 0.5 + vm_delta.get((mc, a), 0.0)
+                if mc in N_DAYS:
+                    n = N_DAYS[mc]; den = np.full(n, 1000.0)
+                    num = 0 * den if a == "U1" else (base + rng.normal(0, noise * 4, n)) / 100 * den
+                    vm = vmb + rng.normal(0, vm_noise, n); vi = 0.01 * vm
+                    for k in range(n):
+                        days.append(dict(run_id=rid, metric_cell=mc, day=k, num=num[k], den=den[k], kept=1400.0,
+                                         VM=vm[k], VI=vi[k]))
+                    wins.append(dict(run_id=rid, metric_cell=mc, w=0, kind="run", x=base))
+                else:
+                    x = np.zeros(N_WIN) if a == "U1" else base + rng.normal(0, noise, N_WIN)
+                    vm = vmb + rng.normal(0, vm_noise, N_WIN)
+                    for w in range(N_WIN):
+                        wins.append(dict(run_id=rid, metric_cell=mc, w=w, kind="switch", x=x[w], VM=vm[w], VI=0.01 * vm[w]))
+    return A.Data(runs, wins, days)
+
+
+def tuning(cfg, first=None, scores=None) -> dict:
+    """Tuning scores per matrix cell; `first` (e.g. 'N3' or 'B7') is given the lowest score of all arms."""
+    out = {}
+    for cell in ("33-i", "33-ii", "33-iii", "MV-mix"):
+        sc = {a: dict(J=1.0 + 0.01 * i, excess=0.2) for i, a in enumerate(cfg["comparator_set"][cell])}
+        sc.update({a: dict(J=2.0, excess=0.2) for a in ("N3", "B7", "U1")})
+        if first:
+            sc[first] = dict(J=0.0, excess=0.2)
+        if scores and cell in scores:
+            for a, j in scores[cell].items():
+                sc[a] = dict(J=j, excess=0.2)
+        out[cell] = sc
+    return out

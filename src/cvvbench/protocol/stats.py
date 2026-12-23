@@ -6,14 +6,15 @@ seeds of a draw, A1 §A10.4 correction: the schedule stream is keyed on the draw
 (33-i J_exc, MV-mix background) has n_windows = 1. The point estimate is the per-window mean over all
 (draw, window, seed) units (aggregation rule, FR Gate 3 item 1).
 
-Procedures
-  5-draw cells (33-ii, 33-iii):  paired hierarchical bootstrap (draws, then seeds within draws), B = 10,000,
-                                 percentile CI; robustness: draw-level t-interval (df = n_draws - 1) on the draw means.
-                                 A win, tie or non-inferiority needs BOTH (else "inconclusive", §A10.2 item 7).
-  3-draw cells (MV-mix):         two-stage bootstrap, draws as strata: windows resampled within each draw, then seeds
-                                 within each resampled window; the TOST uses this CI (A5 Gate 3 C6, text as given).
-  33-i (D-023 P-8):              whole-run ratio; 7-day block bootstrap within draws (52 blocks, days 364-365 in block
-                                 51), the same block indices for every seed and both arms, then seeds; draws as strata.
+Procedures (D-027 §1; the list is FIXED PER CELL in thresholds.yaml `statistics.procedures`, never chosen from the
+number of draws; a missing draw is an error; every code needs every listed procedure)
+  33-ii, 33-iii (5 draws):       'hier_boot' (draws, then one seed vector per draw over run means) + 'draw_t' (df 4).
+  MV-mix (ii), (iii) windows:    'two_stage' (draws as strata; windows within draws, then ONE seed vector per draw shared
+                                 by all windows, A7 B-2 (a)) + 'draw_t' (df 2).
+  33-i, MV-mix background:       whole-run ratio (BlockRatio, day-level sums); 'block7' (52 blocks) and 'block28'
+                                 (13 blocks), days 364-365 in the last block, the same block and seed indices for every
+                                 seed and arm, draws as strata; + 'draw_t' (df 2) on the per-draw estimates.
+  Seeds are resampled by RUN in every bootstrap (one index vector per draw), never per window.
   G2 ceilings (§A4.5):           cluster bootstrap of a per-window mean (clusters resampled, values concatenated),
                                  the algorithm of A5's `an4.py`, so the G2 values reproduce exactly; t-interval over
                                  cluster means.
@@ -44,19 +45,19 @@ TIE_ABS = 0.25              # % J_nc
 VM_NI = 1.0                 # VM per event / revisit
 STATS_ENTROPY = 20261223    # PRE-FREEZE placeholder only (synthetic tests); after the freeze `frozen_entropy()` is used
 TRIGGER_CI = 0.90           # D-023 O-1: item-9 triggers (ii), (iii) at the one-sided 5 % (TOST) level
-BLOCK_DAYS, N_BLOCKS = 7, 52     # D-023 P-8: 33-i blocks; days 364-365 join block 51
+BLOCK_DAYS = (7, 28)        # D-026 §1 / D-027 §1: 33-i and MV-mix background blocks; days 364-365 join the last block
 E_HALF_CEILING = 0.5        # D-023 §8 (3): family-E discriminating TOST at margin = 1/2 x G2 ceiling (frozen, primary)
 
 
 def frozen_entropy() -> int:
     """D-023 P-5: statistics.analysis_entropy from prereg/thresholds.yaml, frozen with ROOT. Before the freeze
     (no prereg/SHA256SUMS) the placeholder is returned for synthetic work; after it a null value is an error."""
-    import pathlib
     import yaml
-    pre = pathlib.Path(__file__).resolve().parents[3] / "prereg"
-    if not (pre / "SHA256SUMS").exists():
+    from ..runner import manifest                      # A10 F-6 (A8 edit): a VALID freeze with the frozen code tree
+    if not manifest.frozen():
         return STATS_ENTROPY
-    v = yaml.safe_load((pre / "thresholds.yaml").read_text())["statistics"]["analysis_entropy"]
+    manifest.check_code()
+    v = yaml.safe_load((manifest.PREREG / "thresholds.yaml").read_text())["statistics"]["analysis_entropy"]
     if v is None:
         raise ValueError("statistics.analysis_entropy is null in a frozen thresholds.yaml")
     return int(v)
@@ -127,16 +128,15 @@ def hier_bootstrap(p: Paired, B: int, rng: np.random.Generator) -> np.ndarray:
 
 
 def two_stage_bootstrap(p: Paired, B: int, rng: np.random.Generator) -> np.ndarray:
-    """Draws fixed as strata; within each draw resample windows, then seeds within each resampled window."""
-    arrs = [v for _, v in sorted(p.draws.items())]; out = np.empty(B)
-    for b in range(B):
-        tot = 0.0; cnt = 0
-        for a in arrs:
-            nw, ns = a.shape
-            wi = rng.integers(nw, size=nw); si = rng.integers(ns, size=(nw, ns))
-            tot += a[wi[:, None], si].sum(); cnt += nw * ns
-        out[b] = tot / cnt
-    return out
+    """Draws fixed as strata; within each draw resample windows, then ONE seed index vector per draw, shared by all
+    resampled windows (A7 B-2 (a)): a run's windows share one learner state, so a run (draw, seed) is never split.
+    (The pre-2026-12-23 code drew seeds separately per window: coverage 0.60-0.82 under a run-level component.)"""
+    arrs = [v for _, v in sorted(p.draws.items())]; tot = np.zeros(B); cnt = 0
+    for a in arrs:
+        nw, ns = a.shape
+        wi = rng.integers(nw, size=(B, nw)); si = rng.integers(ns, size=(B, ns))
+        tot += a[wi[:, :, None], si[:, None, :]].sum((1, 2)); cnt += nw * ns
+    return tot / cnt
 
 
 def cluster_bootstrap_mean(values, clusters, B: int, rng: np.random.Generator) -> np.ndarray:
@@ -206,7 +206,7 @@ def bca_ci(p: Paired, boot: np.ndarray, level: float = 0.95, *, jackknife: str =
 # ------------------------------------------------------------------------------------------------- one cell, one test
 @dataclass
 class Interval:
-    procedure: str              # 'hier_boot' | 'draw_t' | 'two_stage' | 'block7' (33-i, D-023 P-8)
+    procedure: str              # 'hier_boot' | 'draw_t' | 'two_stage' | 'block7' | 'block28' (33-i, D-026)
     estimate: float
     ci95: tuple
     ci90: tuple
@@ -219,39 +219,96 @@ class Interval:
         return self.df is None
 
 
-def intervals(p: Paired, rng: np.random.Generator, B: int = B_MAIN) -> list[Interval]:
-    """The pre-registered interval(s) for a cell: 5-draw -> [hier_boot, draw_t]; otherwise [two_stage]."""
+PAIRED_PROCS = ("hier_boot", "draw_t", "two_stage")
+RATIO_PROCS = ("block7", "block28", "draw_t")
+
+
+def _draw_t(est_draws: np.ndarray, est: float) -> Interval:
+    n = len(est_draws)
+    if n < 2:
+        raise ValueError("draw_t needs at least 2 draws")
+    se = float(est_draws.std(ddof=1) / np.sqrt(n))
+    return Interval("draw_t", float(est_draws.mean()), t_interval(est_draws, .95), t_interval(est_draws, .90), se, n - 1)
+
+
+def _check_draws(have, expected):
+    if expected is None:
+        raise ValueError("the expected draw ids of the cell are required (A10 F-4: no silent procedure switch)")
+    if sorted(have) != sorted(int(d) for d in expected):
+        raise ValueError(f"draws {sorted(have)} != expected {sorted(expected)}: a missing draw is an error (F-4)")
+
+
+def intervals(p, rng: np.random.Generator, B: int = B_MAIN, procs=None, expected_draws=None,
+              dropped_pairs: int = 0) -> list[Interval]:
+    """The interval(s) of a cell, by the procedure list FIXED PER CELL in the analysis configuration (A10 F-4);
+    nothing is chosen from the number of draws. Paired: 'hier_boot', 'draw_t', 'two_stage'. BlockRatio: 'block7',
+    'block28', 'draw_t' (draw-level t on the draws' mean run values, df = n_draws - 1; A7/A10 B-2 option).
+    `expected_draws`: the cell's evaluation draw ids; a missing or extra draw raises. Unequal seed counts across draws
+    raise unless explained by `dropped_pairs` (D-027 §4: failed (draw, seed) pairs dropped, never imputed)."""
+    if procs is None:
+        raise ValueError("procs must be given: the procedure is fixed per cell (A10 F-4)")
+    _check_draws(p.draws.keys(), expected_draws)
+    ns = [(v.shape[-1] if isinstance(p, Paired) else v[0].shape[0]) for v in p.draws.values()]
+    if len(set(ns)) != 1 and sum(max(ns) - n for n in ns) > dropped_pairs:      # D-027 §1 balance check
+        raise ValueError(f"unbalanced seeds across draws {ns} not explained by {dropped_pairs} recorded failed pairs")
+    out = []
+    if isinstance(p, BlockRatio):
+        for pr in procs:
+            if pr in BLOCK_PROCS:
+                bt = block_bootstrap(p, B, rng, BLOCK_PROCS[pr])
+                out.append(Interval(pr, p.estimate(), percentile_ci(bt, .95), percentile_ci(bt, .90), float(bt.std(ddof=1)), None, bt))
+            elif pr == "draw_t":
+                out.append(_draw_t(np.array([p.scale * (D.sum(1) / N.sum(1)).mean() for _, (D, N) in sorted(p.draws.items())]), p.estimate()))
+            else:
+                raise ValueError(f"procedure {pr!r} is not defined for a whole-run ratio")
+        return out
     est = p.estimate()
-    if p.n_draws >= 5:
-        bt = hier_bootstrap(p, B, rng)
-        dm = p.draw_means(); n = len(dm)
-        se_t = float(dm.std(ddof=1) / np.sqrt(n))
-        return [Interval("hier_boot", est, percentile_ci(bt, .95), percentile_ci(bt, .90), float(bt.std(ddof=1)), None, bt),
-                Interval("draw_t", float(dm.mean()), t_interval(dm, .95), t_interval(dm, .90), se_t, n - 1)]
-    bt = two_stage_bootstrap(p, B, rng)
-    return [Interval("two_stage", est, percentile_ci(bt, .95), percentile_ci(bt, .90), float(bt.std(ddof=1)), None, bt)]
+    for pr in procs:
+        if pr == "hier_boot":
+            bt = hier_bootstrap(p, B, rng)
+        elif pr == "two_stage":
+            bt = two_stage_bootstrap(p, B, rng)
+        elif pr == "draw_t":
+            out.append(_draw_t(p.draw_means(), est)); continue
+        else:
+            raise ValueError(f"procedure {pr!r} is not defined for per-window data")
+        out.append(Interval(pr, est, percentile_ci(bt, .95), percentile_ci(bt, .90), float(bt.std(ddof=1)), None, bt))
+    return out
 
 
-# ------------------------------------------------------------------------------------- 33-i block bootstrap (P-8)
-def block_of_day(day) -> np.ndarray:
-    """D-023 P-8: block index of a day: the 52 J_mix blocks of 7 days, days 364-365 joined to block 51."""
-    return np.minimum(np.asarray(day, int) // BLOCK_DAYS, N_BLOCKS - 1)
+# ------------------------------------------------------------------------------- 33-i block bootstrap (P-8, D-026)
+BLOCK_PROCS = {"block7": 7, "block28": 28}     # D-026 §1: two procedures; each code needs both
 
 
-def block_sums(x, mask=None, day_len: int = 1440, n_blocks: int = N_BLOCKS) -> np.ndarray:
-    """Per-block sums of a per-tick series (masked ticks, mask False, contribute 0)."""
+def n_blocks(block_days: int, n_days: int = 366) -> int:
+    return n_days // block_days                 # 7 -> 52, 28 -> 13 (the remainder joins the last block)
+
+
+def block_of_day(day, block_days: int = 7, n_days: int = 366) -> np.ndarray:
+    """Block index of a day; days past the last full block (364-365 for both 7 and 28) join the last block."""
+    return np.minimum(np.asarray(day, int) // block_days, n_blocks(block_days, n_days) - 1)
+
+
+def block_sums(x, mask=None, day_len: int = 1440, block_days: int = 1, n_days: int = 366) -> np.ndarray:
+    """Per-day (block_days = 1, the default) or per-block sums of a per-tick series; masked ticks contribute 0."""
     x = np.asarray(x, float)
     if mask is not None:
         x = np.where(np.asarray(mask, bool), x, 0.0)
-    return np.bincount(block_of_day(np.arange(len(x)) // day_len), weights=x, minlength=n_blocks)[:n_blocks]
+    day = np.arange(len(x)) // day_len
+    if block_days == 1:
+        return np.bincount(day, weights=x, minlength=n_days)[:n_days]
+    nb = n_blocks(block_days, n_days)
+    return np.bincount(block_of_day(day, block_days, n_days), weights=x, minlength=nb)[:nb]
 
 
 @dataclass
 class BlockRatio:
-    """33-i whole-run ratio contrast. draws[d] = (D, N), arrays (n_seeds, n_blocks): D = block sums of
-    (c_arm - c_comparator) (U1 cancels, same seed), N = block sums of c_nc; masked ticks excluded from both.
-    Run value = 100 sum_b D / sum_b N (the whole-run J_exc difference, % J_nc); estimate = mean over runs."""
+    """33-i whole-run ratio contrast, at DAY level. draws[d] = (D, N), arrays (n_seeds, n_days): D = day sums of
+    (c_arm - c_comparator) (U1 cancels, same seed), N = day sums of c_nc; masked ticks excluded from both.
+    Run value = scale * sum D / sum N (scale 100: the whole-run J_exc difference in % J_nc; scale 1 with N = ones:
+    a per-day mean, e.g. VM per day); estimate = mean over runs."""
     draws: dict
+    scale: float = 100.0
 
     def __post_init__(self):
         self.draws = {int(k): (np.atleast_2d(np.asarray(D, float)), np.atleast_2d(np.asarray(N, float)))
@@ -273,31 +330,54 @@ class BlockRatio:
         return len(self.draws)
 
     def run_values(self) -> np.ndarray:
-        return np.concatenate([100.0 * D.sum(1) / N.sum(1) for D, N in self.draws.values()])
+        return np.concatenate([self.scale * D.sum(1) / N.sum(1) for D, N in self.draws.values()])
 
     def estimate(self) -> float:
         return float(self.run_values().mean())
 
+    def blocked(self, block_days: int) -> dict:
+        """{draw: (D_b, N_b)} with (n_seeds, n_blocks) block sums."""
+        out = {}
+        for k, (D, N) in self.draws.items():
+            idx = block_of_day(np.arange(D.shape[1]), block_days, D.shape[1]); nb = int(idx.max()) + 1
+            agg = lambda A: np.stack([np.bincount(idx, a, nb) for a in A])
+            out[k] = (agg(D), agg(N))
+        return out
 
-def block_bootstrap(br: BlockRatio, B: int, rng: np.random.Generator) -> np.ndarray:
-    """D-023 P-8: draws as strata; within a draw, resample the 7-day blocks with replacement (the SAME block indices
-    for every seed and both arms: D is already the paired difference), then the seeds; recompute every run's ratio;
-    statistic = mean over all resampled runs."""
-    out = np.empty(B)
-    for b in range(B):
-        tot = 0.0; cnt = 0
-        for D, N in br.draws.values():
-            ns, nb = D.shape
-            bi = rng.integers(nb, size=nb); si = rng.integers(ns, size=ns)
-            Ds, Ns = D[si][:, bi].sum(1), N[si][:, bi].sum(1)
-            tot += (100.0 * Ds / Ns).sum(); cnt += ns
-        out[b] = tot / cnt
+    def autocorr(self, lags=(1, 7, 28)) -> dict:
+        """D-026 §1 (2), descriptive only, never used to choose: autocorrelation of the per-day paired difference
+        (100 D / N, seed-averaged per draw), averaged over draws."""
+        out = {}
+        for L in lags:
+            r = []
+            for D, N in self.draws.values():
+                x = (100.0 * D / np.where(N > 0, N, np.nan)).mean(0); x = x[np.isfinite(x)] - np.nanmean(x)
+                r.append(float((x[:-L] * x[L:]).sum() / (x * x).sum()) if len(x) > L and (x * x).sum() > 0 else np.nan)
+            out[L] = float(np.nanmean(r))
+        return out
+
+
+def block_bootstrap(br: BlockRatio, B: int, rng: np.random.Generator, block_days: int = 7) -> np.ndarray:
+    """D-023 P-8 / D-026 §1: draws as strata; within a draw, resample the blocks with replacement (the SAME block
+    indices for every seed and both arms: D is already the paired difference), then the seeds; recompute every run's
+    ratio; statistic = mean over all resampled runs."""
+    tot = np.zeros(B); cnt = 0
+    for D, N in br.blocked(block_days).values():
+        ns, nb = D.shape
+        bi = rng.integers(nb, size=(B, nb)); si = rng.integers(ns, size=(B, ns))
+        Ds = D[si[:, :, None], bi[:, None, :]].sum(2); Ns = N[si[:, :, None], bi[:, None, :]].sum(2)
+        tot += (br.scale * Ds / Ns).sum(1); cnt += ns
+    return tot / cnt
+
+
+def block_intervals(br: BlockRatio, rng: np.random.Generator, B: int = B_33I, procs: dict = BLOCK_PROCS) -> list:
+    """The two block procedures only (D-026 §1), in the order block7, block28. The cell's full set (D-027 §1 adds the
+    draw-level t) comes from `intervals(..., procs=<cell's list>)`."""
+    out = []
+    for name, L in procs.items():
+        bt = block_bootstrap(br, B, rng, L)
+        out.append(Interval(name, br.estimate(), percentile_ci(bt, .95), percentile_ci(bt, .90), float(bt.std(ddof=1)), None, bt))
     return out
-
-
-def block_intervals(br: BlockRatio, rng: np.random.Generator, B: int = B_33I) -> list[Interval]:
-    bt = block_bootstrap(br, B, rng)
-    return [Interval("block7", br.estimate(), percentile_ci(bt, .95), percentile_ci(bt, .90), float(bt.std(ddof=1)), None, bt)]
 
 
 def tie_margin(comparator_excess: float) -> float:
@@ -335,6 +415,16 @@ def p_tost(iv: Interval, margin: float) -> float:
     if iv.boot is None:
         raise ValueError(f"{iv.procedure}: bootstrap p-value needs the bootstrap distribution (Interval.boot)")
     return max(_p_boot(iv.boot, "le", -margin), _p_boot(iv.boot, "ge", margin))
+
+
+def p_diff(iv: Interval) -> float:
+    """Two-sided p-value of H0: Delta = 0 (F3, F4 difference tests), from the interval's own distribution: bootstrap
+    2 x min(P(b <= 0), P(b >= 0)) with the +1 correction; t: 2 x t.sf(|est/se|, df). Capped at 1."""
+    if iv.df is not None:
+        return float(min(1.0, 2.0 * _st.t.sf(abs(iv.estimate) / iv.se, iv.df)))
+    if iv.boot is None:
+        raise ValueError(f"{iv.procedure}: bootstrap p-value needs the bootstrap distribution (Interval.boot)")
+    return float(min(1.0, 2.0 * min(_p_boot(iv.boot, "le", 0.0), _p_boot(iv.boot, "ge", 0.0))))
 
 
 def p_ni(iv: Interval, margin: float = VM_NI) -> float:
@@ -382,4 +472,22 @@ def g2_ceiling(values, clusters, rng: np.random.Generator, B: int = B_G2) -> dic
     bt = cluster_bootstrap_mean(v, clusters, B, rng)
     lo, hi = percentile_ci(bt, .95)
     cm = cluster_means(v, clusters); tl, th = t_interval(cm, .95)
-    return dict(mean=float(v.mean()), boot_lo=lo, boot_hi=hi, t_lo=tl, t_hi=th, n=len(v), n_clusters=len(cm))
+    return dict(mean=float(v.mean()), lo=lo, hi=hi, t_lo=tl, t_hi=th, n=len(v), n_clusters=len(cm))
+
+
+CEILING_KEYS = ("mean", "lo", "hi")     # A10 F-1: the ONE ceiling format (g2_ceiling output); lo/hi = cluster bootstrap
+
+
+def check_ceiling(ce) -> dict:
+    """Refuse a ceiling dict without its CI (A10 F-1): needs finite mean, lo, hi with lo <= mean <= hi.
+    The pre-2026-12-23 keys boot_lo/boot_hi are refused, never translated."""
+    if not isinstance(ce, dict):
+        raise ValueError("a G2 ceiling dict is required (A10 F-2)")
+    if "boot_lo" in ce or "boot_hi" in ce:
+        raise ValueError("old ceiling keys boot_lo/boot_hi: use stats.g2_ceiling's lo/hi (A10 F-1)")
+    miss = [k for k in CEILING_KEYS if k not in ce or ce[k] is None or not np.isfinite(float(ce[k]))]
+    if miss:
+        raise ValueError(f"ceiling dict lacks finite {miss} (A10 F-1)")
+    if not ce["lo"] <= ce["mean"] <= ce["hi"]:
+        raise ValueError(f"ceiling CI does not contain its mean: {ce}")
+    return ce

@@ -417,3 +417,34 @@ Source: `scratchpad/a5p4/rl16_map.py`, `rl16_map_gs5.py` → `rl16_ridx_*.pkl`. 
 - **Only droop's VI on MV (ii) and comm falls**, by 20–23 %, because auxiliary nodes duplicated violating line ends. VI was not reported in §14.
 - **Nothing to correct in A1.** The real-bus pickles are available if A1 wants VI.
 - My scratch simulators keep the old counters for reproducibility, and add `VMr`/`VIr` when `RIDX` is set (backups in `code/bak_pre_rl16/`).
+
+## 9. D-026 applied (`_prompts/2026-12-23_D026_apply.md`, A5; `FR_ruling_B23.md` §1, §3, §4, §6.1)
+
+| Item | Done | Test |
+|---|---|---|
+| 1. 33-i: block7 and block28 | `BlockRatio` now holds **day-level** sums (366 columns). `blocked(L)` aggregates them into blocks: 7 days gives 52 blocks and 28 days gives 13; days 364–365 join the last block of each. `block_intervals()` returns both Intervals, in the order block7, block28. Each code needs both (P-9, via `decide`). The Holm p is the maximum over both (P-12, via `apply_family`). Both CIs are printed in every label (`_delta` prints each procedure's CI). `BlockRatio.autocorr()` gives the descriptive lag-1/7/28 autocorrelations (D-026 §1 (2)); it is never used to choose. The bootstrap is vectorised (B = 10,000 by default). | `test_block_assignment_and_sums`, `test_block_ratio_hand_and_pairing`, `test_block_ci_coverage_under_day_correlation`, `test_33i_needs_both_block_procedures` |
+| 2. Labels | An unflagged T in a G-2 cell now reads "Non-inferiority at 0.25 % of the no-control cost: Δ = x % of the no-control cost, 95 % CI …; no positive value demonstrated in this cell (G2 ceiling y % [CI])", and the code letter stays T. Every printed label, the claim name and the E label use "% of the no-control cost". "J_nc" survives only in comments. | `test_labels_d023` (asserts that no label contains "J_nc", and that the G-2 text contains none of "tie", "equivalent" or "matched") |
+| 3. Tab. S-ALL | New `protocol/tables.py`: `best_marks(point, direction, kind, paired, reference)` and `s_all_table(columns)`. They implement the §6.1 rule: 'ci' (best only if the paired 95 % CI excludes 0 against every rival under every procedure, otherwise joint best with the count), 'exact' and 'cpu' (10 % band). References (B_nc, U1, U2, B7, B8) are always "reference". | `tests/test_protocol_tables.py`: 17 identical arms give no "best" under all three kinds; 17 noisy identical arms give "best" in ≤ 5 % of 200 repetitions; unique best; joint best; one wide procedure turns best into joint best; direction; CPU band |
+| 4. Rate check | See below. | — |
+
+**33-i rates, truth 0** (`scratchpad/a5p4/rates_33i_d026.py` → `rates_33i_d026.txt`).
+- **Design:** R = 300, B = 2,000 per procedure; 3 draws × 10 seeds × 366 days; AR(1) day effects shared by the seeds of a draw. "Scale" is the per-day SD of the paired difference, in % of the no-control cost.
+- **Rules:** the ruled outcome rules, comparator excess 0.19 (margin 0.25).
+
+| Scale | ρ | block7 alone: T / L / inconclusive | block28 alone | **both (ruled)** | CI coverage block7 / block28 |
+|---|---|---|---|---|---|
+| 0.5 | 0 | 1.00 / 0 / 0 | 1.00 / 0 / 0 | **1.00 / 0 / 0** | 0.957 / 0.950 |
+| 0.5 | 0.5 | 1.00 / 0 / 0 | 1.00 / 0 / 0 | **1.00 / 0 / 0** | 0.927 / 0.943 |
+| 0.5 | 0.8 | 1.00 / 0 / 0 | 1.00 / 0 / 0 | **1.00 / 0 / 0** | 0.840 / 0.917 |
+| 1.5 | 0 | 1.00 / 0 / 0 | 1.00 / 0 / 0 | **1.00 / 0 / 0** | 0.957 / 0.950 |
+| 1.5 | 0.5 | 0.93 / 0.03 / 0.04 | 0.82 / 0.02 / 0.15 | **0.82 / 0.02 / 0.16** | 0.927 / 0.943 |
+| 1.5 | 0.8 | 0.02 / 0.07 / 0.90 | 0.01 / 0.04 / 0.95 | **0.003 / 0.04 / 0.96** | 0.840 / 0.917 |
+
+How to read the table:
+- **When truth is 0 and noise is small**, both procedures give T.
+- **When day correlation makes the SE large**, the §A10.4 power rule turns T into "inconclusive". Requiring both procedures costs T only where block28 is the wider of the two (0.93 → 0.82 at ρ 0.5).
+- **False L stays at the per-side level:** 0.02–0.04 under "both", against 0.07 for block7 alone at ρ 0.8, which is block7's under-coverage.
+- **The coverage figures reproduce my earlier ones:** 0.84 / 0.92 at ρ 0.8; the orchestrator got 0.85.
+- **This is not a 33-i prediction.** The 33-i SE scale is unmeasured (A1 §A10.4 "unverified").
+
+Tests: 70 pass (`tests/test_protocol_*.py`).

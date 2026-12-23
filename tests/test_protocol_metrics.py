@@ -128,7 +128,7 @@ def test_g2_ceilings_reproduce_d018_rerun(sel, arm, ck, mean, lo, hi):
     d = _load("resK2_ii_iii_rb0.25_ab0.15_box.pkl")
     rows, v = _ceiling_rows(d, sel, arm)
     g = S.g2_ceiling(v, [r[ck] for r in rows], np.random.default_rng(0))
-    assert (round(g["mean"], 3), round(g["boot_lo"], 3), round(g["boot_hi"], 3)) == (mean, lo, hi)
+    assert (round(g["mean"], 3), round(g["lo"], 3), round(g["hi"], 3)) == (mean, lo, hi)
 
 
 def test_g2_family_t_interval_and_ratio_of_sums():
@@ -212,3 +212,19 @@ def test_33i_masks_from_a8_schedule():
     assert len(mixe) == len(sch.visits) and len(mixe) + len(sch.log) <= 52
     assert (~m).sum() == sum(min(e["mask_end"], n) - e["t"] for e in mixe)     # visits never overlap (one per block)
     assert all(e["mask_end"] - e["t"] == 360 and e["end"] - e["t"] == 240 for e in mixe)
+
+
+def test_day_level_sums_and_a7_descriptives():
+    """D-027 §1 day-level sums for whole-run endpoints; A7 m-1, m-2 descriptive counts."""
+    n = 3 * 1440
+    c = np.full(n, 2.0); co = np.full(n, 1.0); cn = np.full(n, 4.0); vm = np.zeros(n, bool); vm[1440 + 5] = True
+    entries = [dict(t=100, end=200, kind="switch", family="ii"), dict(t=300, end=400, kind="event", family="iii"),
+               dict(t=2000, end=2100, kind="event", family="iii")]
+    r = M.run_metrics("MV-mix:background", entries, c, co, cn, vm_flag=vm, v_int=vm * 0.01)
+    bg = M.background_mask(entries, n)
+    assert r["day_kept"].sum() == bg.sum() and np.isclose(r["day_num"].sum(), bg.sum() * 1.0)
+    assert np.isclose(100 * r["day_num"].sum() / r["day_den"].sum(), r["primary"]) and r["day_VM"].tolist() == [0, 1, 0]
+    assert r["n_back_to_back"] == 1                                   # 300 starts 100 min after 200
+    near = r["background_share_near_entry_end"]
+    assert 0 < near < 1
+    assert M.back_to_back_count([dict(t=0, end=10), dict(t=500, end=600)]) == 0

@@ -54,7 +54,7 @@ def test_adaptation_washes_out_steady_state_support():
     q_ad, ctl = _closed_loop(droop.DroopParams(**base, T_v_s=300.0), X, w)
     assert np.all(q_fix < -0.05)                           # fixed centre: sustained absorption
     assert np.abs(q_ad).max() < 1e-6                        # adaptive centre: support decays
-    assert np.all(np.abs(ctl.L - 1.0) < droop.L_BAND)      # inside the L band, so the washout is complete
+    assert np.all(ctl.centre() > droop.V_C_ABS[0]) and np.all(ctl.centre() < droop.V_C_ABS[1])   # band not hit: full washout
     q_off, ctl2 = _closed_loop(droop.DroopParams(**base, d_c=-0.01, T_v_s=300.0), X, w)
     k = 0.3 / 0.05
     np.testing.assert_allclose(q_off, -k * 0.01, rtol=0, atol=1e-6)   # = f(V; L + d_c) at V = L: -k * |d_c|
@@ -119,9 +119,10 @@ def test_droop_state_checkpoint_round_trip():
 def test_tuning_map_respects_ranges_and_d_s_cap():
     u = np.random.default_rng(0).random((4096, 5))
     corners = np.array(np.meshgrid(*[[0.0, 0.2499, 0.25, 1 - 1e-12]] * 5)).reshape(5, -1).T
-    for x in np.vstack([u, corners]):
-        hp = droop.hp_from_unit(x)
-        P = droop.DroopParams(**hp, v_ref=1.0)                                # validates every range
+    for x, v_ref in [(x, vr) for x in np.vstack([u, corners]) for vr in (1.0, 1.025)]:
+        hp = droop.hp_from_unit(x, v_ref=v_ref)
+        P = droop.DroopParams(**hp, v_ref=v_ref)                              # validates every range and the band
+        assert 0.95 - 1e-12 <= v_ref + hp["d_c"] <= 1.05 + 1e-12
         assert hp["d_s"] <= droop.D_S_MAX and hp["d_s"] - hp["d_db"] >= droop.RANGES["w_s"][0] - 1e-15
         assert math.isinf(hp["T_v_s"]) == (x[4] < 0.25)
         assert P.alpha == (0.0 if math.isinf(hp["T_v_s"]) else 1 - math.exp(-60.0 / hp["T_v_s"]))
@@ -187,3 +188,25 @@ def test_screen_on_wider_box_scalar_jury():
                                                             droop.DroopParams(d_db=d_db, d_s=d_s, gamma_r=g, v_ref=1.0,
                                                                               T_v_s=T))[0]
                             assert dc0 == ok                                             # d_c does not enter
+
+
+@pytest.mark.parametrize("v_ref", [1.0, 1.025])
+def test_curve_centre_band_is_absolute(v_ref):
+    """The curve centre stays in 0.95..1.05 p.u. ABSOLUTE on both feeders (MV-rural v_ref = 1.025)."""
+    lo, hi = droop.d_c_interval(v_ref)
+    assert (lo, hi) == ((-0.05, 0.05) if v_ref == 1.0 else (-0.05, pytest.approx(0.025)))
+    assert droop.hp_from_unit(np.array([0.5, 0.5, 0.5, 1 - 1e-12, 0.5]), v_ref=v_ref)["d_c"] <= hi + 1e-12
+    if v_ref == 1.025:
+        with pytest.raises(ValueError):
+            droop.DroopParams(d_db=0.0, d_s=0.05, gamma_r=0.5, v_ref=v_ref, d_c=0.03)     # centre 1.055
+    with pytest.raises(TypeError):
+        droop.hp_from_unit(np.full(5, 0.5))                                                # v_ref is required
+    m = 3; X = _plant(m)
+    for d_c in (lo, hi, 0.0):
+        for w in (0.85, 1.15):
+            P = droop.DroopParams(d_db=0.01, d_s=0.18, gamma_r=0.5, v_ref=v_ref, d_c=d_c, T_v_s=300.0)
+            ctl = droop.Droop(P, m); q = np.zeros(m)
+            for _ in range(2000):
+                q = droop.step(q, X @ q + np.full(m, w), np.full(m, 0.3), ctl)
+                assert np.all(ctl.centre() >= 0.95 - 1e-12) and np.all(ctl.centre() <= 1.05 + 1e-12)
+            assert np.isclose(ctl.centre().max() if w > 1 else ctl.centre().min(), 1.05 if w > 1 else 0.95)

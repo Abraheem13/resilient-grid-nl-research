@@ -81,7 +81,7 @@ def C(tab, n_seeds: int = 10, mv_months: int = 12) -> dict:
     parts = {"evaluation": cost([r for r in core if r["cell_role"] == "core"], tab),
              "safety_pair": cost([r for r in core if r["cell_role"] == "safety_pair"], tab),
              "tuning": cost(tun, tab)}
-    esc = {c: cost(matrix.escalation(c, n_seeds, mv_days), tab) for c in matrix.ESCALATION_ORDER}
+    esc = {c: cost(matrix.escalation(c, dict(seeds=n_seeds, mv_months=mv_months)), tab) for c in matrix.ESCALATION_ORDER}
     return dict(cpu_h=sum(p["cpu_h"] for p in parts.values()), parts=parts,
                 longest_run_h=max(p["longest_run_h"] for p in parts.values()),
                 escalations={c: e["cpu_h"] for c, e in esc.items()},

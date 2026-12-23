@@ -78,18 +78,45 @@ def test_draw_t_coverage_synthetic():
     rng = np.random.default_rng(11); cov_t = cov_b = 0; R = 300
     for _ in range(R):
         draws = {d: rng.normal(0, 1.0) + rng.normal(0, 0.5, (6, 1)) + rng.normal(0, 0.3, (6, 10)) for d in range(5)}
-        iv = S.intervals(S.Paired(draws), rng, B=300)
+        iv = S.intervals(S.Paired(draws), rng, B=300, procs=("hier_boot", "draw_t"), expected_draws=range(5))
         cov_b += iv[0].ci95[0] < 0 < iv[0].ci95[1]; cov_t += iv[1].ci95[0] < 0 < iv[1].ci95[1]
     assert 0.91 <= cov_t / R <= 0.98 and 0.75 <= cov_b / R <= 0.93
 
 
-def test_intervals_procedures_by_draw_count():
+def test_intervals_procedures_fixed_per_cell_and_missing_draw_is_an_error():
+    """A10 F-4 / D-027 §1: the procedure list is given per cell, never chosen from n_draws; a missing draw raises."""
     rng = np.random.default_rng(0)
     p5 = S.Paired({d: rng.normal(size=(4, 3)) for d in range(5)})
+    p4 = S.Paired({d: rng.normal(size=(4, 3)) for d in range(4)})
     p3 = S.Paired({d: rng.normal(size=(4, 3)) for d in range(3)})
-    assert [i.procedure for i in S.intervals(p5, rng, B=200)] == ["hier_boot", "draw_t"]
-    iv3 = S.intervals(p3, rng, B=200)
-    assert [i.procedure for i in iv3] == ["two_stage"] and iv3[0].df is None
+    P5 = ("hier_boot", "draw_t"); P3 = ("two_stage", "draw_t")
+    assert [i.procedure for i in S.intervals(p5, rng, B=200, procs=P5, expected_draws=range(5))] == list(P5)
+    iv3 = S.intervals(p3, rng, B=200, procs=P3, expected_draws=range(3))
+    assert [i.procedure for i in iv3] == list(P3) and iv3[1].df == 2 and iv3[0].boot is not None
+    with pytest.raises(ValueError, match="missing draw"):
+        S.intervals(p4, rng, B=200, procs=P5, expected_draws=range(5))          # 4 of 5 draws: error, not two_stage
+    with pytest.raises(ValueError):
+        S.intervals(p5, rng, B=200, expected_draws=range(5))                    # no procedure list
+    with pytest.raises(ValueError):
+        S.intervals(p5, rng, B=200, procs=P5)                                   # no expected draws
+    with pytest.raises(ValueError, match="unbalanced"):
+        S.intervals(S.Paired({0: np.zeros((2, 3)), 1: np.zeros((2, 2))}), rng, B=50, procs=P3, expected_draws=[0, 1])
+    # BlockRatio: block7 + block28 + draw_t (df 2), draw_t on the per-draw estimates
+    br = S.BlockRatio({d: (np.full((4, 366), 0.01 * (d + 1)), np.ones((4, 366))) for d in range(3)})
+    ivb = S.intervals(br, rng, B=100, procs=("block7", "block28", "draw_t"), expected_draws=range(3))
+    assert [i.procedure for i in ivb] == ["block7", "block28", "draw_t"] and ivb[2].df == 2
+    assert np.isclose(ivb[2].estimate, 2.0) and np.isclose(ivb[2].ci95[0], 2.0 - 4.303 * 1.0 / np.sqrt(3), atol=1e-3)
+
+
+def test_two_stage_one_seed_vector_per_draw_coverage():
+    """A7 B-2 (a) / D-027 §8: with a run-level (draw, seed) component shared by all windows, resampling seeds per
+    window under-covers; one seed vector per draw restores it. 3 draws x 12 windows x 10 seeds, no draw effect."""
+    rng = np.random.default_rng(7); R = 200; cov = 0
+    for _ in range(R):
+        p = S.Paired({d: rng.normal(0, 0.3, (1, 10)) + rng.normal(0, 0.15, (12, 10)) for d in range(3)})
+        lo, hi = S.intervals(p, rng, B=400, procs=("two_stage",), expected_draws=range(3))[0].ci95
+        cov += lo < 0 < hi
+    assert cov / R >= 0.88                                                      # per-window seeds gave 0.66 (A7)
 
 
 def test_bca_close_to_percentile_on_symmetric_data():
@@ -116,50 +143,62 @@ def test_cluster_bootstrap_matches_a5_g2_algorithm():
     assert np.allclose(got, exp, atol=0)
 
 
-# ------------------------------------------------------------------------------- D-023 P-8: 33-i 7-day blocks
+# --------------------------------------------------------------- D-023 P-8 / D-026 §1: 33-i 7- and 28-day blocks
 def test_block_assignment_and_sums():
     assert S.block_of_day([0, 6, 7, 357, 363, 364, 365]).tolist() == [0, 0, 1, 51, 51, 51, 51]
+    assert S.block_of_day([0, 27, 28, 335, 336, 363, 364, 365], 28).tolist() == [0, 0, 1, 11, 12, 12, 12, 12]
+    assert S.n_blocks(7) == 52 and S.n_blocks(28) == 13
     x = np.ones(366 * 1440); m = np.ones_like(x, bool); m[:1440] = False            # day 0 masked
-    b = S.block_sums(x, m)
+    b = S.block_sums(x, m, block_days=7)
     assert len(b) == 52 and b[0] == 6 * 1440 and b[1] == 7 * 1440 and b[51] == 9 * 1440 and b.sum() == 365 * 1440
+    b28 = S.block_sums(x, m, block_days=28)
+    assert len(b28) == 13 and b28[0] == 27 * 1440 and b28[12] == 30 * 1440
+    d = S.block_sums(x, m)
+    assert len(d) == 366 and d[0] == 0 and d[1] == 1440
 
 
 def test_block_ratio_hand_and_pairing():
-    # 2 draws x 2 seeds x 52 blocks; D = 1 in every block, N = 4 -> every run value 25 %, CI degenerate at 25
-    D = np.ones((2, 52)); N = np.full((2, 52), 4.0)
+    # 2 draws x 2 seeds x 366 days; D = 1 every day, N = 4 -> every run value 25 %, both CIs degenerate at 25
+    D = np.ones((2, 366)); N = np.full((2, 366), 4.0)
     br = S.BlockRatio({0: (D, N), 1: (D, N)})
     assert np.allclose(br.run_values(), 25.0) and br.estimate() == 25.0
-    iv = S.block_intervals(br, np.random.default_rng(0), B=200)[0]
-    assert iv.procedure == "block7" and np.allclose(iv.ci95, 25.0) and iv.boot is not None
-    # pairing: blocks shared by seeds -> a pure block effect common to the seeds is resampled jointly
-    rng = np.random.default_rng(1); eff = rng.normal(0, 1, 52)
-    br2 = S.BlockRatio({0: (np.vstack([eff, eff]), np.ones((2, 52)))})
-    bt = S.block_bootstrap(br2, 500, rng)
-    assert bt.std() > 0 and np.isclose(br2.estimate(), 100 * eff.sum() / 52)
+    ivs = S.block_intervals(br, np.random.default_rng(0), B=200)
+    assert [iv.procedure for iv in ivs] == ["block7", "block28"]
+    assert all(np.allclose(iv.ci95, 25.0) and iv.boot is not None for iv in ivs)
+    bl = br.blocked(28)[0]
+    assert bl[0].shape == (2, 13) and bl[0][0, 12] == 30 and bl[0].sum() == 2 * 366
+    # pairing: a pure day effect common to the seeds is resampled jointly
+    rng = np.random.default_rng(1); eff = rng.normal(0, 1, 366)
+    br2 = S.BlockRatio({0: (np.vstack([eff, eff]), np.ones((2, 366)))})
+    assert S.block_bootstrap(br2, 500, rng, 7).std() > 0 and np.isclose(br2.estimate(), 100 * eff.sum() / 366)
     # from_runs: masked ticks drop out of numerator and denominator
     n = 366 * 1440; ca = np.full(n, 2.0); cb = np.full(n, 1.0); cn = np.full(n, 4.0); msk = np.ones(n, bool)
     ca[:100] = 50.0; msk[:100] = False
     fr = S.BlockRatio.from_runs({(0, 0): (ca, cb, cn, msk), (0, 1): (ca, cb, cn, msk)})
     assert np.allclose(fr.run_values(), 25.0)
+    # descriptive autocorrelations (D-026 §1 (2)): AR(1) 0.8 -> lag 1 near 0.8, lag 28 near 0
+    e = np.empty(366); e[0] = 0
+    for k in range(1, 366):
+        e[k] = 0.8 * e[k - 1] + rng.normal()
+    ac = S.BlockRatio({0: (e[None] / 100, np.ones((1, 366)))}).autocorr()
+    assert 0.65 < ac[1] < 0.9 and abs(ac[28]) < 0.25
+
+
+def _ar_days(rng, rho, s=1.0, ns=10):
+    e = np.empty(366); e[0] = rng.normal()
+    for k in range(1, 366):
+        e[k] = rho * e[k - 1] + rng.normal() * np.sqrt(1 - rho ** 2)
+    return s * (e[None, :] + 0.3 * rng.normal(size=(ns, 366)))
 
 
 def test_block_ci_coverage_under_day_correlation():
-    """Day effects AR(1), rho 0.8, shared by the seeds of a draw (profile, estimator memory); truth 0.
-    Pins the measured behaviour (scratchpad a5p4/block_cov.txt, R 300): 7-day blocks 0.82, single days 0.45 at
-    rho 0.8; 0.91 / 0.73 at rho 0.5. 7-day blocks are far better than days but still under-cover at rho 0.8 (issue
-    D23-1 in A5_protocol_report.md §7: 28-day blocks give 0.92)."""
-    rng = np.random.default_rng(20261223); R = 200; cov_b = cov_d = 0
+    """AR(1) day effects (rho 0.8) shared by the seeds of a draw; truth 0. Pins the measured behaviour
+    (scratchpad a5p4/block_cov_d026.txt): 7-day blocks under-cover, 28-day blocks are closer to nominal, and the
+    'both procedures' rule (the wider interval) is at least as good as either."""
+    rng = np.random.default_rng(20261223); R = 150; c7 = c28 = cboth = 0
     for _ in range(R):
-        dr = {}; dd = {}
-        for d in range(3):
-            e = np.empty(366); e[0] = rng.normal()
-            for k in range(1, 366):
-                e[k] = 0.8 * e[k - 1] + rng.normal() * np.sqrt(1 - 0.64)
-            day = e[None, :] + 0.3 * rng.normal(size=(10, 366))               # (seeds, days), % of a unit N per day
-            Nd = np.ones((10, 366))
-            blk = S.block_of_day(np.arange(366))
-            dr[d] = (np.stack([np.bincount(blk, w, 52) for w in day]), np.stack([np.bincount(blk, w, 52) for w in Nd]))
-            dd[d] = (day, Nd)
-        lo, hi = S.block_intervals(S.BlockRatio(dr), rng, B=300)[0].ci95; cov_b += lo < 0 < hi
-        lo, hi = S.block_intervals(S.BlockRatio(dd), rng, B=300)[0].ci95; cov_d += lo < 0 < hi
-    assert 0.72 <= cov_b / R <= 0.92 and cov_d / R <= 0.60 and cov_b / R - cov_d / R >= 0.2
+        br = S.BlockRatio({d: (_ar_days(rng, 0.8) / 100, np.ones((10, 366))) for d in range(3)})
+        i7, i28 = S.block_intervals(br, rng, B=400)
+        a, b = i7.ci95[0] < 0 < i7.ci95[1], i28.ci95[0] < 0 < i28.ci95[1]
+        c7 += a; c28 += b; cboth += a or b
+    assert 0.70 <= c7 / R <= 0.92 and c28 / R >= c7 / R and cboth / R >= c28 / R

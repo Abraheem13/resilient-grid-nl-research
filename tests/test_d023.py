@@ -111,11 +111,11 @@ def test_escalation_plan_kr6_bound_and_rl15():
 
 
 def test_mv_escalation_first_tunes_untuned_arms():
-    rows = matrix.escalation("MV-mix")
+    rows = matrix.escalation("MV-mix", dict(seeds=10, mv_months=12))
     tun = [r for r in rows if r["cell_role"] == "escalation_tuning"]
     ev = [r for r in rows if r["cell_role"] == "escalation"]
-    assert {r["arm"] for r in tun} == set(matrix.MV_UNTUNED) and {r["cell"] for r in tun} == {"TP-2"}
+    assert {r["arm"] for r in tun} == set(matrix.MV_UNTUNED) - {"B7"} and {r["cell"] for r in tun} == {"TP-2"}
     assert {r["draw"] for r in tun} == set(schedules.TP_DRAWS)
     assert rows.index(tun[-1]) < rows.index(ev[0])                     # tuning rows come first
     assert set(matrix.MV_UNTUNED) == {"B3", "B7", "B8", "B9", "B10", "N0", "N1", "N2"}
-    assert all(r["cell_role"] == "escalation" for r in matrix.escalation("33-iii"))
+    assert all(r["cell_role"] == "escalation" for r in matrix.escalation("33-iii", dict(seeds=10, mv_months=12)))

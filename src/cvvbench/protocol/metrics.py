@@ -174,6 +174,31 @@ def background_mask(entries, n_ticks: int, W: int = W_MIN) -> np.ndarray:
     return m
 
 
+NEAR_END_MIN = 180          # A7 m-1, m-2: 3 h after an interval end (descriptive only)
+
+
+def _ends(entries):
+    return sorted((int(e["t"]), int(e.get("end", e["t"]))) for e in entries)
+
+
+def back_to_back_count(entries, gap: int = NEAR_END_MIN) -> int:
+    """A7 m-1: number of entries starting < `gap` min after the previous entry's interval end (descriptive)."""
+    iv = _ends(entries); n = 0
+    for (t0, e0), (t1, _) in zip(iv, iv[1:]):
+        n += 0 <= t1 - e0 < gap
+    return int(n)
+
+
+def background_near_entry_share(entries, n_ticks: int, W: int = W_MIN, h: int = NEAR_END_MIN) -> float:
+    """A7 m-2: share of MV-mix background ticks lying within `h` min after an entry end (return-to-base or repair
+    transients counted as background; descriptive)."""
+    bg = background_mask(entries, n_ticks, W)
+    near = np.zeros(n_ticks, bool)
+    for t, e in _ends(entries):
+        end = max(e, t + W); near[min(end, n_ticks):min(end + h, n_ticks)] = True
+    return float((bg & near).sum() / bg.sum()) if bg.any() else float("nan")
+
+
 MIX_MASK = 360              # 33-i: [t0, t0 + 360) of every mixture visit is masked (A6_tuning_schedules.md §2, D-022)
 
 
@@ -277,6 +302,22 @@ def run_metrics(cell: str, entries, c, c_orc, c_nc, vm_flag=None, v_int=None, bo
             out["VM_run"] = int(np.asarray(vm_flag, bool)[mask if mask is not None else slice(None)].sum())
         if v_int is not None:
             out["VI_run"] = float(np.asarray(v_int, float)[mask if mask is not None else slice(None)].sum())
+        # D-027 §1: day-level sums for the block bootstraps and the per-day VM unit (A8 table `days.csv`, proposed)
+        keep = np.ones(n, bool) if mask is None else mask
+        nd = n // 1440
+        def per_day(x):
+            x = np.where(keep, np.asarray(x, float), 0.0)[: nd * 1440]
+            return x.reshape(nd, 1440).sum(1)
+        out["day_num"] = per_day(np.asarray(c, float) - np.asarray(c_orc, float))   # sum (c - c^orc) over kept ticks
+        out["day_den"] = per_day(c_nc)                                               # sum c^nc over kept ticks
+        out["day_kept"] = per_day(np.ones(n))
+        if vm_flag is not None:
+            out["day_VM"] = per_day(np.asarray(vm_flag, bool))
+        if v_int is not None:
+            out["day_VI"] = per_day(v_int)
+        if sel == "background":                                  # A7 m-1, m-2: descriptive counts only
+            out["n_back_to_back"] = back_to_back_count(entries)
+            out["background_share_near_entry_end"] = background_near_entry_share(entries, n, W)
         if sel == "mix_mask":                                    # 33-i secondaries S3 (J_mix) and S4 (J_ss)
             out["J_ss"] = steady_state_run(c, mask)
             mw = windows_from_entries(entries, n, W, kind="mix_visit")

@@ -21,7 +21,8 @@ Two layers, both fixed before any learner runs:
      below 0 (D-023 O-1). Outside F1 a trigger gives "exceeds prediction". The audit and the reduced-arm escalation
      run on the POINT form of (ii)/(iii) (`Contrast.audit`, `Contrast.escalation`).
      Labels (§A10.2 item 3, D-023 §8): `outcome_label()`; a "label cell" is one where 0.25 % J_nc >= the G2 ceiling
-     under any reported weighting; there "tie" is never printed and F2 is called "non-inferiority at 0.25 % J_nc".
+     under any reported weighting; there "tie" is never printed and F2 is called "non-inferiority at 0.25 % of the
+     no-control cost" (D-026 §3, §4: that unit wording in every printed sentence; "% J_nc" only in comments).
      Family E: `e_half_ceiling()` (TOST at 1/2 ceiling, "not powered" when the §A10.4 rule fails).
 `RULES` holds the ruled values; `LITERAL` (the v2.5 text) and `A5_PROPOSAL` exist only for the rate tables in tests.
 Sign convention: Delta = arm - comparator, costs in % J_nc, negative = the arm is better.
@@ -65,13 +66,14 @@ def eligible(k0_active: bool, ceiling_mean: float | None) -> bool:
 
 
 def _nv(ceiling: dict) -> str | None:
-    if ceiling["boot_hi"] >= S.FLOOR:
+    S.check_ceiling(ceiling)
+    if ceiling["hi"] >= S.FLOOR:
         return None
     return "N-V (marginal)" if ceiling.get("t_hi", -np.inf) > S.FLOOR else "N-V"
 
 
 def null_reason(k0_active: bool, ceiling: dict | None) -> str:
-    """§A4.5 null reason from K0 and the unit's G2 ceiling dict (stats.g2_ceiling keys boot_hi, t_hi, mean)."""
+    """§A4.5 null reason from K0 and the unit's G2 ceiling dict (stats.g2_ceiling format: mean, lo, hi, t_hi)."""
     if not k0_active:
         if ceiling is None:
             return "N-I"
@@ -124,17 +126,21 @@ class Contrast:
     contrast: str
     cost: list                       # stats.Interval per pre-registered procedure (Delta cost, % J_nc)
     comparator_excess: float         # comparator's per-window-mean excess over U1 (% J_nc) on the TUNING draws (P-11)
-    vm: list | None = None           # stats.Interval per procedure for Delta VM (arm - B0), or None if NI not applicable
+    vm: list | None = None           # stats.Interval per procedure for Delta VM (arm - B0); MANDATORY (A10 F-2)
     vm_ceiling_ge1: bool = False     # cell's G2 VM ceiling >= 1 VM per event (then a win needs a VM reduction >= 1)
     eligible: bool = False
     exploratory: bool = False        # set E (OC-3): reported with unadjusted CIs, never confirmatory
-    vs_u1: list | None = None        # Interval per procedure of (arm - U1); item-9 (ii) (default: cost + gap)
-    vs_R: dict | None = None         # {arm of R: [Interval per procedure] of (this arm - that arm)}; item-9 (iii)
-    beats_every_arm_of_R: bool = False   # point form of (iii) (when vs_R is not given)
-    ceiling: dict | None = None      # G2 ceiling of the cell, primary weighting at the frozen controller: mean, lo, hi
+    vs_u1: list | None = None        # Interval per procedure of (arm - U1) on EVALUATION data; MANDATORY (A10 F-3)
+    vs_R: dict | None = None         # {arm of C-: [Interval per procedure] of (this arm - that arm)}; item-9 (iii) and
+                                     # the escalation; C- = statistics.item9_reference_set (D-027 §2, §7); MANDATORY
+    ceiling: dict | None = None      # G2 ceiling, primary weighting, frozen controller: stats.g2_ceiling format; MANDATORY
     other_weightings: tuple = ()     # G2 ceiling means under the other reported weightings (I-066)
     excess_from: str = "tuning"      # P-11: the margin's comparator excess must come from the tuning draws
     rules: dict | None = None        # per-contrast override of RULES (rate tables only)
+    arm: str = ""                    # roster key (D-027 §3): (cell, arm, vs, test); empty -> parsed from `contrast`
+    vs: str = ""
+    run_failures: int = 0            # D-027 §4: failed runs (after one re-run) of this arm or the comparator here
+    failure_rule_hit: bool = False   # >= 10 % of an arm's runs failed, a whole draw lost, or the comparator failed
     per_procedure: list = field(default_factory=list)
     code: str = ""
     worse: bool = False              # T with the 95 % CI excluding 0 against the arm (O-2)
@@ -143,18 +149,19 @@ class Contrast:
     label: str = ""
     flags: list = field(default_factory=list)
 
+    def __post_init__(self):
+        if "-vs-" in self.contrast:
+            a, v = self.contrast.split("-vs-", 1)
+            self.arm = self.arm or a; self.vs = self.vs or v
+
     @property
     def label_cell(self) -> bool:
         """D-023 §2 item 3: 0.25 % J_nc >= the G2 ceiling under any reported weighting."""
-        if self.ceiling is None:
-            return False
         return min([self.ceiling["mean"], *self.other_weightings]) <= S.TIE_ABS
 
 
 def _vm_state(c: Contrast, k: int) -> str:
     """'ok' (NI shown), 'harm' (lower 95 % limit > +1 VM), 'not_shown' (neither)."""
-    if c.vm is None:
-        return "ok"
     iv = c.vm[k]
     if S.vm_noninferior(iv):
         return "ok"
@@ -173,8 +180,9 @@ def _one(c: Contrast, k: int, margin: float) -> str:
     if vm == "not_shown":                                            # 'harm_shown': no claim either way
         return "inconclusive"
     red = -iv.estimate
-    win = (red >= S.FLOOR and red >= S.DELTA_K2 * abs(c.comparator_excess) and iv.ci95[1] < 0
-           and (not c.vm_ceiling_ge1 or (c.vm is not None and c.vm[k].estimate <= -1.0)))
+    gap_eval = c.vs_u1[k].estimate - iv.estimate            # comparator - U1 on evaluation data (A10 F-3)
+    win = (red >= S.FLOOR and red >= S.DELTA_K2 * abs(gap_eval) and iv.ci95[1] < 0
+           and (not c.vm_ceiling_ge1 or c.vm[k].estimate <= -1.0))
     if win:
         return "W"
     return "T" if tie else "inconclusive"
@@ -191,29 +199,25 @@ def _item9(c: Contrast) -> list:
     if c.per_procedure and all(p == "W" for p in c.per_procedure):
         trig.append("win pattern")
     rule = _rule(c.rules, "item9_trigger")
-    gap = abs(c.comparator_excess)
-    point_ii = -c.cost[0].estimate > gap
-    point_iii = (all(ivs[0].estimate < 0 for ivs in c.vs_R.values()) if c.vs_R else False) or c.beats_every_arm_of_R
+    point_ii = c.vs_u1[0].estimate < 0                       # arm below U1 on evaluation data (A10 F-3)
+    point_iii = all(ivs[0].estimate < 0 for ivs in c.vs_R.values())
     if rule == "point":
         if point_ii:
             trig.append("gain exceeds the comparator-to-U1 gap")
         if point_iii:
-            trig.append("beats every arm of R")
+            trig.append("beats every arm of the reference set C-")
     else:
         lev = "90 %" if rule == "ci90" else "95 %"
-        if c.vs_u1 is not None:
-            below = all(_hi(iv, rule) < 0 for iv in c.vs_u1)
-        else:                                                        # gap held fixed: (arm - U1) = Delta + gap
-            below = all(_hi(iv, rule) + gap < 0 for iv in c.cost)
-        beats = bool(c.vs_R) and all(all(_hi(iv, rule) < 0 for iv in ivs) for ivs in c.vs_R.values())
+        below = all(_hi(iv, rule) < 0 for iv in c.vs_u1)
+        beats = all(all(_hi(iv, rule) < 0 for iv in ivs) for ivs in c.vs_R.values())
         if below:
             trig.append(f"gain exceeds the comparator-to-U1 gap ({lev} CI)")
         if beats:
-            trig.append(f"beats every arm of R ({lev} CI)")
+            trig.append(f"beats every arm of the reference set C- ({lev} CI)")
         if point_ii and not below:                                    # flag only where the CI trigger is false
             c.flags.append("point estimate beyond the comparator-to-U1 gap only, not significant (code unchanged)")
         if point_iii and not beats:
-            c.flags.append("point estimate below every arm of R only, not significant (code unchanged)")
+            c.flags.append("point estimate below every arm of the reference set C- only, not significant (code unchanged)")
     c.audit = bool(trig) or point_ii or point_iii
     c.escalation = point_iii and not c.eligible
     if c.escalation:
@@ -226,38 +230,83 @@ def _f(x):
     return f"{x:+.3f}"
 
 
+UNIT = "% of the no-control cost"      # D-026 §4: the only unit wording in printed sentences
+
+
+def _delta(c: Contrast) -> str:
+    """Δ with the 95 % CI of EVERY procedure (D-026 §1: both 33-i block CIs printed)."""
+    cis = "; ".join(f"[{_f(iv.ci95[0])}, {_f(iv.ci95[1])}] ({iv.procedure})" for iv in c.cost)
+    return f"Δ = {_f(c.cost[0].estimate)} {UNIT}, 95 % CI {cis}"
+
+
+def _pct(c: Contrast, m: float) -> str:
+    cis = "; ".join(f"[{100 * iv.ci95[0] / m:+.0f}, {100 * iv.ci95[1] / m:+.0f}] ({iv.procedure})" for iv in c.cost)
+    return f"{100 * c.cost[0].estimate / m:+.0f} % of the ceiling, {cis}"
+
+
 def outcome_label(c: Contrast) -> str:
-    """The printed outcome (D-023 §2 item 3, item 6; §8 G-2, G-3). Never 'tie' in a label cell."""
-    iv = c.cost[0]; d = f"Δ = {_f(iv.estimate)} % J_nc [{_f(iv.ci95[0])}, {_f(iv.ci95[1])}]"
+    """The printed outcome (D-023 §2 item 3, item 6; §8 G-2, G-3; D-026 §3, §4). The code letter stays T in tables;
+    in a label cell the words 'tie', 'equivalent' and 'matched' are never printed."""
+    d = _delta(c)
     if c.code != "T":
         return f"{c.code} ({d})"
     if not c.label_cell:
         return f"T: statistically worse, practically equivalent ({d})" if c.worse else f"T ({d})"
     ce = c.ceiling; cs = f"{ce['mean']:.3f} %"
     if ce.get("lo", -np.inf) > 0:
-        pct = (f"{100 * iv.estimate / ce['mean']:+.0f} % [{100 * iv.ci95[0] / ce['mean']:+.0f}, "
-               f"{100 * iv.ci95[1] / ce['mean']:+.0f}] of the ceiling")
-        head = ("T: statistically worse, within ±0.25 % J_nc, a margin larger than the entire value of perfect "
+        head = (f"T: statistically worse, within ±0.25 {UNIT}, a margin larger than the entire value of perfect "
                 f"sensitivity knowledge in this cell ({cs})" if c.worse else
-                "T: within ±0.25 % J_nc, a margin larger than the entire value of perfect sensitivity knowledge "
+                f"T: within ±0.25 {UNIT}, a margin larger than the entire value of perfect sensitivity knowledge "
                 f"in this cell ({cs})")
-        return f"{head}; {d} = {pct}"
+        return f"{head}; {d} = {_pct(c, ce['mean'])}"
     nov = f"no positive value demonstrated in this cell (G2 ceiling {cs} [{ce['lo']:.3f}, {ce['hi']:.3f}])"
-    head = ("T: statistically worse, within ±0.25 % J_nc, in a cell with no positive value demonstrated" if c.worse
-            else "T: within ±0.25 % J_nc, a margin larger than the entire value of perfect sensitivity knowledge "
-                 "in this cell")
-    return f"{head}; {d}; {nov}"
+    if c.worse:
+        return f"T: statistically worse, within ±0.25 {UNIT}, in a cell with no positive value demonstrated; {d}; {nov}"
+    return f"Non-inferiority at 0.25 {UNIT}: {d}; {nov}"          # D-026 §3
 
 
 def claim_name(c: Contrast) -> str:
-    """D-023 §8 (1): what Results and the abstract call a passed F2 cost test."""
-    return "non-inferiority at 0.25 % J_nc" if c.label_cell else "equivalence"
+    """D-023 §8 (1), D-026 §4: what Results and the abstract call a passed F2 cost test."""
+    return f"non-inferiority at 0.25 {UNIT}" if c.label_cell else "equivalence"
+
+
+NEVER_REFERENCE = ("N0", "N1", "N2", "N3", "B7", "B8", "U1", "U2", "B_nc")   # D-027 §2: never in C-
+
+
+def _procs(ivs):
+    return [iv.procedure for iv in ivs]
+
+
+def validate(c: Contrast) -> None:
+    """A10 F-1 to F-3, D-027 §2: every input a code depends on is present, in the one format, under the same
+    procedure list; nothing defaults silently."""
+    if not c.cost:
+        raise ValueError(f"{c.cell} {c.contrast}: no cost intervals")
+    pr = _procs(c.cost)
+    if len(set(pr)) != len(pr):
+        raise ValueError(f"duplicate procedures {pr}")
+    for name in ("vm", "vs_u1"):
+        v = getattr(c, name)
+        if v is None:
+            raise ValueError(f"{c.cell} {c.contrast}: `{name}` is mandatory (A10 F-2/F-3)")
+        if _procs(v) != pr:
+            raise ValueError(f"{c.cell} {c.contrast}: `{name}` procedures {_procs(v)} != cost procedures {pr}")
+    if not c.vs_R:
+        raise ValueError(f"{c.cell} {c.contrast}: `vs_R` over the reference set C- is mandatory (D-027 §7)")
+    bad = [a for a in c.vs_R if a.split("(")[0] in NEVER_REFERENCE]
+    if bad:
+        raise ValueError(f"{c.cell}: {bad} can never be in the reference set C- (D-027 §2)")
+    for a, v in c.vs_R.items():
+        if _procs(v) != pr:
+            raise ValueError(f"{c.cell} vs_R[{a}] procedures {_procs(v)} != {pr}")
+    S.check_ceiling(c.ceiling)
+    if c.vs.split("(")[0] in NEVER_REFERENCE:
+        raise ValueError(f"{c.cell}: comparator {c.vs} is not in C- (D-027 §2)")
 
 
 def decide(c: Contrast) -> Contrast:
     """Fill c.per_procedure, c.code, c.flags, c.label (before Holm; `apply_family` updates code and label)."""
-    if c.vm is not None and len(c.vm) != len(c.cost):
-        raise ValueError("cost and VM need the same procedures")
+    validate(c)
     if c.excess_from != "tuning":
         raise ValueError("D-023 P-11: the TOST margin's comparator excess comes from the tuning draws")
     margin = S.tie_margin(c.comparator_excess)
@@ -273,7 +322,7 @@ def decide(c: Contrast) -> Contrast:
         c.flags.append("required margin exceeds the tie margin (§A10.4 rule)")
     if any(_vm_state(c, k) == "not_shown" for k in range(len(c.cost))):
         c.flags.append("VM non-inferiority not shown")
-    if c.vm is not None and any(iv.ci95[0] > 0 for iv in c.vm):
+    if any(iv.ci95[0] > 0 for iv in c.vm):
         c.flags.append("statistically more violation-minutes than B0 (95 % CI lower limit > 0)")
     trig = _item9(c)
     if trig and not c.eligible:
@@ -284,6 +333,10 @@ def decide(c: Contrast) -> Contrast:
         c.flags.append("item 9 audit required: gain exceeds the comparator-to-U1 gap (defect until audited)")
     if c.audit and not trig:
         c.flags.append("item 9 audit (a)-(d) runs on the point-estimate trigger")
+    if c.failure_rule_hit:                         # D-027 §4: a failing learner (or comparator) cannot become T
+        code = f"inconclusive (run failures: {c.run_failures})"
+    elif c.run_failures:
+        c.flags.append(f"run failures dropped pairwise: {c.run_failures} (draw, seed) pairs, never imputed (D-027 §4)")
     c.code = code
     c.label = outcome_label(c)
     return c
@@ -298,33 +351,88 @@ def summarise_ties(contrasts: list) -> dict:
                      f"{n_l} of {len(T)} are in cells where the margin exceeds the value at stake")
 
 
-def vm_noninferiority(cell: str, vm: list, contrast: str = "") -> dict:
-    """OC-9 per cell and arm (F2): NI holds only if every procedure shows it. p = max over procedures (for Holm)."""
+def vm_noninferiority(cell: str, vm: list, contrast: str = "", arm: str = "", vs: str = "B0",
+                      cert_breach: bool = False, failure_rule_hit: bool = False, run_failures: int = 0) -> dict:
+    """OC-9 per cell and arm (F2, F5): NI holds only if every procedure shows it; harm only if every procedure shows
+    it. p = max over procedures (for Holm). D-027 §4: a CERT_BREACH reads 'not shown (certificate breach)'; the
+    failed-run rule reads 'inconclusive (run failures: k)'."""
+    if not arm and "-vs-" in contrast:
+        arm = contrast.split("-vs-")[0]
     per = [S.vm_noninferior(iv) for iv in vm]
     harm = [iv.ci95[0] > S.VM_NI for iv in vm]
     code = "NI" if all(per) else ("harm" if all(harm) else "not shown")
-    return dict(cell=cell, contrast=contrast, holds=all(per), per_procedure=per, code=code,
-                p=max(S.p_ni(iv) for iv in vm), exploratory=False)
+    if cert_breach:
+        code = "not shown (certificate breach)"
+    if failure_rule_hit:
+        code = f"inconclusive (run failures: {run_failures})"
+    return dict(cell=cell, contrast=contrast, arm=arm, vs=vs, test="vm_ni", holds=code == "NI", per_procedure=per,
+                code=code, p=max(S.p_ni(iv) for iv in vm), exploratory=False)
 
 
-def apply_family(contrasts: list, family: str, alpha: float = S.ALPHA, ni_tests: list | None = None) -> list:
-    """Holm across a family; p-value of a test = max over its procedures (P-12; no normal fallback).
-    F1: win tests of eligible contrasts. F2: every TOST AND every VM non-inferiority test (§A10.3). The VM test of a
-    contrast with `vm` is built here (key (cell, contrast)) unless one with that key is passed in `ni_tests`;
-    further NI tests (OC-9 arms without a cost contrast) are passed in `ni_tests`.
-    After Holm: a T needs BOTH its TOST and its VM test to pass (D-023 item 2); else 'inconclusive' with the flag.
-    Exploratory contrasts (set E) are never adjusted. Returns (test, adjusted p) pairs in family order."""
-    pool = [c for c in contrasts if not c.exploratory]
+METRIC_TESTS = {"cost": "diff_cost", "VM": "diff_VM", "VI": "diff_VI"}
+
+
+def difference_test(cell: str, arm: str, vs: str, metric: str, ivs: list, failure_rule_hit: bool = False,
+                    run_failures: int = 0) -> dict:
+    """F3 / F4 / E (KR-4) two-sided difference test of (arm - vs); lower is better for cost, VM and VI.
+    'W' (arm lower) or 'L' (arm higher) needs every procedure's 95 % CI to exclude 0 on that side AND Holm; else
+    'no difference shown'. p = max over procedures of the two-sided p (P-12)."""
+    if metric not in METRIC_TESTS:
+        raise ValueError(metric)
+    lower = all(iv.ci95[1] < 0 for iv in ivs); higher = all(iv.ci95[0] > 0 for iv in ivs)
+    code = "W" if lower else "L" if higher else "no difference shown"
+    if failure_rule_hit:
+        code = f"inconclusive (run failures: {run_failures})"
+    zero = all(iv.estimate == 0 and iv.ci95[0] == 0 and iv.ci95[1] == 0 for iv in ivs)
+    return dict(cell=cell, arm=arm, vs=vs, test=METRIC_TESTS[metric], metric=metric, ivs=ivs, code=code,
+                p=max(S.p_diff(iv) for iv in ivs), all_zero=zero, exploratory=False,
+                label=f"{arm} − {vs}, {metric}: " + "; ".join(
+                    f"{iv.estimate:+.3f} [{iv.ci95[0]:+.3f}, {iv.ci95[1]:+.3f}] ({iv.procedure})" for iv in ivs))
+
+
+def test_key(t) -> tuple:
+    """Roster key (metric cell, arm, vs, test), D-027 §3."""
+    if isinstance(t, Contrast):
+        return (t.cell, t.arm, t.vs, "tost")
+    return (t["cell"], t["arm"], t["vs"], t["test"])
+
+
+def _check_roster(items: list, roster, family: str) -> None:
+    if roster is None:
+        raise ValueError(f"{family}: the roster from thresholds.yaml is required; no other roster is accepted (D-027 §3)")
+    have = [test_key(t) for t in items]; want = [tuple(r) for r in roster]
+    if len(set(have)) != len(have):
+        raise ValueError(f"{family}: duplicate tests {sorted({k for k in have if have.count(k) > 1})}")
+    if set(have) != set(want) or len(set(want)) != len(want):
+        raise ValueError(f"{family}: roster mismatch; missing {sorted(set(want) - set(have))}, "
+                         f"not in the roster {sorted(set(have) - set(want))}")
+
+
+FAMILIES = ("F1", "F2", "F3", "F4", "F5", "E")
+
+
+def apply_family(tests: list, family: str, roster=None, alpha: float = S.ALPHA, ni_tests: list | None = None) -> list:
+    """Holm across a family; p of a test = max over its procedures (P-12; no normal fallback). The tests must be
+    EXACTLY the family's roster (D-027 §3: keys (metric cell, arm, vs, test) from thresholds.yaml), else ValueError.
+    F1: win tests. F2: every TOST of `tests` (Contrasts) AND every VM NI test (each Contrast's own, key (cell, arm,
+    'B0', 'vm_ni'), unless one with that key is passed in `ni_tests`). After Holm a T needs BOTH its TOST and its VM
+    test (D-023 item 2). F3, F4: `difference_test` dicts. F5: `vm_noninferiority` dicts. E: exploratory, unadjusted
+    (adjusted p = raw p). Returns (test, adjusted p) pairs in family order."""
+    if family not in FAMILIES:
+        raise ValueError(family)
     if family == "F2":
-        given = {(t["cell"], t["contrast"]): t for t in (ni_tests or []) if not t.get("exploratory")}
+        pool = [c for c in tests if isinstance(c, Contrast)]
+        if len(pool) != len(tests) or any(c.exploratory for c in pool):
+            raise ValueError("F2 takes the confirmatory Contrasts only (VM tests are built or passed in ni_tests)")
+        given = {test_key(t): t for t in (ni_tests or [])}
         own = {}
         for c in pool:
-            k = (c.cell, c.contrast)
-            if k in given:
-                own[k] = given.pop(k)
-            elif c.vm is not None:
-                own[k] = vm_noninferiority(c.cell, c.vm, c.contrast)
+            k = (c.cell, c.arm, "B0", "vm_ni")
+            own[k] = given.pop(k) if k in given else vm_noninferiority(c.cell, c.vm, c.contrast, c.arm, "B0",
+                                                                        failure_rule_hit=c.failure_rule_hit,
+                                                                        run_failures=c.run_failures)
         nis = list(own.values()) + list(given.values())
+        _check_roster(pool + nis, roster, family)
         items = [(c, max(S.p_tost(iv, S.tie_margin(c.comparator_excess)) for iv in c.cost)) for c in pool]
         items += [(t, t["p"]) for t in nis]
         rej, adj = S.holm([p for _, p in items], alpha)
@@ -336,14 +444,25 @@ def apply_family(contrasts: list, family: str, alpha: float = S.ALPHA, ni_tests:
                 t["holm_pass"] = bool(r)
                 if t["code"] == "NI" and not r:
                     t["code"] = "not shown"; t["holds"] = False; t.setdefault("flags", []).append(FLAG_HOLM_VM)
-        _link_vm(pool, own)
+        _link_vm(pool, {(c.cell, c.contrast): own[(c.cell, c.arm, "B0", "vm_ni")] for c in pool})
         for c in pool:
             c.label = outcome_label(c)
         return [(t, a) for (t, _), a in zip(items, adj)]
+    if family == "E":
+        _check_roster(tests, roster, family)
+        out = []
+        for t in tests:
+            if isinstance(t, Contrast):
+                t.exploratory = True
+                out.append((t, max(S.p_tost(iv, S.tie_margin(t.comparator_excess)) for iv in t.cost)))
+            else:
+                t["exploratory"] = True; out.append((t, t.get("p", float("nan"))))
+        return out
+    _check_roster(tests, roster, family)
     if family == "F1":
         from scipy import stats as st
         ps = []
-        for c in pool:
+        for c in tests:
             pp = []
             for iv in c.cost:
                 if iv.df is not None:
@@ -354,12 +473,43 @@ def apply_family(contrasts: list, family: str, alpha: float = S.ALPHA, ni_tests:
                     pp.append((1 + np.sum(iv.boot >= 0)) / (len(iv.boot) + 1))
             ps.append(max(pp))
         rej, adj = S.holm(ps, alpha)
-        for c, r in zip(pool, rej):
+        for c, r in zip(tests, rej):
             if c.code == "W" and not r:
                 c.code = "inconclusive"; c.flags.append("Holm F1 not passed")
             c.label = outcome_label(c)
-        return list(zip(pool, adj))
-    raise ValueError(family)
+        return list(zip(tests, adj))
+    want = {"F3": ("diff_cost",), "F4": tuple(METRIC_TESTS.values()), "F5": ("vm_ni",)}[family]
+    if any(t["test"] not in want for t in tests):
+        raise ValueError(f"{family} holds only {want} tests")
+    rej, adj = S.holm([t["p"] for t in tests], alpha)
+    for t, r in zip(tests, rej):
+        t["holm_pass"] = bool(r)
+        if family == "F5":
+            if t["code"] == "NI" and not r:
+                t["code"] = "not shown"; t["holds"] = False; t.setdefault("flags", []).append("NI not passed after Holm F5")
+        elif t["code"] in ("W", "L") and not r:
+            t["code"] = "no difference shown"; t.setdefault("flags", []).append(f"Holm {family} not passed")
+    return list(zip(tests, adj))
+
+
+OFO_DROOP = "certified OFO outperformed tuned droop"
+
+
+def ofo_droop_wording(f4: list, cells: tuple) -> str:
+    """D-027 §6 and §3 addendum: the 'outperformed' wording for B0 - B1 over `cells` (one cell, or MV-mix's three
+    metric cells) only if EVERY cost contrast there is W and no VM or VI contrast is L, all after Holm F4.
+    Otherwise the trade-off is named. Zero VM and VI is stated."""
+    ts = [t for t in f4 if t["cell"] in cells and t["arm"] == "B0" and t["vs"] == "B1"]
+    if len(ts) != 3 * len(cells):
+        raise ValueError(f"B0 - B1 needs cost, VM and VI in each of {cells}")
+    cost = [t for t in ts if t["metric"] == "cost"]; viol = [t for t in ts if t["metric"] != "cost"]
+    zero = all(t["all_zero"] for t in viol)
+    if all(t["code"] == "W" for t in cost) and not any(t["code"] == "L" for t in viol):
+        txt = OFO_DROOP + (" (violation-minutes and the violation integral are 0 for both; the claim rests on cost "
+                           "alone)" if zero else "")
+        return txt
+    parts = [f"{t['metric']} {t['cell']}: {t['code']}" for t in ts]
+    return "trade-off, no 'outperformed' wording: " + "; ".join(parts)
 
 
 def _link_vm(contrasts: list, own: dict) -> None:
@@ -379,16 +529,17 @@ def e_half_ceiling(cell: str, cost: list, ceiling: dict) -> dict:
     """D-023 §8 (3): family-E discriminating TOST (unadjusted, never confirmatory) at margin = 1/2 x the G2 ceiling
     (frozen controller, primary weighting), only where the ceiling's lower 95 % CI is > 0 and the §A10.4 power rule
     holds under every procedure; otherwise 'not powered' / 'not applicable'."""
+    S.check_ceiling(ceiling)
     m = S.E_HALF_CEILING * float(ceiling["mean"])
     req = max(S.required_margin(iv) for iv in cost)
-    if not ceiling.get("lo", -np.inf) > 0:
+    if not ceiling["lo"] > 0:
         code = "not applicable (no positive value demonstrated)"
     elif req > m:
         code = "not powered"
     else:
         code = "pass" if all(S.tost(iv, m) for iv in cost) else "not shown"
     return dict(cell=cell, family="E", margin=m, required=req, code=code,
-                label=f"E: TOST at ½ × G2 ceiling (±{m:.3f} % J_nc; required {req:.3f}): {code}")
+                label=f"E: TOST at ½ × G2 ceiling (±{m:.3f} {UNIT}; required {req:.3f} {UNIT}): {code}")
 
 
 def mechanism_credit(ci_pairs: dict) -> dict:

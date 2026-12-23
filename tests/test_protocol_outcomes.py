@@ -14,7 +14,7 @@ G2 = pathlib.Path("/tmp/claude-0/s/127954732872/scratchpad/a5p3")
 
 
 def ce(mean, lo, hi, t_hi=None):
-    return dict(mean=mean, boot_lo=lo, boot_hi=hi, t_hi=hi if t_hi is None else t_hi)
+    return dict(mean=mean, lo=lo, hi=hi, t_hi=hi if t_hi is None else t_hi)
 
 
 def test_null_reason_rules():
@@ -62,9 +62,37 @@ def iv(est, half95, half90=None, se=None, proc="hier_boot", df=None):
     return S.Interval(proc, est, (est - half95, est + half95), (est - h90, est + h90), se, df, boot)
 
 
-def C(cost, **kw):
+def shift(ivs, d):
+    return [S.Interval(i.procedure, i.estimate + d, (i.ci95[0] + d, i.ci95[1] + d), (i.ci90[0] + d, i.ci90[1] + d),
+                       i.se, i.df, None if i.boot is None else i.boot + d) for i in ivs]
+
+
+NONLABEL = dict(mean=1.0, lo=0.6, hi=1.4)          # a ceiling well above the margin (not a label cell)
+
+
+def fill(cost, kw):
+    """Mandatory inputs (A10 F-1 to F-3) with neutral defaults: VM NI shown, (arm - U1) = Delta + tuning gap (the old
+    fixed-gap reading), the reference set 1 % above the arm, and a non-label ceiling."""
     kw.setdefault("comparator_excess", 0.19)
-    return O.decide(O.Contrast(cell="33-ii", contrast="N3-vs-B6", cost=cost, **kw))
+    kw.setdefault("vm", [iv(0.0, 0.3, proc=i.procedure, df=i.df) for i in cost])
+    kw.setdefault("vs_u1", shift(cost, abs(kw["comparator_excess"])))
+    kw.setdefault("vs_R", {"B0": shift(cost, 1.0)})
+    kw.setdefault("ceiling", NONLABEL)
+    return kw
+
+
+def K(cell, contrast, cost, gap=0.19, **kw):
+    kw["comparator_excess"] = gap
+    return O.Contrast(cell=cell, contrast=contrast, cost=cost, **fill(cost, kw))
+
+
+def C(cost, contrast="N3-vs-B6", **kw):
+    return O.decide(O.Contrast(cell="33-ii", contrast=contrast, cost=cost, **fill(cost, kw)))
+
+
+def f2_roster(cs, ni=()):
+    keys = [O.test_key(c) for c in cs] + [(c.cell, c.arm, "B0", "vm_ni") for c in cs]
+    return keys + [O.test_key(t) for t in ni if O.test_key(t) not in keys]
 
 
 def test_tie_lose_inconclusive():
@@ -115,24 +143,29 @@ def bt(est, se, B=4000):
 
 
 def test_holm_f2_downgrades_borderline_ties():
-    cs = [C([bt(0.0, 0.08)]) for _ in range(6)]
+    cs = [C([bt(0.0, 0.08)], f"N{i}-vs-B6", vm=[bt(0.0, 0.2)]) for i in range(6)]
     assert all(c.code == "T" for c in cs)                               # p ~ 0.0009 each
-    out = O.apply_family(cs, "F2")
-    assert all(c.code == "T" for c, _ in out)                           # 6 x 0.0009 < 0.05: Holm keeps them
+    out = O.apply_family(cs, "F2", f2_roster(cs))
+    assert all(c.code == "T" for c in cs) and len(out) == 12               # 6 x 0.0009 < 0.05: Holm keeps them
     # six ties at est 0.1, SE 0.085: each passes alone (TOST p ~ 0.04 < 0.05), but not after Holm
-    cs = [C([bt(0.1, 0.085)]) for _ in range(6)]
+    cs = [C([bt(0.1, 0.085)], f"N{i}-vs-B6", vm=[bt(0.0, 0.2)]) for i in range(6)]
     assert all(c.code == "T" for c in cs)
-    out = O.apply_family(cs, "F2")
-    assert all(c.code == "inconclusive" and p > 0.05 for c, p in out)
+    out = O.apply_family(cs, "F2", f2_roster(cs))
+    assert all(c.code == "inconclusive" and p > 0.05 for c, p in out if isinstance(c, O.Contrast))
+    with pytest.raises(ValueError, match="roster"):
+        O.apply_family(cs, "F2")                                        # D-027 §3: no roster, no Holm
+    with pytest.raises(ValueError, match="roster mismatch"):
+        O.apply_family(cs[:5], "F2", f2_roster(cs))
 
 
 def test_holm_f2_includes_vm_noninferiority_tests():
     """O-4: the VM NI tests are in F2 and are adjusted together with the TOSTs."""
-    cs = [C([bt(0.0, 0.08)]) for _ in range(3)]
+    cs = [C([bt(0.0, 0.08)], f"N{i}-vs-B6") for i in range(3)]
     ni = [O.vm_noninferiority("33-ii", [bt(0.0, 0.5)], f"N{i}-vs-B0") for i in range(3)]  # NI alone: p = 2 x 0.023 = 0.046
     assert all(t["code"] == "NI" for t in ni)
-    out = O.apply_family(cs, "F2", ni_tests=ni)
-    assert len(out) == 6 and all(c.code == "T" for c in cs) and all(t["code"] == "not shown" for t in ni)
+    out = O.apply_family(cs, "F2", f2_roster(cs), ni_tests=ni)
+    assert len(out) == 6 and all(t["code"] == "not shown" for t in ni)
+    assert all(c.code == "inconclusive" and O.FLAG_HOLM_VM in c.flags for c in cs)   # each T is linked to its own VM test
 
 
 def test_bootstrap_p_value_has_no_normal_fallback():
@@ -142,7 +175,10 @@ def test_bootstrap_p_value_has_no_normal_fallback():
 
 def test_exploratory_contrast_not_adjusted():
     e = C([iv(0.01, 0.05)], exploratory=True)
-    assert O.apply_family([e], "F2") == [] and e.code == "T"
+    with pytest.raises(ValueError):
+        O.apply_family([e], "F2", [O.test_key(e)])                      # E never enters F2
+    out = O.apply_family([e], "E", [O.test_key(e)])
+    assert e.code == "T" and out[0][1] == max(S.p_tost(i, 0.25) for i in e.cost)
 
 
 def test_mechanism_audit_reproduces():
@@ -169,8 +205,8 @@ def test_pipeline_on_g2_pickle_b0_vs_imm():
     runs = {k: [x for *_, x in sorted(v)] for k, v in runs.items()}
     pr = S.Paired.from_runs(runs)
     assert pr.n_draws == 6 and pr.estimate() == pytest.approx(0.443, abs=5e-4)
-    c = O.decide(O.Contrast(cell="33-iii", contrast="B0-vs-IMM", cost=S.intervals(pr, S.analysis_rng("t"), B=1000),
-                            comparator_excess=0.07))
+    c = O.decide(K("33-iii", "B0-vs-IMM", S.intervals(pr, S.analysis_rng("t"), B=1000, procs=("hier_boot", "draw_t"),
+                                                  expected_draws=sorted(pr.draws)), 0.07))
     assert c.code == "L"
 
 
@@ -180,11 +216,12 @@ def _sim(rules, gap, true=0.0, vm_sd=None, R=300, seed=1):
     rng = np.random.default_rng(seed); n = {}
     for _ in range(R):
         p = S.Paired({d: true + rng.normal(0, .01) + rng.normal(0, .01, (1, 10)) for d in range(5)})
-        vm = None
+        P5 = dict(procs=("hier_boot", "draw_t"), expected_draws=range(5))
+        cost = S.intervals(p, rng, B=300, **P5); kw = {}
         if vm_sd is not None:
             q = S.Paired({d: rng.normal(0, vm_sd) + rng.normal(0, vm_sd, (1, 10)) for d in range(5)})
-            vm = S.intervals(q, rng, B=300)
-        code = O.decide(O.Contrast("x", "y", S.intervals(p, rng, B=300), gap, vm=vm, rules=rules)).code
+            kw["vm"] = S.intervals(q, rng, B=300, **P5)
+        code = O.decide(K("x", "y", cost, gap, rules=rules, **kw)).code
         n[code] = n.get(code, 0) + 1
     return {k: v / R for k, v in n.items()}
 
@@ -231,17 +268,18 @@ def test_ci_rule_no_not_significant_flag_on_a_significant_gain():
     d = C([iv(-0.25, 0.2), iv(-0.25, 0.25, df=4, proc="draw_t")], comparator_excess=0.19, rules=O.A5_PROPOSAL)
     assert any("only, not significant" in f for f in d.flags)              # point beyond gap, CI not: flag only
     R = {"B5": [iv(-0.5, 0.1), iv(-0.5, 0.1, df=4, proc="draw_t")]}
-    e = C([iv(-1.0, 0.1), iv(-1.0, 0.12, df=4, proc="draw_t")], rules=O.A5_PROPOSAL, vs_R=R, beats_every_arm_of_R=True)
-    assert any("beats every arm of R (95 % CI)" in f for f in e.flags) and not any("below every arm of R only" in f for f in e.flags)
+    e = C([iv(-1.0, 0.1), iv(-1.0, 0.12, df=4, proc="draw_t")], rules=O.A5_PROPOSAL, vs_R=R)
+    assert any("beats every arm of the reference set C- (95 % CI)" in f for f in e.flags)
+    assert not any("below every arm of the reference set C- only" in f for f in e.flags)
 
 
 def test_vm_holm_link_ruled():
     """FR wave-3 item 2: cost T, its VM NI passes alone (p 0.046) but fails after Holm F2."""
     def run(rule):
-        cs = [O.decide(O.Contrast("33-ii", f"k{i}", [bt(0.0, 0.08)], 0.19, rules=None if rule is None else dict(vm_holm_link=rule)))
+        cs = [O.decide(K("33-ii", f"N{i}-vs-B6", [bt(0.0, 0.08)], rules=None if rule is None else dict(vm_holm_link=rule)))
               for i in range(3)]
-        ni = [O.vm_noninferiority("33-ii", [bt(0.0, 0.5)], f"k{i}") for i in range(3)]
-        O.apply_family(cs, "F2", ni_tests=ni)
+        ni = [O.vm_noninferiority("33-ii", [bt(0.0, 0.5)], f"N{i}-vs-B0") for i in range(3)]
+        O.apply_family(cs, "F2", f2_roster(cs), ni_tests=ni)
         assert all(t["code"] == "not shown" for t in ni)
         return cs
     assert O.RULES["vm_holm_link"] == "inconclusive"                    # D-023 item 2
@@ -274,35 +312,43 @@ def test_item9_at_90_percent_and_point_audit():
     assert d.code == "T" and d.audit and not d.escalation and any("only, not significant" in f for f in d.flags)
     R = {"B5": [iv(-0.02, 0.05), iv(-0.02, 0.06, df=4, proc="draw_t")], "B6": [iv(-0.01, 0.05), iv(-0.01, 0.06, df=4, proc="draw_t")]}
     e = C([iv(0.0, 0.05), iv(0.0, 0.06, df=4, proc="draw_t")], vs_R=R)    # below every arm of R by point only
-    assert e.code == "T" and e.escalation and e.audit and any("below every arm of R only" in f for f in e.flags)
+    assert e.code == "T" and e.escalation and e.audit and any("below every arm of the reference set C- only" in f for f in e.flags)
     R2 = {k: [iv(-0.2, 0.05), iv(-0.2, 0.06, df=4, proc="draw_t")] for k in ("B5", "B6")}
     f = C([iv(0.0, 0.05), iv(0.0, 0.06, df=4, proc="draw_t")], vs_R=R2)
-    assert f.code == "exceeds prediction" and f.escalation and any("beats every arm of R (90 % CI)" in x for x in f.flags)
+    assert f.code == "exceeds prediction" and f.escalation and any("beats every arm of the reference set C- (90 % CI)" in x for x in f.flags)
 
 
 def test_labels_d023():
+    U = "% of the no-control cost"
     t = [iv(0.01, 0.05), iv(0.01, 0.06, df=4, proc="draw_t")]
     w = [iv(0.05, 0.03), iv(0.05, 0.04, df=4, proc="draw_t")]            # statistically worse, inside the margin
     a = C(t, ceiling=CE_33II)
-    assert a.label_cell and a.label.startswith("T: within ±0.25 % J_nc, a margin larger than the entire value of perfect "
+    assert a.label_cell and a.label.startswith(f"T: within ±0.25 {U}, a margin larger than the entire value of perfect "
                                                "sensitivity knowledge in this cell (0.187 %)")
-    assert "+5 % [-21, +32] of the ceiling" in a.label and "tie" not in a.label and O.claim_name(a) == "non-inferiority at 0.25 % J_nc"
+    assert "+5 % of the ceiling, [-21, +32] (hier_boot); [-27, +37] (draw_t)" in a.label      # every procedure's CI
+    assert "[-0.040, +0.060] (hier_boot); [-0.050, +0.070] (draw_t)" in a.label
+    assert "tie" not in a.label and O.claim_name(a) == f"non-inferiority at 0.25 {U}"
     b = C(w, ceiling=CE_33III)
-    assert b.label.startswith("T: statistically worse, within ±0.25 % J_nc, a margin larger than the entire value of "
+    assert b.label.startswith(f"T: statistically worse, within ±0.25 {U}, a margin larger than the entire value of "
                               "perfect sensitivity knowledge in this cell (0.077 %)") and "of the ceiling" in b.label
-    assert "practically equivalent" not in b.label
-    for ce in (CE_33I, CE_MVII):                                            # G-2: no positive value demonstrated
+    assert "equivalent" not in b.label
+    for ce in (CE_33I, CE_MVII):                                            # G-2 cells
         g = C(w, ceiling=ce)
-        assert g.label.startswith("T: statistically worse, within ±0.25 % J_nc, in a cell with no positive value demonstrated")
+        assert g.label.startswith(f"T: statistically worse, within ±0.25 {U}, in a cell with no positive value demonstrated")
         assert "of the ceiling" not in g.label
-        h = C(t, ceiling=ce)
-        assert "no positive value demonstrated in this cell (G2 ceiling" in h.label and "of the ceiling" not in h.label
+        h = C(t, ceiling=ce)                                                # D-026 §3
+        assert h.code == "T" and h.label.startswith(f"Non-inferiority at 0.25 {U}: Δ = +0.010 {U}, 95 % CI")
+        assert h.label.endswith(f"no positive value demonstrated in this cell (G2 ceiling {ce['mean']:.3f} % "
+                                f"[{ce['lo']:.3f}, {ce['hi']:.3f}])")
+        assert not any(x in h.label for x in ("tie", "equivalent", "matched", "margin larger"))
     m = C(w, ceiling=CE_MVIII)                                              # margin below the ceiling
     assert not m.label_cell and m.label.startswith("T: statistically worse, practically equivalent") and O.claim_name(m) == "equivalence"
     n = C(w, ceiling=dict(mean=0.30, lo=0.10, hi=0.50), other_weightings=(0.20,))   # label cell under another weighting
-    assert n.label_cell and "practically equivalent" not in n.label
-    s = O.summarise_ties([a, b, m, C([iv(0.3, 0.05)])])
-    assert (s["n_T"], s["n_T_worse"], s["n_T_label_cells"]) == (3, 2, 2) and s["text"].startswith("2 of 3 T")
+    assert n.label_cell and "equivalent" not in n.label
+    for x in (a, b, g, h, m, n, C([iv(0.3, 0.05)])):
+        assert "J_nc" not in x.label                                        # D-026 §4
+    s_ = O.summarise_ties([a, b, m, C([iv(0.3, 0.05)])])
+    assert (s_["n_T"], s_["n_T_worse"], s_["n_T_label_cells"]) == (3, 2, 2) and s_["text"].startswith("2 of 3 T")
     with pytest.raises(ValueError):
         C(t, excess_from="evaluation")                                      # P-11
 
@@ -326,8 +372,8 @@ def test_weakest_null():
     assert O.weakest_null(["N-V", "N-V (marginal)", "N-V"]) == "N-V (marginal)"
     assert O.weakest_null(["N-V", "KR-2 (mean below floor; value not excluded)"]).startswith("KR-2")
     assert O.weakest_null(["N-V", "N-V"]) == "N-V"
-    assert O.null_reason(True, dict(mean=0.349, boot_lo=0.057, boot_hi=0.482, t_hi=0.480)) == "N-V"       # G-1 pooled
-    assert O.null_reason(True, dict(mean=0.495, boot_lo=0.042, boot_hi=0.697, t_hi=0.9)).startswith("KR-2")
+    assert O.null_reason(True, dict(mean=0.349, lo=0.057, hi=0.482, t_hi=0.480)) == "N-V"       # G-1 pooled
+    assert O.null_reason(True, dict(mean=0.495, lo=0.042, hi=0.697, t_hi=0.9)).startswith("KR-2")
 
 
 def test_ruled_rates_o1_detection_and_false_alarm():
@@ -351,3 +397,109 @@ def test_d024_d025_texts():
     import inspect
     assert inspect.signature(S.block_intervals).parameters["B"].default == 10_000
     assert inspect.signature(S.intervals).parameters["B"].default == 10_000
+
+
+def test_33i_needs_both_block_procedures():
+    """D-026 §1: block7 and block28 are two procedures; each code needs both; Holm p = max over both."""
+    b7 = bt(0.0, 0.05); b7.procedure = "block7"
+    b28 = bt(0.0, 0.12); b28.procedure = "block28"                     # required margin 2.93 x 0.12 = 0.35 > 0.25
+    c = O.decide(K("33-i", "N3-vs-B6", [b7, b28]))
+    assert c.per_procedure == ["T", "inconclusive"] and c.code == "inconclusive"
+    assert "(block7)" in c.label and "(block28)" in c.label
+    b7b = bt(0.0, 0.05); b7b.procedure = "block28"
+    assert O.decide(K("33-i", "N3-vs-B6", [b7, b7b])).code == "T"
+    e = O.decide(K("33-i", "N3-vs-B6", [b7, b28]))
+    p_both = O.apply_family([e], "F2", f2_roster([e]))[0][1]
+    assert np.isclose(p_both, max(S.p_tost(b7, 0.25), S.p_tost(b28, 0.25)))
+
+
+# ------------------------------------------------------------------- A10 F-1..F-4, D-027 §2-§4 (silent paths closed)
+def test_mandatory_inputs_refused_when_missing():
+    t = [iv(0.01, 0.05), iv(0.01, 0.06, df=4, proc="draw_t")]
+    for k in ("vm", "vs_u1", "vs_R", "ceiling"):
+        kw = fill(t, {}); kw[k] = None
+        with pytest.raises(ValueError):
+            O.decide(O.Contrast("33-ii", "N3-vs-B6", t, **kw))
+    with pytest.raises(ValueError, match="boot_lo"):                     # F-1: the old keys are refused
+        C(t, ceiling=dict(mean=0.1, boot_lo=0.0, boot_hi=0.2))
+    with pytest.raises(ValueError):
+        C(t, ceiling=dict(mean=0.1))                                     # no CI
+    with pytest.raises(ValueError, match="procedures"):
+        C(t, vm=[iv(0.0, 0.3)])                                          # VM under fewer procedures
+    for bad in ("U1", "N2", "B8(30)", "B7"):
+        with pytest.raises(ValueError, match="reference set"):
+            C(t, vs_R={bad: shift(t, 1.0)})
+    for bad in ("N3", "N1", "U1", "B_nc"):                                # B-3: never the comparator
+        with pytest.raises(ValueError, match="comparator"):
+            C(t, contrast=f"N3-vs-{bad}")
+
+
+def test_g2_ceiling_output_feeds_e_and_labels_directly():
+    """A10 F-1 (synth5): stats.g2_ceiling's dict goes straight in; the E test is no longer skipped."""
+    rng = np.random.default_rng(3)
+    vals = rng.normal(0.4, 0.05, 60); cl = np.repeat(np.arange(12), 5)
+    g = S.g2_ceiling(vals, cl, rng, B=500)
+    assert g["lo"] > 0
+    e = O.e_half_ceiling("33-ii", [iv(0.0, 0.05), iv(0.0, 0.06, df=4, proc="draw_t")], g)
+    assert e["code"] == "pass"
+    c = C([iv(0.0, 0.05), iv(0.0, 0.06, df=4, proc="draw_t")], ceiling=g)
+    assert c.code == "T" and not c.label_cell
+
+
+def test_exceeds_prediction_uses_evaluation_gap_not_tuning_gap():
+    """A10 F-3 (synth2): the same evaluation data give the same code whatever the tuning gap (which sets the margin)."""
+    cost = [iv(-0.12, 0.05), iv(-0.12, 0.06, df=4, proc="draw_t")]
+    u1 = shift(cost, 0.05)                                               # evaluation: N3 - U1 = -0.07, CI below 0
+    a = C(cost, comparator_excess=0.01, vs_u1=u1); b = C(cost, comparator_excess=0.30, vs_u1=u1)
+    assert a.code == b.code == "exceeds prediction"
+    u1b = shift(cost, 0.40)                                              # evaluation gap large: no trigger
+    assert C(cost, comparator_excess=0.01, vs_u1=u1b).code == C(cost, comparator_excess=0.30, vs_u1=u1b).code == "T"
+
+
+def test_failed_run_rule():
+    t = [iv(0.01, 0.05), iv(0.01, 0.06, df=4, proc="draw_t")]
+    c = C(t, run_failures=7, failure_rule_hit=True)
+    assert c.code == "inconclusive (run failures: 7)"
+    d = C(t, run_failures=2)
+    assert d.code == "T" and any("never imputed" in f for f in d.flags)
+    ni = O.vm_noninferiority("33-ii", [iv(0.0, 0.3)], "N3-vs-B0", cert_breach=True)
+    assert ni["code"] == "not shown (certificate breach)" and not ni["holds"]
+
+
+def test_f3_f4_f5_holm_and_rosters():
+    rng = np.random.default_rng(0)
+    def d(est, metric="cost", arm="N1", vs="N0", cell="33-ii"):
+        return O.difference_test(cell, arm, vs, metric, [bt(est, 0.1), iv(est, 0.25, df=4, proc="draw_t")])
+    f3 = [d(-1.5, arm="N1", vs="N0"), d(-0.05, arm="N3", vs="N2"), d(-1.5, arm="N2", vs="N0"), d(1.5, arm="N3", vs="N1")]
+    out = O.apply_family(f3, "F3", [O.test_key(t) for t in f3])
+    assert [t["code"] for t in f3] == ["W", "no difference shown", "W", "L"] and len(out) == 4
+    with pytest.raises(ValueError, match="roster mismatch"):
+        O.apply_family(f3[:3], "F3", [O.test_key(t) for t in f3])
+    # Holm: 20 borderline F4 tests, each p ~ 0.03 alone, none survives
+    def d1(est, metric, arm, vs, cell="33-ii"):
+        return O.difference_test(cell, arm, vs, metric, [bt(est, 0.1)])
+    f4 = [d1(-0.22, m, "B0", "B1", c) for c in ("33-i", "33-ii", "33-iii", "MV-mix:background", "MV-mix:ii", "MV-mix:iii")
+          for m in ("cost", "VM", "VI")] + [d1(-0.22, "cost", "B6", "B0"), d1(-0.22, "cost", "B7", "B0")]
+    assert len(f4) == 20 and all(t["code"] == "W" for t in f4)
+    O.apply_family(f4, "F4", [O.test_key(t) for t in f4])
+    assert all(t["code"] == "no difference shown" for t in f4)
+    f5 = [O.vm_noninferiority("33-iii", [bt(0.0, 0.3)], f"{a}-vs-B0") for a in ("B2", "B4")]
+    with pytest.raises(ValueError, match="holds only"):
+        O.apply_family(f5, "F4", [O.test_key(t) for t in f5])            # NI test in F4
+    O.apply_family(f5, "F5", [O.test_key(t) for t in f5])
+    assert all(t["code"] == "NI" and t["holm_pass"] for t in f5)
+
+
+def test_ofo_droop_wording():
+    def d(est, metric, cell, zero=False):
+        ivs = [S.Interval("draw_t", 0.0, (0.0, 0.0), (0.0, 0.0), 1e-9, 4)] if zero else [iv(est, 0.1, df=4, proc="draw_t")]
+        return O.difference_test(cell, "B0", "B1", metric, ivs)
+    mv = ("MV-mix:background", "MV-mix:ii", "MV-mix:iii")
+    good = [d(-1.0, "cost", c) for c in mv] + [d(0.0, m, c, zero=True) for c in mv for m in ("VM", "VI")]
+    assert O.ofo_droop_wording(good, mv).startswith(O.OFO_DROOP) and "rests on cost alone" in O.ofo_droop_wording(good, mv)
+    one_short = [d(-1.0, "cost", c) for c in mv[:2]] + [d(0.0, "cost", mv[2])] + good[3:]
+    assert O.ofo_droop_wording(one_short, mv).startswith("trade-off")     # all three cost contrasts must be W
+    vm_worse = good[:3] + [d(2.0, "VM", mv[0])] + good[4:]
+    assert O.ofo_droop_wording(vm_worse, mv).startswith("trade-off")
+    with pytest.raises(ValueError):
+        O.ofo_droop_wording(good[:5], mv)

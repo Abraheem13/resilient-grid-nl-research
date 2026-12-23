@@ -18,8 +18,11 @@ processors=8
 memory=20GB
 ```
 
-Set `processors` from the administrator's answer. Leave at least 8 to 12 GB for Windows on a shared machine; the
-peak need per run is well below 1 GB (I-056). This file affects every WSL user of the same Windows account.
+Set `processors` from the administrator's answer. Leave at least 8 to 12 GB for Windows on a shared machine. The
+measured peak per worker is about 1.55 GB (resident set, `run_timing.py` smoke run on the container; the checkpoint
+re-measures it on this host), so plan for roughly 2 GB per worker with the 1.25 headroom: `memory=20GB` supports about
+8 workers. Traces are written day by day (I-056), so the peak does not grow with the run length. This file affects
+every WSL user of the same Windows account.
 
 Then `wsl --shutdown` and reopen Ubuntu.
 

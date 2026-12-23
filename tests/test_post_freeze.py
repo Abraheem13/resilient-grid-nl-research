@@ -61,6 +61,12 @@ def _copy(tmp):
     th.write_text(txt)
     import hashlib
     lines = [f"{hashlib.sha256((tmp / n).read_bytes()).hexdigest()}  {n}" for n in ("prereg/thresholds.yaml", "prereg/preregistration.md")]
+    from cvvbench.runner import manifest                 # A10 F-6: the copy's code tree is part of the freeze
+    real = manifest.ROOT
+    try:
+        manifest.ROOT = tmp; lines.append(f"{manifest.code_tree_sha()}  {manifest.CODE_TREE_KEY}")
+    finally:
+        manifest.ROOT = real
     (tmp / "prereg" / "SHA256SUMS").write_text("\n".join(lines) + "\n")
 
 
@@ -91,9 +97,10 @@ def test_post_freeze_path_on_temporary_prereg(tmp_path):
 
 def test_root_refuses_null_entropy_after_freeze(tmp_path, monkeypatch):
     from cvvbench.data import seeds
-    (tmp_path / "SHA256SUMS").write_text("")
+    from cvvbench.runner import manifest
+    (tmp_path / "SHA256SUMS").write_text(f"{manifest.code_tree_sha()}  {manifest.CODE_TREE_KEY}\n")
     (tmp_path / "thresholds.yaml").write_text("seeds:\n  root_entropy: null\n")
-    monkeypatch.setattr(seeds, "PREREG", tmp_path)
+    monkeypatch.setattr(manifest, "PREREG", tmp_path)                          # seeds.root reads via manifest (F-6)
     with pytest.raises(seeds.FreezeError):
         seeds.root(0)
     (tmp_path / "thresholds.yaml").write_text("seeds:\n  root_entropy: 20261222\n")

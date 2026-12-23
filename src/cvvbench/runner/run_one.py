@@ -175,6 +175,9 @@ def run(spec: RunSpec, run_dir: pathlib.Path | None = None, *, return_trace: boo
     timing_only = not is_frozen
     if timing_only and spec.draw != seeds.TIMING_DRAW:
         raise seeds.FreezeError(f"draw {spec.draw} refused before the freeze (timing draw {seeds.TIMING_DRAW} only)")
+    if is_frozen and spec.draw != seeds.TIMING_DRAW:
+        manifest.check_code()                                  # F-6: changed code after the freeze is refused
+        seeds.check_listed(spec.cell, spec.draw, spec.seed)    # A7 m-3: only draw ids listed in thresholds.yaml
     if return_trace and timing_only and spec.arm in manifest.LEARNING_ARMS:
         raise PermissionError("no trace of a learning arm before the freeze")
     cls = estimator_class(spec.arm)
@@ -223,7 +226,8 @@ def run(spec: RunSpec, run_dir: pathlib.Path | None = None, *, return_trace: boo
                                               allow_unratified=spec.allow_unratified_projection,
                                               vertex_set_sha=F.decl["vertex_set"]["sha256"])
     P = ofo.OFOParams.frozen(W.X0, F.rho_bar, F.alpha_bar, F.v_ref, a_d)
-    dP = droop.DroopParams(**{"d_db": 0.02, "d_s": 0.08, "gamma_r": 0.5, **spec.hp}, v_ref=F.v_ref) if spec.arm == "B1" else None
+    dP = (droop.Droop(droop.DroopParams(**{"d_db": 0.02, "d_s": 0.08, "gamma_r": 0.5, **spec.hp}, v_ref=F.v_ref), m)
+          if spec.arm == "B1" else None)                 # A6 (D-026): stateful when d_c != 0 or T_v < inf
     access = est.access if est is not None else base.Access.NONE
     # D4 diagnostic (A1 §A9, D-020 item 1): true X, its distance to the hull (own projector, so the arm's warm start is
     # untouched) and ||X_c - X_true||, hourly and every 15 ticks inside W-windows. Computed in every mode (timing
@@ -253,6 +257,8 @@ def run(spec: RunSpec, run_dir: pathlib.Path | None = None, *, return_trace: boo
                       prev=None if s.get("prev") is None else {k: np.asarray(v) for k, v in s["prev"].items()})
             for k, v in (s.get("Vw") or {}).items():
                 Vw[int(k)] = np.asarray(v)
+            if dP is not None:                               # A6 (D-026): B1 adapted reference L
+                dP.load_state_dict(s.get("droop") or {})
             if est is not None:
                 est.load_state_dict(s.get("est", {}))
                 if proj is not None:
@@ -402,7 +408,8 @@ def run(spec: RunSpec, run_dir: pathlib.Path | None = None, *, return_trace: boo
                 checkpoint.save(run_dir, (day + 1) * 1440, dict(d4proj=proj_d4.state_dict() if proj_d4 is not None else {},
                     day=day + 1, q_c=q_c, digest=digest, box_change=nbc, xi_scaled=nxi, cpu=acc, const_ok=const_ok,
                     prev=prev, Vw={str(i): v for i, v in enumerate(Vw) if v is not None}, off_until=off_until,
-                    est=est.state_dict() if est is not None else {}, proj=proj.state_dict() if proj is not None else {}))
+                    est=est.state_dict() if est is not None else {}, proj=proj.state_dict() if proj is not None else {},
+                    droop=dP.state_dict() if dP is not None else {}))
             if stop_after_day is not None and day + 1 >= stop_after_day:
                 return dict(status="INTERRUPTED", day=day + 1)
     except RunAborted as e:
@@ -418,6 +425,7 @@ def run(spec: RunSpec, run_dir: pathlib.Path | None = None, *, return_trace: boo
                offline_state_sha256=None if off_meta is None else off_meta["sha256"],
                offline_recording_sha256=None if off_meta is None else off_meta["recording_sha256"],
                energised_buses=_energised_count(W, sched, first_day, spec.days),
+               ofo=dict(rho=float(P.rho), v_ref=float(F.v_ref)),      # cost parameters for the loader (not outcomes)
                gamma0_sha256=None if g0_meta is None else g0_meta["gamma0_sha256"],
                gamma0_recording_sha256=None if g0_meta is None else g0_meta["recording_sha256"])
     if not timing_only:

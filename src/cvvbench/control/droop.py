@@ -3,12 +3,13 @@
     q_c,t+1 = q_c,t + gamma_r (f(V_t; V_c,t) - q_c,t),   q_t = clip(q_c,t, +-Q_max(t))
     f: piecewise linear through (V_c - d_s, +Q_max), (V_c - d_db, 0), (V_c + d_db, 0), (V_c + d_s, -Q_max)
     V_c,t = L_t + d_c                                  curve centre (D-026: d_c in RANGES)
-    L_t+1 = clip(L_t + alpha (V_t - L_t), [v_ref - L_BAND - d_c, v_ref + L_BAND - d_c]),  alpha = 1 - exp(-dt / T_v),
-            L_0 = v_ref; so V_c stays in v_ref +- L_BAND = 0.95..1.05 p.u. (IEEE 1547 V_ref range, A3)
+    L_t+1 = clip(L_t + alpha (V_t - L_t), [V_C_ABS[0] - d_c, V_C_ABS[1] - d_c]),  alpha = 1 - exp(-dt / T_v),
+            L_0 = v_ref; so V_c stays in V_C_ABS = 0.95..1.05 p.u. ABSOLUTE on every feeder (IEEE 1547 V_ref range,
+            A3), whatever v_ref is (1.0 on case33bw, 1.025 on MV-rural)
             (autonomous V_ref adaptation: low-passed local voltage; T_v = inf -> alpha = 0 -> L = v_ref, off)
 
 At d_c = 0 and T_v = inf the trajectory is bit-for-bit the pre-D-026 droop (test_droop_d026_reduces_bitwise).
-Ranges: RANGES below is the ONE place they live (A3 may widen them, D-026); D_S_MAX = 0.10 is enforced from it.
+Ranges: RANGES below is the ONE place they live (A3 may widen them, D-026); D_S_MAX and V_C_ABS are taken from it.
 Ranges: A3_1547_ranges.md (secondary sources transcribing IEEE 1547-2018 Table 8; the standard itself not read):
 d_s <= 0.18 and d_c in +-0.05 widened by the D-026 rule; d_db, T_v, gamma_r unchanged.
 Untuned reference: 0.92/0.98/1.02/1.08, gamma_r = 0.5 (A7), i.e. d_db = 0.02, d_s = 0.08, d_c = 0, T_v = inf.
@@ -25,11 +26,11 @@ RANGES = {
     "d_db": (0.0, 0.03, "lin"),               # dead-band half-width (p.u.)
     "w_s": (0.01, 0.18, "lin"),               # d_s - d_db (p.u.); d_s <= D_S_MAX enforced by the conditional map (A3)
     "gamma_r": (0.05, 1.0, "log"),            # lag rate per minute
-    "d_c": (-0.05, 0.05, "lin"),              # curve-centre offset (p.u.); V_c in 0.95..1.05 (A3)
+    "d_c": (-0.05, 0.05, "lin", 0.95, 1.05),  # curve-centre offset (p.u.), lin; v_ref + d_c in [0.95, 1.05] ABSOLUTE (A3)
     "T_v_s": ("inf_or_log", 300.0, 5000.0),   # V_ref adaptation time constant (s); u < 1/4 -> inf (R-25)
 }
 D_S_MAX = 0.18                                # IEEE 1547 sigma <= 0.18 (A3; replaces D-026's 0.10 by the widening rule)
-L_BAND = 0.05                                 # curve centre V_c kept within v_ref +- 0.05 (1547 V_ref 0.95-1.05, A3)
+V_C_ABS = tuple(RANGES["d_c"][3:5])          # absolute curve-centre band (p.u.), both feeders
 DT_S = 60.0                                   # one tick = 1 min
 assert RANGES["w_s"][0] <= D_S_MAX - RANGES["d_db"][1], "ranges leave no admissible d_s"
 
@@ -38,16 +39,23 @@ def hyperparameter_space() -> dict:
     return dict(RANGES)
 
 
-def hp_from_unit(u) -> dict:
-    """Map one Sobol point u in [0, 1)^5 (order of RANGES) to B1's hp. w_s is drawn on [w_lo, min(w_hi, D_S_MAX - d_db)]
-    so that every point satisfies d_s <= D_S_MAX (no trial is lost to the cap)."""
+def d_c_interval(v_ref: float) -> tuple:
+    """Admissible d_c for a feeder: RANGES offset limits intersected with V_C_ABS - v_ref."""
+    lo, hi = RANGES["d_c"][:2]
+    return max(lo, V_C_ABS[0] - v_ref), min(hi, V_C_ABS[1] - v_ref)
+
+
+def hp_from_unit(u, *, v_ref: float) -> dict:
+    """Map one Sobol point u in [0, 1)^5 (order of RANGES) to B1's hp on a feeder with reference v_ref (required:
+    the curve-centre band is absolute). w_s is drawn on [w_lo, min(w_hi, D_S_MAX - d_db)] and d_c on d_c_interval(v_ref),
+    so every point satisfies d_s <= D_S_MAX and 0.95 <= v_ref + d_c <= 1.05 (no trial is lost to a cap)."""
     u = np.asarray(u, float)
     if u.shape != (len(RANGES),):
         raise ValueError(f"B1 needs a {len(RANGES)}-dimensional point")
     lo, hi, _ = RANGES["d_db"]; d_db = lo + u[0] * (hi - lo)
     lo, hi, _ = RANGES["w_s"]; hi = min(hi, D_S_MAX - d_db); w = lo + u[1] * (hi - lo)
     lo, hi, _ = RANGES["gamma_r"]; g = math.exp(math.log(lo) + u[2] * (math.log(hi) - math.log(lo)))
-    lo, hi, _ = RANGES["d_c"]; d_c = lo + u[3] * (hi - lo)
+    lo, hi = d_c_interval(float(v_ref)); d_c = lo + u[3] * (hi - lo)
     _, lo, hi = RANGES["T_v_s"]
     T_v = math.inf if u[4] < 0.25 else math.exp(math.log(lo) + (u[4] - 0.25) / 0.75 * (math.log(hi) - math.log(lo)))
     return {"d_db": d_db, "d_s": min(d_db + w, D_S_MAX), "gamma_r": g, "d_c": d_c, "T_v_s": T_v}
@@ -64,10 +72,11 @@ class DroopParams:
     T_v_s: float = math.inf
 
     def __post_init__(self):
-        lo_c, hi_c, _ = RANGES["d_c"]
+        lo_c, hi_c = RANGES["d_c"][:2]
         _, lo_t, hi_t = RANGES["T_v_s"]
         ok = (0 <= self.d_db < self.d_s <= D_S_MAX + 1e-15 and 0 < self.gamma_r <= 1
               and lo_c - 1e-15 <= self.d_c <= hi_c + 1e-15
+              and V_C_ABS[0] - 1e-12 <= self.v_ref + self.d_c <= V_C_ABS[1] + 1e-12
               and (math.isinf(self.T_v_s) or lo_t * (1 - 1e-12) <= self.T_v_s <= hi_t * (1 + 1e-12)))
         if not ok:
             raise ValueError(f"droop parameters outside A6 §4.2 / D-026 ranges: {self}")
@@ -106,8 +115,7 @@ class Droop:
         out = q_c + P.gamma_r * (curve(v, qmax_t, P, self.centre()) - q_c)
         a = P.alpha
         if a > 0.0:
-            self.L = np.clip(self.L + a * (np.asarray(v, float) - self.L), P.v_ref - L_BAND - P.d_c,
-                             P.v_ref + L_BAND - P.d_c)
+            self.L = np.clip(self.L + a * (np.asarray(v, float) - self.L), V_C_ABS[0] - P.d_c, V_C_ABS[1] - P.d_c)
         return out
 
     def state_dict(self) -> dict:
