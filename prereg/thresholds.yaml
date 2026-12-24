@@ -1,4 +1,4 @@
-# prereg/thresholds.yaml -- DRAFT (A1 v2.10, 2026-12-24; D-028 incl. its 6 applied). NOT FROZEN.
+# prereg/thresholds.yaml -- DRAFT (A1 v2.11, 2026-12-24; D-028 incl. its 6-8 applied; the version to freeze once the timing values are in). NOT FROZEN.
 # Every pre-registered number the code reads, with the section of prereg/preregistration.md that fixes it.
 # Values are copied from that text; none is new. Seven fields are null PLACEHOLDERS (one more null, the escalation ceiling, is null by rule), filled at the freeze (never before,
 # never after seeing results) and recorded in the SHA-256 manifest (preregistration.md A17 C-1, C-5). Every null below,
@@ -147,6 +147,16 @@ statistics:              # A10.2-A10.4
   holm_families: [F1, F2, F3, F4, F5]    # rosters in families:; E exploratory, unadjusted; only F2 is called confirmatory; F1 empty
   t_code_requires: [tost_after_holm, vm_noninferiority_after_holm]   # F2; VM NI passed unadjusted only -> inconclusive, flagged
   vm_ci: {level: 0.95, sides: two, harm_if_lower_gt: 1.0, flag_if_lower_gt: 0.0}
+  worse_flag:                     # O-2 "statistically worse, within the margin" (D-023 O-2; D-028 8.10)
+    ci_level: 0.95                # 95 % CI excludes 0 against N3 (with the 90 % CI inside the margin); D-028 1.1/5.2 "90 %" was a mistranscription
+    requires: every_procedure     # code T and every procedure's raw code T* (A7's fix); counted as k
+    k_prime: at_least_one_procedure   # k' >= k; long form and Results only
+    row_prints: "worse under [j] of [J] procedures"
+    direction_disclosed: "lowers the count of flagged deficits; A7 null rates 12 % (one procedure) vs 2.8 % (every procedure)"
+  evaluation_rank:                # D-028 8.12; descriptive, never changes a code
+    print_beside_each_F2_row: rank_of_every_C-_arm_on_evaluation_draws
+    if_best_on_evaluation_is_not_frozen_comparator: {print: N3_contrast_vs_that_arm_point_and_95ci_every_procedure, label: "comparator chosen on evaluation draws; descriptive, not the pre-specified test"}
+  escalated_cell_r_contrast: {print: N3_vs_R-_comparator, families: none, label: descriptive}   # D-027 item 9; A7 N-3
   exceeds_prediction: {claim_ci_level: 0.90, claim_ci: one_sided_5pct, audit_and_escalation_trigger: point_estimate}
   tie_margin_relative_source: comparator_per_window_mean_excess_on_tuning_draws   # frozen before evaluation (P-11); per endpoint: that endpoint's own family mean (m_i, m_ii or m_iii) of the comparator
   half_ceiling_tost: {family: E, margin_factor: 0.5, ceiling: "frozen controller, primary weighting", requires: "ceiling lower CI > 0 and A10.4 power rule", else: not_powered}
@@ -159,7 +169,11 @@ statistics:              # A10.2-A10.4
     false_L: 0
     false_NI: {five_draw_windows: [0.010, 0.015, 0.040, 0.018], three_draw_windows: [0, 0.018, 0.015, 0.010], three_draw_whole_run: [0, 0.010, 0.018, 0.020]}
     true_null_T: {five_draw_windows: [1.00, 1.00, 1.00, 0.94], three_draw_windows: [1.00, 1.00, 0.94, 0.45], three_draw_whole_run: [1.00, 1.00, 0.95, 0.44]}   # rest inconclusive
-    t_row_3draw_prints: [measured_draw_sd, simulated_false_T_at_nearest_draw_sd]
+    t_row_prints: [measured_draw_sd, simulated_false_T_at_nearest_draw_sd]   # EVERY T row, 5-draw and 3-draw cells (D-028 8.3)
+    measured_draw_sd: "sample SD (n - 1) over the draws used of the per-draw paired estimate of the row's own contrast (N3 - comparator, own endpoint, per-window mean, % J_nc)"
+    nearest_sd: {grid: [0, 0.02, 0.05, 0.10], ties: up, above_max: "outside the simulated range"}
+    rerun_with_every_procedure_flag: required   # A5 reruns the table; flag rate printed under both rules (D-028 8.10)
+    false_L_under_run_effect: reported          # A7 m-b (seed SD 0.3), beside the table
     beside_inconclusive_count: "0.55-0.56 inconclusive under a true null at draw SD 0.10"
   holm_p: {bootstrap: percentile_from_own_resamples, draw_level: student_t, combine: max_over_procedures, normal_approximation: false}
   bootstrap_streams: "one per (cell, contrast, endpoint) tag from analysis_entropy"
@@ -276,21 +290,32 @@ abstract:                # D-028 1 and 5 (5 wins); preregistration.md A13 item 6
   cost_classes: {a: T_after_holm_tost_and_vm_ni, c: every_slot_coded_L, b: everything_else}   # partition: a + b + c = 6 (D-028 6.2: c counts L whatever triggers it)
   c_prime: subset_of_c_L_through_vm_harm_alone   # these also enter m3; c' = 0 -> delete "; [c'] via violation-minutes"; c' = c -> "worse in [c] (via violation-minutes)"
   x: range_of_cost_point_estimates_over_cost_harm_losses_only   # c - c'; a VM-only slot's cost never enters x
-  k: subset_of_a_with_O-2_flag
+  k: subset_of_a_with_worse_flag_under_every_procedure   # statistics.worse_flag
+  f: {subset_of: b, rule: failure_rule_slots, text: "([f] failed runs)", f_zero: delete_parenthesis}   # D-028 8.6; VM failure-rule slots go to m2
+  failure_rule_slot: "coded 'inconclusive (run failures)' under D-027 4 (>= 10 % of runs failed in either arm of the contrast)"
+  failure_rule_slot_never_enters: [x, y, d, x1, x2, v, r]   # D-028 8.1, 8.2; its point estimate still triggers audit and escalation
+  void_interval: raise           # never formatted as a number
+  in_all_6_if_d_gt_0: never      # "[n] of 6" instead (D-028 8.5)
+  singular: {d_eq_1: "1 was unexpectedly better", c_prime_eq_1: "1 via violation-minutes"}   # D-028 8.4
+  vm_all_non_inferior: "Violation-minutes were non-inferior in all 6."   # D-028 8.4 a
+  range_token: "x1–x2, en dash, no spaces"   # every range placeholder
   d: {overlay: true, rule: A10.2_item_9_ci_form, triggers: [item_2_win_pattern, ci90_N3_minus_U1_below_0, ci90_N3_minus_every_arm_of_C_below_0], point_estimate_only: excluded,
-      y: point_estimate_of_N3_gain_over_C_pct_Jnc, audit_wording: {passed: audited, failed: "exploratory; audit failed in [f]", not_run: "exploratory; not audited"}}   # a loss cannot enter d
+      y: point_estimate_of_N3_gain_over_C_pct_Jnc, audit_wording: {passed: audited, failed: "exploratory; audit failed in [f_a]", not_run: "exploratory; not audited"}}   # a loss cannot enter d; [f_a] = A1's name for 5.1's "[f]" (clash with 8.6 [f])
   vm_classes: {m1: "NI: upper 95 % <= +1 under every procedure and passes Holm in F2", m3: "harm: lower > +1 under every procedure", m2: everything_else}   # partition: m1 + m2 + m3 = 6
   escalated_cell: code_from_F_comparator_same_slot
   droop_sentence:        # D-028 6.1; supersedes the 1.1 item 4 rule
     slots: [{cell: "33-i", cost: J_exc, vm: VM}, {cell: "33-ii", cost: J_exc_W, vm: VM}, {cell: "33-iii", cost: J_post, vm: VM}, {cell: MV-mix, cost: J_exc_background, vm: VM_background}, {cell: MV-mix, cost: J_exc_W_ii, vm: VM_ii}, {cell: MV-mix, cost: J_post_iii, vm: VM_iii}]   # the six F4 B0 - B1 slots (families.F4 endpoint names)
-    x1_x2: min_and_max_of_six_signed_point_estimates_B0_minus_B1_pct_Jnc   # each on its slot's own endpoint; printed as is; negative = controller cost less than droop
+    x1_x2: min_and_max_of_signed_point_estimates_B0_minus_B1_pct_Jnc_over_the_n_d_slots   # each on its slot's own endpoint; printed as is; negative = controller cost less than droop
+    n_d: six_slots_minus_failure_rule_slots
+    n_d_zero: 'clause after "cost)," reads "the droop comparison failed (run failures)."'
     v: count_of_slots_vm_reduction_significant_after_holm_F4   # 95 % CI upper < 0 under every procedure
     r: count_of_slots_vm_increase_significant_after_holm_F4    # 95 % CI lower > 0 under every procedure
     v_zero: "fell in none"
     r_zero: delete_", rose in [r]"
     vi_and_per_slot_values: results_and_Tab_S-ALL_only
   zero_count_clause: deleted
-  word_limit_wc_w: 200   # template 199 with all clauses; 169 with every comparison non-inferior, d = c = 0, VM all 6, r = 0 (D-028 6.5)
+  word_limit_wc_w: 200   # template 200 with all clauses; 167 with all non-inferior and no failures (D-028 8)
+  wording_pre_registered: {default: "pre-specified (hash-recorded)", with_public_deposit: "pre-registered (public time stamp [DOI], after the value gate was computed)", deposit: needs_user_go_ahead}   # D-028 8.8
   only_allowed_cut: '"on average"'
 
 tuning:                  # A7 items 4-6, 11-12
@@ -298,7 +323,7 @@ tuning:                  # A7 items 4-6, 11-12
   trials_min: 32         # rounded up to a power of 2
   trials: {d_le_4: 32, d_5_to_8: 64}   # B1 (5 dims) and N0-N3 get 64 (D-026 item 6; A7 F-1)
   tuned_dims: {B1: 5, B2: 3, B3: 4, B4: 4, B5: 3, B6: 4, B8: 2, B9: 4, B10: 4, N0: 5, N1: 8, N2: 5, N3: 8}   # 13 tuned arms (TP-1); B8 tuned at L = 30 min (src/cvvbench/protocol/budget.py TUNED_DIMS, runner/matrix.py TUNED)
-  reuse: {B7: B8_L30, B8_Linf: B8_L30}   # L swept, not tuned (A6 tuning schedules 1.4); no own trials (A10 F-5)
+  reuse: {B7: B8_L30, B8_Linf: B8_L30}   # budget.TUNED_DIMS lists B7: 2 for its declared size only; B7 has no trials of its own (A10 recheck N-9)   # L swept, not tuned (A6 tuning schedules 1.4); no own trials (A10 F-5)
   candidate_screen:      # D-028 4.3 item 2: every arm that has an admissibility screen (B1 at present)
     order: sobol
     seed: fixed_before_freeze
@@ -345,7 +370,10 @@ tuning:                  # A7 items 4-6, 11-12
     selection: lowest_j_tune_among_the_same_64_admissible_trials_inside_transcribed_ranges   # tuning draws; no new trials
     test_runs_only_if: b1_winner_outside_transcribed_ranges   # else B1-1547 = B1, one footnote
     status: descriptive  # Tab. S-ALL and the droop paragraph; no Holm family (F4 stays 20)
-    budget: {charged_to: C, if_C_would_exceed_cap: dropped_before_any_ladder_step_and_disclosed}
+    budget: {charged_to: C, cpu_h: 3.6, if_C_would_exceed_cap: outside_cap_runs_last_under_KR-6, never_dropped_while_KR-6_holds: true, if_wall_time_projection_fails: "not run (wall time)"}   # D-028 8.9 refined by 8.11
+    rows: {generator: matrix.b1_1547_rows, only_if: winner_inside_1547_false, cells: [33-i, 33-ii, 33-iii, MV-mix], endpoints: all, paired_with: B1, escalated_cells: none}   # D-028 8.11
+    analysis: {tab_s_all_column: true, droop_paragraph: B0_minus_B1-1547_95ci_every_procedure, families: none, label: descriptive}
+    long_form_clause: ["the best droop within the standard's ranges was the same configuration", "the best droop within the standard's ranges gave [x1']–[x2'] % (descriptive)", "no tuning trial lay within the standard's ranges", "the best droop within the standard's ranges was not run (wall time)"]   # exactly one (D-028 8.7)
     if_no_trial_in_subspace: "no compliant trial among 64"   # no row, no re-tuning
   w_v_pct_Jnc_per_violation_minute: 1.0   # J_tune only
   offline_passes: {exact_accumulators: 1, iterative_components: 3}
