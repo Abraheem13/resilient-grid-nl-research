@@ -8,11 +8,11 @@
 - **Supersedes:** the abstract in FR_ruling_outcome_rules.md §9 (D-024). All other parts of D-024 stand.
 
 ## 1. B-24 — ruled abstract template
-Template (amended by §5 and §6), with every clause present. Its count is **199 words by `wc -w`**: a placeholder counts as 1 word, and so does the number that replaces it.
+Template (amended by §5, §6 and §8), with every clause present. Its count is **200 words by `wc -w`**: a placeholder counts as 1 word, and so does the number that replaces it.
 
-> We benchmark adaptive sensitivity estimators feeding one fixed online-feedback-optimisation Volt/VAR controller, stability-certified on a sampled operating envelope, in PV-rich distribution networks. None of 15 feeder–regime cells passed both gates for adaptive estimation: identifiability and pre-specified value. Where topology changes were identifiable (33-bus), perfect sensitivity knowledge is worth on average 0.18–0.35 % of the no-control cost by weighting (95 % CIs within 0.03–0.48; t-interval 0.58, marginal; controller-dependent), mostly in one post hoc configuration (0.52 %, exploratory); where value is larger (MV feeder after faults, 0.37 %), changes are unidentifiable. Versus the best tuned non-oracle method, adaptive and droop included, our nested-learning estimator was non-inferior at 0.25 % of the no-control cost in [a] of 6 comparisons ([k] statistically worse), inconclusive in [b], worse in [c] ([x] %; [c'] via violation-minutes); [d] were unexpectedly better ([y] %; exploratory, audited). Violation-minutes were non-inferior in [m1] of 6, inconclusive in [m2], higher in [m3]. Where perfect knowledge is worth under 0.25 %, any estimator between baseline and oracle passes, so the null rests on the value gate. Versus tuned local droop (local voltage only; not designed for this cost), the nominal-model controller changed cost [x1]–[x2] %; violation-minutes fell in [v], rose in [r].
+> We benchmark adaptive sensitivity estimators feeding one fixed online-feedback-optimisation Volt/VAR controller, stability-certified on a sampled operating envelope, in PV-rich distribution networks. None of 15 feeder–regime cells passed both gates for adaptive estimation: identifiability and pre-specified value. Where topology changes were identifiable (33-bus), perfect sensitivity knowledge is worth on average 0.18–0.35 % of the no-control cost by weighting (95 % CIs within 0.03–0.48; t-interval 0.58, marginal; controller-dependent), mostly in one post-hoc configuration (0.52 %, exploratory); where value is larger (MV feeder after faults, 0.37 %), changes are unidentifiable. Versus the best tuned non-oracle method, adaptive and droop included, our nested-learning estimator was non-inferior at 0.25 % of the no-control cost in [a] of 6 comparisons ([k] statistically worse), inconclusive in [b] ([f] failed runs), worse in [c] ([x] %; [c'] via violation-minutes); [d] were unexpectedly better ([y] %; exploratory, audited). Violation-minutes were non-inferior in [m1] of 6, inconclusive in [m2], higher in [m3]. Where perfect knowledge is worth under 0.25 %, any estimator between baseline and oracle passes, so the null rests on the value gate. Versus tuned local-voltage droop (not designed for this cost), the nominal-model controller changed cost [x1]–[x2] %; violation-minutes fell in [v] of [n_d], rose in [r].
 
-### 1.1 Fill rules (items 2, 3, 4 and 8 amended by §5 and §6; where they conflict, the later section wins). Nothing may be added, so nothing is invented after the results.
+### 1.1 Fill rules (amended by §5, §6 and §8; where they conflict, the later section wins). Nothing may be added, so nothing is invented after the results.
 1. **Who and what is compared**
    - **"our nested-learning estimator"** = N3, the only arm tested in F2.
    - "Learners" is withdrawn.
@@ -257,3 +257,114 @@ Template (amended by §5 and §6), with every clause present. Its count is **199
    - p99 wall time, T_ε censored fraction, box-change minutes (n_box) and D4 are reported but never marked.
    - The p99 wall time has a direction, but there is one timing measurement per arm and no CI, so it stays unmarked.
 4. **Favours:** neither side. These are descriptive rules, fixed before any outcome.
+
+
+## 8. A10 recheck: missing rules (D-028 §8; prompt 2026-12-24_A10_recheck_fixes.md; evidence A10_recheck.md §2; ruled 2026-12-24 20:08 UTC)
+- **Status:** HOD status PENDING HOD APPROVAL.
+- **Values seen:** A10's synthetic-world logs only (dropfail, comphalf, allinc, compfail, lostcell). No learner, B0 or B1 evaluation outcome.
+- **Abstract:** replaced in place in §1. It is 200 words by `wc -w` with every clause, and 167 with all clauses non-inferior and no failures. The banned-word grep finds nothing.
+- **Abstract changes:**
+  - "([f] failed runs)" is added after [b];
+  - droop is shown as "fell in [v] of [n_d]";
+  - "local voltage only;" is folded into "local-voltage droop" (the caveat is kept);
+  - "post-hoc" is hyphenated.
+- **Ranges:** every range placeholder ([x], [y], [x1]–[x2]) is written as one token with an en dash and no spaces.
+- **Failure-rule slot:** "Failure-rule slot" below means a slot coded "inconclusive (run failures)" under D-027 §4 (≥ 10 % of runs failed, in either arm of the contrast).
+
+### 8.1 N-2: failed slots never give a number (A5 first)
+- **Droop clause:**
+  - A failure-rule B0 − B1 slot never enters [x1], [x2], [v] or [r].
+  - **[n_d]** = the number of the six slots left; [x1]–[x2] is the range over those slots only.
+  - If n_d = 0, the whole clause after "cost)," reads: "the droop comparison failed (run failures)."
+- **Learner clause:** a failure-rule slot never enters [x] or [y].
+- **Code:**
+  - `droop_clause` and `abstract_counts` **raise** on a void interval;
+  - a void interval must never be formatted as a number. "+0.00 %" for a failed slot is a defect, not a value.
+- **Favours:** neither side.
+
+### 8.2 N-3: a failure-rule slot never enters [d]
+- **Ruling.** The slot stays in [b] and is counted in [f]. Its point estimate still triggers the audit and the escalation, as the plan says. The CI-form item-9 result on the surviving draws is printed in Results as "item 9 on k of N draws; slot under the failure rule; not counted".
+- **Why.** The failure rule voids a T, so it must also void a "better". An asymmetric rule would let partial data count only in the favourable direction.
+- **Favours:** the null, the stricter direction. The audit and escalation still run, so a real gain is not lost.
+
+### 8.3 N-4: "measured draw SD"
+- **Definition.**
+  - Take the row's own contrast (N3 − comparator, on the row's own endpoint), compute its paired estimate in each draw (per-window mean, % of the no-control cost), and take the sample SD over the draws used (n − 1 denominator).
+  - This is the same quantity and scale as A5's simulated draw SD.
+- **Rate printed.** The simulated false-T rate at the nearest simulated SD in {0, 0.02, 0.05, 0.10}, ties going up. Above 0.10, print "outside the simulated range".
+- **Scope.** Printed on **every T row**, in 5-draw cells as well as 3-draw cells, since A5 simulated both. This extends §6.3.
+- **Code.** Implemented in `Analysis.contrast`, reading `statistics.simulated_rates`.
+- **Favours:** neither side (disclosure only).
+
+### 8.4 N-5: grammar follows the rules
+- **(a) VM, all non-inferior:** the sentence reads "Violation-minutes were non-inferior in all 6." This is the §5.6 form, and it replaces the §1.1 item 3 "were non-inferior." The code follows it.
+- **(b) Singular forms:**
+  - "1 was unexpectedly better" when d = 1;
+  - the same for [c'] = 1 ("1 via violation-minutes", no verb change needed).
+- **Favours:** neither side.
+
+### 8.5 N-6: "in all 6" is not used when d > 0
+- **Ruling.** When [d] > 0, every count is written "[n] of 6", never "all 6". For example: "inconclusive in 6 of 6; 1 was unexpectedly better".
+- No separate W class is created:
+  - the cost classes stay a partition of non-inferiority outcomes;
+  - [d] is the item-9 overlay (§5.2);
+  - a gain beyond the margin fails the TOST by construction, so it is "inconclusive" for non-inferiority.
+- **Results.** Results states this in one sentence beside the cell: "inconclusive for non-inferiority because the gain lies beyond the margin".
+- **Favours:** neither side; it removes an apparent contradiction.
+
+### 8.6 N-7: run failures named in the abstract
+- **[f] ⊆ [b]** = the number of failure-rule slots. They are written "inconclusive in [b] ([f] failed runs)". The parenthesis is deleted if f = 0.
+- **Results** names whose runs failed:
+  - N3, the comparator, or both;
+  - "cell lost" when a whole cell failed;
+  - and that there is no fall-back comparator.
+- The VM slots follow the same rule: a failure-rule VM slot goes into [m2], and Results names it.
+- **Favours:** the null/honesty side. A failure is not allowed to read as an inconclusive measurement.
+
+### 8.7 N-12: long-form template, confirmatory and droop sentences (ruled text)
+**Confirmatory sentences** (replace the long form's sentence from "In the confirmatory tests" to "[mechanism ablation result]"):
+
+> "In the confirmatory tests (12 pre-specified tests, Holm-adjusted), across [N] closed-loop years, versus the best tuned non-oracle method, adaptive estimators and droop included, our nested-learning estimator was non-inferior at 0.25 % of the no-control cost in [a] of 6 comparisons ([k] statistically worse, within the margin), inconclusive in [b] ([f] through run failures), and worse in [c] ([x] % of the no-control cost; [c'] through violation-minutes alone). Violation-minutes were non-inferior in [m1] of 6, inconclusive in [m2] and higher in [m3]. Outside the confirmatory tests, [d] [was/were] unexpectedly better than predicted ([y] % of the no-control cost, unadjusted 90 % CI [l–u]; exploratory; audit [passed / failed / not run]). In the mechanism ablation (4 pre-specified tests, Holm-adjusted, not confirmatory), [g] of 4 differences were significant."
+
+- **Fill rules:** the same as the abstract (§5, §6, §8.1–§8.6). Zero-count clauses are deleted, and "of 6" applies when d > 0.
+- **[g]:** the number of F3 tests whose p < 0.05 after Holm.
+
+**Droop sentences** (replace the long form's sentence from "Versus tuned local droop" to "against the nominal model."):
+
+> "Versus tuned local-voltage droop (a piecewise-linear Volt/VAR curve that uses only local voltage and is not designed to minimise this cost; its tuning ranges include and extend beyond the IEEE 1547-2018 Category B ranges as transcribed), the nominal-model controller changed cost by [x1]–[x2] % of the no-control cost over [n_d] of 6 comparisons, with significantly fewer violation-minutes in [v] and more in [r] after Holm; [B1-1547 clause]. A topology-aware identifier changed cost by [±z] % against the nominal model in the 33-bus recurring-switching cell (95 % CI [l–u]; [significant / not significant] after Holm)."
+
+- **B1-1547 clause:** exactly one of:
+  - "the best droop within the standard's ranges was the same configuration";
+  - "the best droop within the standard's ranges gave [x1']–[x2'] % (descriptive)";
+  - "no tuning trial lay within the standard's ranges";
+  - "the best droop within the standard's ranges was not run (wall time)".
+- **Failures:** if n_d = 0, the first sentence ends at "cost)," and continues "the droop comparison failed (run failures)".
+- **[±z]:** the F4 B6 − B0 point estimate in 33-ii.
+- **Favours:** neither side. Everything is a placeholder, with no adjectives chosen afterwards.
+
+### 8.8 N-11: "pre-registered" versus "pre-specified (hash-recorded)"
+Both wordings are prepared now. **Default, used unless a public time stamp exists before the first evaluation run:**
+- "pre-specified (hash-recorded)" everywhere.
+- Long-form opening: "We report a gated benchmark, with the learner evaluation pre-specified and hash-recorded after the value gate had been computed, …".
+- Methods adds: "the hashes are recorded internally and were not publicly time-stamped."
+
+**With a public deposit** (SHA256SUMS on OSF or Zenodo at the freeze, before any evaluation run):
+- "pre-registered (public time stamp [DOI], after the value gate was computed)".
+
+**Not decided here.** The deposit is an outbound publication, which needs the **user's own go-ahead**. FR does not authorise it; the coordinator must ask the user. Whichever wording is chosen, the "after the value gate had been computed" qualifier stays.
+
+**Favours:** honesty. The weaker word is the default.
+
+### 8.9 Ladder: B1-1547 is protected outside the cap
+- **Change to §2.3.** B1-1547 is no longer the first item dropped when C > 250. It moves **outside the cap**, funded like the audit seeds:
+  - it runs after the core, the escalations and the audits;
+  - it is included in the KR-6 wall-time projection.
+- **If the projection fails**, it is the first item not run, written "not run (wall time)" (§8.7).
+- **Why.** Neither alternative is acceptable:
+  - dropping it first hides the in-standard comparison a reviewer will ask for;
+  - protecting it inside the cap would let a descriptive row push a D-025 ladder step (MV months or seeds) onto the confirmatory analysis.
+- **Cost.**
+  - Its runs exist only if B1's winner lies outside the ranges.
+  - B1 has no OFO, so its runs are cheap. A8 costs them at the checkpoint.
+- **D-025:** the ladder order is otherwise unchanged.
+- **Favours:** the baseline (droop) and the reviewer, against our method. The confirmatory analysis is not touched.

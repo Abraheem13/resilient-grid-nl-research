@@ -38,3 +38,8 @@ Both reviews are finished; A10 and A7 may now read each other's report.
 
 ## A8
 - N-2: matrix.b1_1547_rows(record), only when winner_inside_1547 is False; costing; loader variant "1547". m-c: assertion that the 6-month MV-mix covers days 0 to 182.
+
+# Addendum 2: FR's §8.1 to §8.9 are in FR_ruling_B24_B25.md (20:08 UTC)
+- A5: implement §8.1 to §8.6; the abstract has a new template (200 words). §8.7 only as text, no code.
+- A8: §8.9 supersedes "in C" for the B1-1547 rows: outside the cap, after core, escalations and audits, in the wall-time projection.
+- A1 (v2.11): §8 in full, N-8, both wordings of §8.8, and one sentence in Methods that lists every run outside the 250 CPU-h cap (escalations, audit seeds, B1-1547) with its CPU-h, so that the cap is not raised silently.
