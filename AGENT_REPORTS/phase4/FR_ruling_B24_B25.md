@@ -8,11 +8,11 @@
 - **Supersedes:** the abstract in FR_ruling_outcome_rules.md §9 (D-024). All other parts of D-024 stand.
 
 ## 1. B-24 — ruled abstract template
-Template (amended by §5, §6 and §8), with every clause present. Its count is **200 words by `wc -w`**: a placeholder counts as 1 word, and so does the number that replaces it.
+Template (amended by §5, §6, §8 and §9), with every clause present. Its count is **200 words by `wc -w`**: a placeholder counts as 1 word, and so does the number that replaces it.
 
-> We benchmark adaptive sensitivity estimators feeding one fixed online-feedback-optimisation Volt/VAR controller, stability-certified on a sampled operating envelope, in PV-rich distribution networks. None of 15 feeder–regime cells passed both gates for adaptive estimation: identifiability and pre-specified value. Where topology changes were identifiable (33-bus), perfect sensitivity knowledge is worth on average 0.18–0.35 % of the no-control cost by weighting (95 % CIs within 0.03–0.48; t-interval 0.58, marginal; controller-dependent), mostly in one post-hoc configuration (0.52 %, exploratory); where value is larger (MV feeder after faults, 0.37 %), changes are unidentifiable. Versus the best tuned non-oracle method, adaptive and droop included, our nested-learning estimator was non-inferior at 0.25 % of the no-control cost in [a] of 6 comparisons ([k] statistically worse), inconclusive in [b] ([f] failed runs), worse in [c] ([x] %; [c'] via violation-minutes); [d] were unexpectedly better ([y] %; exploratory, audited). Violation-minutes were non-inferior in [m1] of 6, inconclusive in [m2], higher in [m3]. Where perfect knowledge is worth under 0.25 %, any estimator between baseline and oracle passes, so the null rests on the value gate. Versus tuned local-voltage droop (not designed for this cost), the nominal-model controller changed cost [x1]–[x2] %; violation-minutes fell in [v] of [n_d], rose in [r].
+> We benchmark adaptive sensitivity estimators feeding one fixed online-feedback-optimisation Volt/VAR controller, stability-certified on a sampled operating envelope, in PV-rich distribution networks. None of 15 feeder–regime cells passed both gates for adaptive estimation: identifiability and pre-specified value. Where topology changes were identifiable (33-bus), perfect sensitivity knowledge is worth on average 0.18–0.35 % of the no-control cost by weighting (95 % CIs 0.03–0.48; t-interval 0.58, marginal; controller-dependent), mostly in one post-hoc configuration (0.52 %, exploratory); where value is larger (MV feeder after faults, 0.37 %), changes are unidentifiable. Versus the best tuned non-oracle alternative (adaptive, droop included), our nested-learning estimator was non-inferior at 0.25 % of the no-control cost in [a] of 6 comparisons ([k] statistically worse), inconclusive in [b] ([f] with run failures), worse in [c] ([x] %; [c'] via violation-minutes), infeasible in [e]; [d] were unexpectedly better ([y] %; exploratory, audited). Violation-minutes: non-inferior in [m1] of [n_m], inconclusive in [m2], higher in [m3]. Where perfect knowledge is worth under 0.25 %, any estimator between baseline and oracle passes; the null rests on the value gate. Versus tuned local-voltage droop (not designed for this cost), the nominal-model controller changed cost [x1]–[x2] %; violation-minutes fell in [v] of [n_d], rose in [r].
 
-### 1.1 Fill rules (amended by §5, §6 and §8; where they conflict, the later section wins). Nothing may be added, so nothing is invented after the results.
+### 1.1 Fill rules (amended by §5, §6, §8 and §9; where they conflict, the later section wins). Nothing may be added, so nothing is invented after the results.
 1. **Who and what is compared**
    - **"our nested-learning estimator"** = N3, the only arm tested in F2.
    - "Learners" is withdrawn.
@@ -399,3 +399,76 @@ Both wordings are prepared now. **Default, used unless a public time stamp exist
   2. If the best C⁻ arm on the evaluation draws is not the frozen comparator, print beside the F2 row N3's contrast against that arm (point estimate and 95 % CI, every procedure), labelled "comparator chosen on evaluation draws; descriptive, not the pre-specified test". The code is still taken from the frozen comparator.
   3. Methods (§A13 item 9) discloses the asymmetry and its direction.
 - **Favours:** the counterweights favour the null; the unchanged rule slightly favours N3. On balance, the comparison is the strongest honest one.
+
+
+## 9. Infeasible arms and A5 §13.6 confirmations (D-028 §9; prompt 2026-12-24_analyse_gaps.md, read 20:50 UTC; ruled 2026-12-24 20:52 UTC)
+- **Status:** HOD status PENDING HOD APPROVAL.
+- **Values seen:** none new. No learner, B0 or B1 evaluation outcome exists.
+- **Abstract:** replaced in place in §1.
+  - All clauses, including the new [e]: **200 words** by `wc -w`.
+  - Banned-word grep: no hit.
+- **Changes:**
+  - "infeasible in [e]" added;
+  - "([f] with run failures)", which reads correctly for every f;
+  - "Violation-minutes: non-inferior in [m1] of [n_m]";
+  - "non-oracle alternative (adaptive, droop included)";
+  - "; the null rests";
+  - "95 % CIs 0.03–0.48".
+- **The mandatory sentence** keeps its content: "any estimator between baseline and oracle passes; the null rests on the value gate".
+
+### 9.1 N3 itself has no feasible configuration (D-022 extended)
+**Which slots.** D-022 §1.4 applies per feeder: every trial infeasible (KR-5 event, ESTIMATOR_FAIL, or a §5.4 run failure). N3's F2 slots on that feeder are then affected: 33-bus means 33-i, 33-ii and 33-iii; MV-rural means the three MV-mix slots.
+
+**F2 and Holm:**
+- the slots are **kept**, with **p = 1** for both the cost and the VM test;
+- the family size stays 12, as pre-specified, so the Holm steps of the other tests do not change;
+- the code is **"no feasible configuration" (NF)**, a class of its own: not T, not L, not inconclusive;
+- the study-level intersection–union statement is not made;
+- item 9 and the escalation cannot fire on an NF slot.
+
+**Abstract:**
+- cost partition: [a] + [b] + [c] + **[e]** = 6, where [e] = the NF slots, written "infeasible in [e]" (deleted if e = 0);
+- violation-minutes: counted over **[n_m] = 6 − e** slots, written "of [n_m]";
+- [x], [y] and [d] never include an NF slot.
+
+**Results** states: "our nested-learning estimator had no feasible configuration on [feeder] in tuning ([reason counts])". This is **reported as a failure of the method**, never as a null or a tie.
+
+**Favours: the null (against N3).** A tuning failure of our method is shown in the abstract and is not hidden in "inconclusive".
+
+### 9.2 A baseline has no feasible configuration (F3–F5)
+**Holm.** The slot is **kept**, with **p = 1**. The family size is unchanged, and the slot is printed "no feasible configuration".
+
+**F4 droop slots:**
+- an NF B1 slot is treated like a failure-rule slot (§8.1): it never enters [x1], [x2], [v] or [r], and [n_d] counts only the slots with data;
+- if n_d = 0, the clause reads "the droop comparison failed (no feasible droop configuration)".
+
+**F3:** the long form writes "[g] of 4 differences were significant ([e3] not run: no feasible configuration)".
+
+**F5:** the arm's VM NI slot is printed "no feasible configuration".
+
+**Comparator.** An NF arm is already excluded from the comparator choice (D-022). B0 is untuned and is always available.
+
+**Favours:** neither side. It is pre-specified and keeps the families fixed.
+
+### 9.3 A5 §13.6 confirmations
+1. **N1-c, MV-mix escalation: confirmed.** The escalation runs if **any** of the three MV-mix slots meets the point form. This is the stricter direction: more checks against N3. **Favours the null.**
+2. **§8-a, singular form: replaced.**
+   - The abstract wording is now "([f] with run failures)", which needs no singular, and [f] counts comparisons, not runs.
+   - The long form keeps "([f] through run failures)".
+   - **Favours:** neither side.
+3. **§8-b: confirmed.** With v = 0 the clause reads "fell in none of [n_d]". **Favours:** neither side.
+4. **§8-c: confirmed.**
+   - "[n] of 6", or "of [n_m]" for VM, is used for every count when d > 0, including the VM sentence.
+   - "all 6" or "all [n_m]" is used only when d = 0 and one class covers every slot.
+   - **Favours:** neither side.
+5. **§8-d: wording changed to match §8.7.** If every B1-1547 slot falls under the failure rule, the long-form clause reads "the best droop within the standard's ranges failed (run failures)". **Favours:** neither side.
+6. **§8-e: confirmed, and made per feeder.**
+   - With mixed statuses, the long-form clause is given per feeder, for example: "on the 33-bus feeder the best droop within the standard's ranges was the same configuration; on the MV feeder it gave [x1']–[x2'] % (descriptive)".
+   - [x1']–[x2'] covers only the slots with B1-1547 rows.
+   - **Favours:** neither side.
+7. **N10-a: confirmed.** BCa is reported for window cells only. For the day-level block bootstrap of 33-i and the MV-mix background it is not defined (no jackknife), and Methods says so. A1 writes "BCa reported for window cells". **Favours:** neither side.
+8. **[f_a] for failed audits: confirmed.**
+   - The abstract form is "([y] %; exploratory; [f_a] failed audit)". It replaces "audited" when f_a > 0, and §5.1's "audit failed in [f]" is withdrawn.
+   - That form is 2 words longer, and it is the only fill that can pass 200 words. In that case the §1.1 item 5 cut ("on average" deleted) applies.
+   - The first Results sentence must therefore always carry the D-019 marginal-average wording. That is now mandatory, not conditional.
+   - **Favours:** the null. A failed audit is printed in the abstract.
