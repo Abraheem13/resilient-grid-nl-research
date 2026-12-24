@@ -143,6 +143,22 @@ def _fill(tmp):
                                                                         ladder=dict(seeds=10, mv_months=12), runs=[])))
 
 
+def _git(tmp, *a):
+    """Git in the TEMPORARY copy only (a fixture repository; the project's repository is never touched)."""
+    env = dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t",
+               GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_SYSTEM=os.devnull)
+    r = subprocess.run(["git", "-C", str(tmp), *a], env=env, capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    return r.stdout
+
+
+def _commit_all(tmp):
+    if not (tmp / ".git").exists():
+        _git(tmp, "init", "-q"); (tmp / ".gitignore").write_text("__pycache__/\n*.pyc\n")
+    _git(tmp, "add", "-A"); _git(tmp, "commit", "-q", "-m", "fixture", "--allow-empty")
+    return _git(tmp, "rev-parse", "HEAD").strip()
+
+
 def _freeze(tmp, *args):
     env = dict(os.environ, PYTHONPATH=str(tmp / "src"))
     return subprocess.run([sys.executable, str(tmp / "scripts" / "freeze.py"), *args], env=env, capture_output=True,
@@ -181,7 +197,20 @@ def test_freeze_script_dry_run_default_and_lock_on_temp_copy(tmp_path):
     assert r.returncode == 2 and not sums.exists()                      # refuses to write a draft even with --write
     _fill(tmp_path)
     r = _freeze(tmp_path)
+    assert r.returncode == 2 and "not a git checkout" in r.stdout and not sums.exists()     # D-028: clean checkout
+    head = _commit_all(tmp_path)
+    (tmp_path / "src" / "cvvbench" / "untracked_note.py").write_text("x = 1\n")
+    r = _freeze(tmp_path)
+    assert r.returncode == 2 and "untracked_note.py" in r.stdout and not sums.exists()     # untracked file refused
+    (tmp_path / "src" / "cvvbench" / "untracked_note.py").unlink()
+    (tmp_path / "configs" / "local.ignored").write_text("x")
+    (tmp_path / ".gitignore").write_text("__pycache__/\n*.pyc\n*.ignored\n")
+    r = _freeze(tmp_path)
+    assert r.returncode == 2 and "local.ignored" in r.stdout                               # ignored file refused too
+    (tmp_path / "configs" / "local.ignored").unlink(); head = _commit_all(tmp_path)
+    r = _freeze(tmp_path)
     assert r.returncode == 0 and "DRY RUN" in r.stdout and not sums.exists(), r.stdout
+    assert f"# commit {head}" in r.stdout
     assert manifest.CODE_TREE_KEY in r.stdout and str(tmp_path) in r.stdout
     r = _freeze(tmp_path, "--write")
     assert r.returncode == 0 and sums.exists(), r.stdout
@@ -194,8 +223,11 @@ def test_freeze_script_dry_run_default_and_lock_on_temp_copy(tmp_path):
     f.write_text(f.read_text() + "\n# a post-freeze change\n")
     assert _check(tmp_path)["code"] == "refused"                       # changed code is refused
     r = _freeze(tmp_path, "--write", "--amend", "1", "--reason", "test fix")
+    assert r.returncode == 2 and "matrix.py" in r.stdout                # modified, uncommitted: refused
+    _commit_all(tmp_path)
+    r = _freeze(tmp_path, "--write", "--amend", "1", "--reason", "test fix")
     assert r.returncode == 0 and (tmp_path / "prereg" / "SHA256SUMS.amendment0").exists()
-    assert sums.read_text().startswith("# amendment 1: test fix") and _check(tmp_path)["code"] == "ok"
+    assert sums.read_text().startswith("# amendment 1: test fix\n# commit ") and _check(tmp_path)["code"] == "ok"
     assert not (REPO / "prereg" / "SHA256SUMS").exists()
 
 
@@ -403,3 +435,116 @@ def test_tuning_evaluate_end_to_end_on_synthetic_folders(tmp_path, fake_root, mo
     assert rec["frozen_hp"]["B7"] == rec["frozen_hp"]["B8"] == rec["arms"]["B8"]["selection"]["hp"]
     tuning.write_record(rec, tmp_path / "rec.json")
     assert json.loads((tmp_path / "rec.json").read_text())["arms"]["B2"]["trials"][0]["J_tune"] == "inf"
+
+
+# ------------------------------------------------------------------------------- D-028: screen, B1-1547, failures, masks
+def test_screen_skips_rejected_until_parity_with_4T_cap(tmp_path, monkeypatch):
+    T = matrix.n_trials("B1")
+    monkeypatch.setattr(seeds, "sobol_points", lambda f, a, d, T_, extend=1: np.tile(np.linspace(0.05, 0.95, d), (T_ * extend, 1))
+                        + 1e-4 * np.arange(T_ * extend)[:, None] / (T_ * extend))
+    rej = {0, 3, 4, 10}
+    monkeypatch.setitem(tuning.SCREENS, "B1", lambda f, hp: dict(ok=True, c=1.0))
+    seen = []
+
+    def fake(f, hp):
+        seen.append(hp); j = len(seen) - 1
+        return dict(ok=j not in rej, c=None if j in rej else 2.0)
+    monkeypatch.setitem(tuning.SCREENS, "B1", fake)
+    st = tuning.screened_trials("case33bw", "B1", cache_path=tmp_path / "s.json")
+    assert len(st["trials"]) == T and st["shortfall"] == 0 and st["n_rejected"] == len(rej) and st["n_drawn"] == T + len(rej)
+    assert [st["sobol_index"][f"trial{i}"] for i in range(3)] == [1, 2, 5]           # skip, take the next point
+    assert [x["sobol_index"] for x in st["log"] if not x["ok"]] == sorted(rej)         # every rejection logged
+    n = len(seen)
+    tuning.screened_trials("case33bw", "B1", cache_path=tmp_path / "s.json")
+    assert len(seen) == n                                                               # cached: no re-screen
+    monkeypatch.setitem(tuning.SCREENS, "B1", lambda f, hp: dict(ok=False, c=None))
+    st = tuning.screened_trials("case33bw", "B1")
+    assert st["trials"] == {} and st["n_drawn"] == 4 * T and st["shortfall"] == T        # cap 4T, shortfall recorded
+    assert tuning.screened_trials("case33bw", "B2")["log"] == []                       # unscreened arm: first T
+
+
+def test_screen_b1_calls_adaptive_screen_with_all_patterns(monkeypatch):
+    from cvvbench.control import droop
+    from cvvbench.runner import world
+    calls = {}
+
+    def spy(V, qm, P, patterns=False, **k):
+        calls.update(V=np.shape(V), qm=qm, P=P, patterns=patterns); return False, None
+    monkeypatch.setattr(droop, "admissible_adaptive", spy)
+    hp = droop.hp_from_unit(np.full(5, 0.5))
+    r = tuning.screen_b1("case33bw", hp)
+    W = world.get("case33bw")
+    assert r == dict(ok=False, c=None) and calls["patterns"] is True and calls["V"] == np.shape(W.V)
+    np.testing.assert_array_equal(calls["qm"], W.F.qmax_static())
+    assert calls["P"].v_ref == W.F.v_ref and calls["P"].T_v_s == hp["T_v_s"]
+
+
+def test_b1_1547_selection_from_same_trials():
+    hps = {"trial0": dict(d_db=0.0, d_s=0.01, gamma_r=0.9), "trial1": dict(d_db=0.0, d_s=0.05, gamma_r=0.9),
+           "trial2": dict(d_db=0.0, d_s=0.05, gamma_r=0.5), "trial3": dict(d_db=0.01, d_s=0.03, gamma_r=0.785)}
+    tr = [dict(trial=i, J_tune=j) for i, j in enumerate([1.0, 4.0, 0.5, 4.0])]
+    s = tuning.select_1547(tr, hps)
+    assert s["winner"] == 1 and s["n_compliant"] == 2 and s["hp"] == hps["trial1"]   # tie -> lowest index
+    s = tuning.select_1547(tr[:1] + tr[2:3], {"trial0": hps["trial0"], "trial2": hps["trial2"]})
+    assert s["winner"] is None and s["status"] == "no compliant trial among 2"
+
+
+def test_family_i_and_mv_background_share_one_mask(monkeypatch):
+    ent = [dict(t=100, end=1500, kind="switch", family="ii"), dict(t=1400, end=1520, kind="event", family="iii"),
+           dict(t=1450, end=1460, kind="event", family="iii"), dict(t=3000, end=3010, kind="event", family="iii")]
+    n = 3 * 1440
+    calls = []
+    real = M.background_mask
+    monkeypatch.setattr(M, "background_mask", lambda *a, **k: calls.append(a) or real(*a, **k))
+    dm = tuning.day_windows(ent, n)
+    assert calls                                                            # family (i) goes through the one function
+    union = np.zeros(n, bool)
+    for m in dm:
+        assert not (union & m).any(); union |= m
+    np.testing.assert_array_equal(union, real(ent, n))                      # equal on overlapping entries
+    rng = np.random.default_rng(0); c = rng.random(n) + 1
+    r = M.run_metrics("MV-mix:background", ent, c, 0.5 * c, c)
+    assert r["n_masked"] == int((~real(ent, n)).sum())                     # the evaluated background mask
+
+
+def test_tuning_failure_rules(tmp_path, fake_root, monkeypatch):
+    monkeypatch.setattr(matrix, "TUNED", {"case33bw": ("B2",)})
+    monkeypatch.setattr(matrix, "n_trials", lambda a: 3)
+    monkeypatch.setattr(seeds, "sobol_points", lambda f, a, d, T, extend=1: np.array([[0.1] * d, [0.6] * d, [0.3] * d]))
+    tab = tuning.hp_table_tuning("case33bw")
+    off = str(tmp_path / "off")
+
+    def write(code_for):
+        rng = np.random.default_rng(2); root = tmp_path / f"res{len(list(tmp_path.glob('res*')))}"
+        for r in matrix.tuning("case33bw"):
+            s = matrix.to_runspec(r, tab, off); st, fin = code_for(r)
+            _write_run(root, s, rng, status=st, final=fin)
+        return root
+    root = write(lambda r: ("SOLVER_FAIL", True) if r["hp_key"] == "trial1" and r["draw"] == 1000 else
+                 ("CRASH:MemoryError", True) if r["hp_key"] == "trial2" and r["draw"] == 1002 else ("OK", False))
+    rec = tuning.evaluate("case33bw", root, off)
+    sel = rec["arms"]["B2"]["selection"]
+    assert [math.isinf(t["J_tune"]) for t in rec["arms"]["B2"]["trials"]] == [False, True, True]
+    assert sel["winner"] == 0 and sel["n_infeasible"] == 2 and sel["flag"] == "tuning failures: 2"
+    root = write(lambda r: ("SOLVER_FAIL", False) if r["hp_key"] == "trial1" else ("OK", False))
+    with pytest.raises(loader.IncompleteRunsError):
+        tuning.evaluate("case33bw", root, off)                              # not retried yet: never scored
+    root = write(lambda r: ("SOLVER_FAIL", True) if r["arm"] == "U1" and r["draw"] == 1001 else ("OK", False))
+    with pytest.raises(tuning.TuningStopped):
+        tuning.evaluate("case33bw", root, off)                              # a reference failure stops the tuning
+
+
+def test_b1_checkpoint_resume_bit_identical_with_adaptive_reference(tmp_path):
+    """Review of A6's two checkpoint lines (D-026 L state): timing draw, classical arm, timing-only output."""
+    from cvvbench.control import droop
+    from cvvbench.runner.run_one import run
+    hp = droop.hp_from_unit(np.array([0.3, 0.4, 0.6, 0.5, 0.6]))
+    assert math.isfinite(hp["T_v_s"])
+    sp = RunSpec("case33bw", "33-ii", seeds.TIMING_DRAW, 0, "B1", days=3, ckpt_days=1, hp=hp)
+    full = run(sp)["traj_sha256"]
+    d = tmp_path / "b1"
+    assert run(sp, d, stop_after_day=2)["status"] == "INTERRUPTED"
+    ck = sorted(d.glob("ckpt_*.npz"))[-1]
+    with np.load(ck) as z:
+        assert any(k.startswith("droop/L") for k in z.files)                # L is saved
+    assert run(sp, d)["traj_sha256"] == full                                # and restored bit-identically

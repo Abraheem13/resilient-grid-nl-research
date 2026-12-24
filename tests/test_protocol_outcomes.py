@@ -503,3 +503,48 @@ def test_ofo_droop_wording():
     assert O.ofo_droop_wording(vm_worse, mv).startswith("trade-off")
     with pytest.raises(ValueError):
         O.ofo_droop_wording(good[:5], mv)
+
+
+# ----------------------------------------------------------------------------- D-028 §5.1, §5.2: abstract counts
+SLOTS = ("33-i", "33-ii", "33-iii", "MV-mix:background", "MV-mix:ii", "MV-mix:iii")
+
+
+def _f2(costs, vms=None, u1=None):
+    t2 = [bt(0.0, 0.05)]
+    cs = [O.decide(K(s, "N3-vs-B6", c, vm=(vms or {}).get(s, [bt(0.0, 0.2)]), **({"vs_u1": u1[s]} if u1 and s in u1 else {})))
+          for s, c in zip(SLOTS, costs)]
+    return O.apply_family(cs, "F2", f2_roster(cs))
+
+
+def test_abstract_partitions_sum_to_six_and_d_overlaps():
+    ok, worse, loss, wide = [bt(0.0, 0.05)], [bt(0.12, 0.05)], [bt(1.0, 0.1)], [bt(0.0, 0.3)]
+    u1 = {"33-ii": [bt(-0.10, 0.03)]}                       # N3 below U1 by 90 % CI: item 9 (ii), CI form
+    out = _f2([ok, ok, worse, loss, wide, ok], vms={"MV-mix:iii": [bt(3.0, 0.2)], "MV-mix:ii": [bt(0.5, 0.5)]}, u1=u1)
+    r = O.abstract_counts(out, audits={"33-ii": "passed"})
+    assert r["a"] + r["b"] + r["c"] == 6 and r["m1"] + r["m2"] + r["m3"] == 6
+    c2 = next(t for t, _ in out if isinstance(t, O.Contrast) and t.cell == "33-ii")
+    assert c2.code == "exceeds prediction" and r["classes"]["33-ii"] == "a"        # [d] overlays its T class
+    assert r["d"] == 1 and r["d_cells"] == ["33-ii"] and r["f"] == 0
+    assert r["classes"]["MV-mix:background"] == "c" and r["x"] == [1.0, 0.0]
+    assert r["classes"]["MV-mix:iii"] == "c"                 # cost fine, VM harm: a loss under O-3 (x = its cost, 0.00)
+    assert r["classes"]["MV-mix:ii"] == "b" and (r["a"], r["b"], r["c"]) == (3, 1, 2)
+    assert (r["m1"], r["m2"], r["m3"]) == (4, 1, 1) and r["k"] == 1
+    assert "1 were unexpectedly better (0.00 %; exploratory, audited)" in r["cost_clause"]
+    assert "(1 statistically worse)" in r["cost_clause"] and "worse in 2 (0.00–1.00 %)" in r["cost_clause"]
+    assert r["vm_clause"] == "Violation-minutes were non-inferior in 4 of 6, inconclusive in 1, higher in 1."
+    assert "audit failed in 1" in O.abstract_counts(out, audits={"33-ii": "failed"})["cost_clause"]
+    assert "not audited" in O.abstract_counts(out)["cost_clause"]
+    for t, _ in out:
+        if isinstance(t, O.Contrast) and t.cell == "33-ii":
+            t.item9 = []
+    assert O.abstract_counts(out)["d"] == 0                 # point form alone never counts in [d]
+
+
+def test_abstract_all_non_inferior_and_slot_count_enforced():
+    out = _f2([[bt(0.0, 0.05)]] * 6)
+    r = O.abstract_counts(out)
+    assert (r["a"], r["b"], r["c"], r["d"]) == (6, 0, 0, 0)
+    assert r["cost_clause"] == "our nested-learning estimator was non-inferior at 0.25 % of the no-control cost in all 6 comparisons."
+    assert r["vm_clause"] == "Violation-minutes were non-inferior."
+    with pytest.raises(ValueError):
+        O.abstract_counts(out[:-1])

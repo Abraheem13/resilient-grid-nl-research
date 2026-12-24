@@ -120,13 +120,16 @@ def sobol_seed(feeder: str, arm: str) -> np.random.SeedSequence:
     return np.random.SeedSequence(root(TUNING_DRAW_MIN), spawn_key=(FEEDER_ID[feeder], CELL_ID[TP_CELL[feeder]], 0, 300 + ARM_ID[arm]))
 
 
-def sobol_points(feeder: str, arm: str, d: int, T: int) -> np.ndarray:
+def sobol_points(feeder: str, arm: str, d: int, T: int, extend: int = 1) -> np.ndarray:
     """Trial points in [0, 1)^d: point i of scipy.stats.qmc.Sobol(d, scramble=True, seed).random_base2(log2 T).
     Mapping to hyper-parameter values (ranges, log scale) is A6's (configs/methods/arms.yaml)."""
     from scipy.stats import qmc
     if T not in (32, 64):
         raise ValueError("T = 32 (d <= 4) or 64 (N0-N3), D-019 item 5")
-    return qmc.Sobol(d, scramble=True, seed=np.random.default_rng(sobol_seed(feeder, arm))).random_base2(int(np.log2(T)))
+    if extend not in (1, 2, 4):
+        raise ValueError("extend in {1, 2, 4}: replacement points after screen rejections, at most 4 T (D-028 §4.3); "
+                         "the first T points are unchanged")
+    return qmc.Sobol(d, scramble=True, seed=np.random.default_rng(sobol_seed(feeder, arm))).random_base2(int(np.log2(T * extend)))
 
 
 def draw_class(draw: int) -> str:

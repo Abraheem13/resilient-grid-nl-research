@@ -231,8 +231,9 @@ Common to every row: output X̂ᴸ = θ̂[:, 1:m] → §2.3. "Data" lists what e
 q_c,t+1 = q_c,t + γ_r ( f(V_t; V_c,t) − q_c,t );   q_t = clip(q_c,t, ±Q_max)
 f(V; V_c) = piecewise-linear through (V_c−δ_s, +Q_max), (V_c−δ_db, 0), (V_c+δ_db, 0), (V_c+δ_s, −Q_max);  k_q = Q_max/(δ_s − δ_db)
 V_c,t = L_t + δ_c                                   (curve centre)
-L_t+1 = clip(L_t + α (V_t − L_t), [V_ref − 0.05 − δ_c, V_ref + 0.05 − δ_c]),  α = 1 − exp(−60 s / T_v),  L_0 = V_ref
-        (autonomous V_ref adaptation; V_c stays in 0.95–1.05 p.u., the 1547 V_ref range)
+L_t+1 = clip(L_t + α (V_t − L_t), [0.95 − δ_c, 1.05 − δ_c]),  α = 1 − exp(−60 s / T_v),  L_0 = V_ref
+        (autonomous V_ref adaptation; V_c stays in 0.95–1.05 p.u. ABSOLUTE on both feeders, the 1547 V_ref range;
+         V_ref = 1.0 on case33bw, 1.025 on MV-rural)
 ```
 
 At δ_c = 0 and T_v = ∞, α = 0 and L ≡ V_ref, so the trajectory is bit-for-bit the pre-D-026 droop (test `test_droop_d026_reduces_bitwise`; the golden B1 hash is unchanged). The per-DER state L (m floats) is checkpointed.
@@ -241,15 +242,15 @@ At δ_c = 0 and T_v = ∞, α = 0 and L ≡ V_ref, so the trajectory is bit-for-
 - δ_db ∈ [0, 0.03] (lin);
 - δ_s − δ_db ∈ [0.01, 0.18 − δ_db] (lin), with **δ_s ≤ 0.18** (widened from 0.08 / 0.10 by the D-026 rule, A3). It is enforced by drawing the width on [0.01, 0.18 − δ_db], so no Sobol point is lost;
 - γ_r ∈ [0.05, 1] per minute (log);
-- δ_c ∈ [−0.05, +0.05] p.u. (lin; widened from ±0.03 by the D-026 rule, A3: V_ref 0.95–1.05);
+- δ_c ∈ [−0.05, +0.05] p.u. ∩ [0.95 − V_ref, 1.05 − V_ref] (lin; widened from ±0.03 by the D-026 rule, A3). On case33bw this is [−0.05, 0.05]; on MV-rural (V_ref = 1.025) it is [−0.05, 0.025]. `hp_from_unit(u, v_ref=…)` draws on this interval, so no trial is lost, and `DroopParams` rejects a centre outside 0.95–1.05;
 - T_v ∈ {∞} ∪ [300, 5000] s (`inf_or_log`, R-25).
-- The ranges live in one place, `control/droop.py` `RANGES`, together with `D_S_MAX = 0.18` and the V_c band (±0.05). They are written to `configs/methods/arms.yaml` by the generator (A10 F-5). Methods text (A3): "ranges checked against secondary sources that transcribe IEEE 1547-2018 Table 8 (Gupta et al. 2024; SunSpec/Sandia SVP); the standard itself was not consulted." Two values lie outside the standard in the droop's favour and are kept and disclosed (A3 §3): δ_s − δ_db < 0.02 and γ_r < 0.785 per minute. At the 1-min tick every compliant response time maps to γ_r ∈ [0.785, 1].
+- The ranges live in one place, `control/droop.py` `RANGES`, together with `D_S_MAX = 0.18` and the absolute V_c band `V_C_ABS = (0.95, 1.05)`, stored in the d_c entry. They are written to `configs/methods/arms.yaml` by the generator (A10 F-5). Methods text (A3): "ranges checked against secondary sources that transcribe IEEE 1547-2018 Table 8 (Gupta et al. 2024; SunSpec/Sandia SVP); the standard itself was not consulted." Two values lie outside the standard in the droop's favour and are kept and disclosed (A3 §3): δ_s − δ_db < 0.02 and γ_r < 0.785 per minute. At the 1-min tick every compliant response time maps to γ_r ∈ [0.785, 1].
 - The untuned reference is A7's curve (0.92/0.98/1.02/1.08; γ_r = 0.5; δ_c = 0; T_v = ∞).
 
 **What the adaptation does [ANALYSIS, tested]:**
 - When V_c follows the low-passed local voltage, a persistent voltage deviation is washed out. At equilibrium L = V, so q_c* = f(V*; V* + δ_c): the steady-state support decays to the offset term −k_q·(|δ_c| − δ_db)₊·sign(δ_c), and to 0 inside the dead band.
 - The droop then acts only on deviations faster than about T_v, a high-pass action.
-- The exception is when L reaches its ±0.05 clip, which leaves a residual support (`test_adaptation_washes_out_steady_state_support`).
+- The exception is when the centre reaches the 0.95/1.05 clip, which leaves a residual support (`test_adaptation_washes_out_steady_state_support`).
 
 **Admissibility screen:**
 - *T_v = ∞ (unchanged):* max over v ∈ 𝒱 of ‖(1 − γ_r)I − γ_r k_q X_v‖₂ < 1.

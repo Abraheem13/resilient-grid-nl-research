@@ -9,8 +9,13 @@ Steps, per feeder (TP-1 = case33bw, TP-2 = mvrural_x2), per tuned arm (matrix.TU
      the references B_nc and U1 run once per draw.
   3. J_tune (§1.4): per draw k, the mean per-window excess of each family (ii: switch windows, iii: event
      windows, i: one window per day = the day's ticks outside every switch / event interval [t, max(end, t + W))),
-     equal family weight, plus w_v * VM_k / 30; mean over the 3 draws. A KR-5 event (CERT_BREACH) or
-     ESTIMATOR_FAIL in any draw gives +inf.
+     equal family weight, plus w_v * VM_k / 30; mean over the 3 draws. A KR-5 event (CERT_BREACH),
+     ESTIMATOR_FAIL, or (after its one retry) SOLVER_FAIL / CRASH in any draw gives +inf; the trial counts and is
+     not replaced; >= 10 % such trials flag "tuning failures: k". A failed reference (B_nc, U1) stops the feeder's
+     tuning (TuningStopped). Family (i) uses metrics.background_mask, the MV-mix background mask (D-028 §5.5).
+  1b. arms with an admissibility screen (B1: droop stability screen, every dead-band pattern) skip rejected
+     candidates and take the next Sobol point until T admissible trials, at most 4 T drawn (FR D-028 §4.3); the
+     screen log is recorded; B1-1547 is selected from the same trials and recorded beside the winner.
   4. winner = lowest J_tune, ties to the lowest trial index; 'not converged' if the index >= 3T/4; if every trial
      is infeasible the arm reads 'no_feasible_configuration' (thresholds.yaml tuning.all_trials_infeasible).
   5. B7 (L = 0) and B8 (L = inf) reuse B8's L = 30 winner (matrix.REUSES_B8).
@@ -32,6 +37,24 @@ from . import checkpoint, matrix, offline
 
 W_V = 1.0                     # % J_nc per violation-minute, tuning only (A6 §1.4, ratified)
 INFEASIBLE = ("CERT_BREACH", "ESTIMATOR_FAIL")   # KR-5 event or estimator failure -> J_tune = +inf
+RUN_FAILURES = ("SOLVER_FAIL",)                  # + "CRASH:<type>": after the one retry, infeasible (D-028 §5.4)
+FAILURE_FLAG_FRAC = 0.10                         # >= 10 % failed trials -> "tuning failures: k" (D-028 §5.4)
+
+
+class TuningStopped(RuntimeError):
+    """A reference arm (B_nc or U1) failed: the tuning of every arm normalised against it stops (D-028 §5.4)."""
+
+
+def _trial_failure(st: str, man) -> str | None:
+    """'infeasible' code for a final failed trial run, or None if st is OK; anything else (missing, stale,
+    incomplete, a failure not yet retried) is an error: the run must be (re-)run, never scored."""
+    if st == "OK":
+        return None
+    if st in INFEASIBLE or st in RUN_FAILURES or st.startswith("CRASH:"):
+        if st in INFEASIBLE or (man or {}).get("final"):
+            return st
+        raise loader.IncompleteRunsError(f"{st} before its retry: run it again (pool.run_with_retry)")
+    raise loader.IncompleteRunsError(st)
 RECORD_VERSION = "cvvbench-tuning-v1"
 
 
@@ -70,17 +93,101 @@ def hp_from_unit(arm: str, u) -> dict:
 
 
 def trial_hps(feeder: str, arm: str) -> dict:
-    """{'trial<i>': hp} for every trial of the arm (needs the frozen ROOT: seeds.sobol_seed)."""
+    """{'trial<i>': hp} for the first T Sobol points of the arm, before any screen (needs the frozen ROOT)."""
     T = matrix.n_trials(arm); d = int(_arm_decl(arm)["tuned_dims"])
     pts = seeds.sobol_points(feeder, arm, d, T)
     return {f"trial{i}": hp_from_unit(arm, pts[i]) for i in range(T)}
 
 
-def hp_table_tuning(feeder: str) -> dict:
-    """hp_table for matrix.to_runspec on the tuning rows of the feeder."""
-    tab = {a: trial_hps(feeder, a) for a in matrix.TUNED[feeder]}
+# ------------------------------------------------------------------------------------------ 1b. stability screens
+# FR D-028 §4.3 (FR_ruling_B24_B25.md §4): ONE path for every arm with an admissibility screen. Candidates are taken
+# in Sobol order; a rejected candidate is skipped (logged) and the next point is taken, until the arm has its parity
+# count T of admissible trials, drawing at most SCREEN_CAP x T points (seeds.sobol_points(extend=4); the first T points
+# are unchanged). If the cap is reached the arm runs with fewer trials and the shortfall is recorded. Trial i is the
+# i-th ADMISSIBLE point; its Sobol index is recorded.
+SCREEN_CAP = 4
+
+
+def screen_b1(feeder: str, hp: dict) -> dict:
+    """D-026 / D-028 §4.1-4.2 screen of one B1 candidate: droop.admissible_adaptive (the old screen when T_v = inf)
+    over the feeder's vertex set W.V at the largest Q limit 0.44 S (qmax_static), EVERY dead-band pattern."""
+    from ..control import droop
+    from . import world
+    W = world.get(feeder)
+    P = droop.DroopParams(**hp, v_ref=W.F.v_ref)
+    ok, c = droop.admissible_adaptive(np.asarray(W.V), W.F.qmax_static(), P, patterns=True)
+    return dict(ok=bool(ok), c=None if c is None else float(c))
+
+
+SCREENS = {"B1": screen_b1}
+
+
+def screened_trials(feeder: str, arm: str, *, cache_path=None) -> dict:
+    """dict(trials={'trial<i>': hp}, sobol_index={'trial<i>': j}, log=[{sobol_index, ok, c}], n_drawn, shortfall).
+    Arms without a screen: the first T points. Screen results are cached by (index, hp hash) in cache_path (JSON)."""
+    T = matrix.n_trials(arm); d = int(_arm_decl(arm)["tuned_dims"])
+    if arm not in SCREENS:
+        hp = trial_hps(feeder, arm)
+        return dict(trials=hp, sobol_index={k: i for i, k in enumerate(hp)}, log=[], n_drawn=T, n_rejected=0, shortfall=0)
+    cp = pathlib.Path(cache_path) if cache_path else None
+    cache = json.loads(cp.read_text()) if cp is not None and cp.exists() else {}
+    pts = seeds.sobol_points(feeder, arm, d, T, extend=SCREEN_CAP)
+    trials, idx, log = {}, {}, []
+    j = 0
+    while len(trials) < T and j < SCREEN_CAP * T:
+        hp = hp_from_unit(arm, pts[j]); key = f"{j}:{offline.hp_sha(hp)}"
+        if key not in cache:
+            cache[key] = SCREENS[arm](feeder, hp)
+        r = cache[key]; log.append(dict(sobol_index=j, ok=r["ok"], c=r["c"]))
+        if r["ok"]:
+            k = f"trial{len(trials)}"; trials[k] = hp; idx[k] = j
+        j += 1
+    if cp is not None:
+        cp.parent.mkdir(parents=True, exist_ok=True); checkpoint.write_json_atomic(cp, cache)
+    return dict(trials=trials, sobol_index=idx, log=log, n_drawn=j, n_rejected=sum(not x["ok"] for x in log),
+                shortfall=T - len(trials))
+
+
+def tuning_plan(feeder: str, *, cache_dir=None) -> dict:
+    """hp_table for matrix.to_runspec on the tuning rows, plus the screen record per arm."""
+    tab, scr = {}, {}
+    for a in matrix.TUNED[feeder]:
+        st = screened_trials(feeder, a, cache_path=None if cache_dir is None else
+                             pathlib.Path(cache_dir) / feeder / f"screen_{a}.json")
+        tab[a] = st.pop("trials"); scr[a] = st
     tab.update({a: {} for a in matrix.REFS})
-    return {feeder: tab}
+    return dict(hp_table={feeder: tab}, screen=scr)
+
+
+def hp_table_tuning(feeder: str, **kw) -> dict:
+    return tuning_plan(feeder, **kw)["hp_table"]
+
+
+def runnable_rows(feeder: str, plan: dict) -> list:
+    """Tuning rows that have an admissible trial (a shortfall after the 4 T cap leaves trailing rows unrun)."""
+    tab = plan["hp_table"][feeder]
+    return [r for r in matrix.tuning(feeder) if r["arm"] in matrix.REFS or r["hp_key"] in tab[r["arm"]]]
+
+
+# B1-1547 (FR_ruling_B24_B25.md §2.3, D-028): descriptive secondary row, chosen among B1's admissible trials on the
+# tuning draws, inside the transcribed IEEE 1547-2018 Category B ranges. The other transcribed ranges hold for every
+# candidate (V_c absolute 0.95-1.05 by construction, D-028 §4.3), so only these two bounds filter.
+B1_1547 = dict(w_s_min=0.02, gamma_r_min=0.785)
+
+
+def in_1547(hp: dict) -> bool:
+    return (hp["d_s"] - hp["d_db"]) >= B1_1547["w_s_min"] and hp["gamma_r"] >= B1_1547["gamma_r_min"]
+
+
+def select_1547(trials: list, hps: dict) -> dict:
+    """Lowest J_tune among the compliant admissible trials, ties to the lowest index; none -> 'no compliant trial'."""
+    js = [t["J_tune"] if in_1547(hps[f"trial{t['trial']}"]) else math.inf for t in trials]
+    comp = sum(in_1547(hps[f"trial{t['trial']}"]) for t in trials)
+    s = select(js)
+    if comp == 0:
+        s.update(status=f"no compliant trial among {len(trials)}", winner=None)
+    s.update(n_compliant=comp, hp=hps[f"trial{s['winner']}"] if s["winner"] is not None else None)
+    return s
 
 
 # ------------------------------------------------------------------------------------------ 2. offline states
@@ -109,11 +216,13 @@ def prepare_offline(feeder: str, offline_dir, hp_tab: dict) -> list:
 
 
 def run_trials(feeder: str, results_root, offline_dir, workers: int = 1) -> list:
-    """Build the offline states, then run every tuning row of the feeder (resumable through pool)."""
+    """Screen the candidates (B1; cached under results_root), build the offline states, then run every admissible
+    tuning row of the feeder (resumable through pool)."""
     from . import pool
-    tab = hp_table_tuning(feeder)
+    plan = tuning_plan(feeder, cache_dir=results_root)
+    tab = plan["hp_table"]
     prepare_offline(feeder, offline_dir, tab)
-    specs = [matrix.to_runspec(r, tab, offline_dir) for r in matrix.tuning(feeder)]
+    specs = [matrix.to_runspec(r, tab, offline_dir) for r in runnable_rows(feeder, plan)]
     return pool.run_matrix(specs, results_root, workers=workers)
 
 
@@ -174,7 +283,8 @@ def _cost(tr: dict, man: dict, feeder: str) -> np.ndarray:
 def evaluate(feeder: str, results_root, offline_dir, *, n_days: int = 30) -> dict:
     """Read the tuning run folders and compute every trial's J_tune, the winners and the B7/B8 reuse."""
     from . import loader
-    tab = hp_table_tuning(feeder)
+    plan = tuning_plan(feeder, cache_dir=results_root)
+    tab = plan["hp_table"]
     rows = matrix.tuning(feeder)
     by = {}
     for r in rows:
@@ -186,28 +296,37 @@ def evaluate(feeder: str, results_root, offline_dir, *, n_days: int = 30) -> dic
         for a in matrix.REFS:
             st, man, tr = loader.read_run(results_root, matrix.to_runspec(by[(d, a, "")], tab, offline_dir))
             if st != "OK":
-                raise loader.IncompleteRunsError(f"tuning reference {a} on draw {d}: {st}")
+                exc = TuningStopped if (st in RUN_FAILURES or st in INFEASIBLE or st.startswith("CRASH:")) \
+                    else loader.IncompleteRunsError
+                raise exc(f"tuning reference {a} on draw {d}: {st} (D-028 §5.4: the tuning of {feeder} stops)")
             rr[a] = _cost(tr, man, feeder)
         refs[d] = (sched, rr)
     for a in matrix.TUNED[feeder]:
         js, per = [], []
-        for i in range(matrix.n_trials(a)):
+        for i in range(len(tab[feeder][a])):                         # admissible trials (screen, D-028 §4.3)
             terms, bad = [], None
             for d in schedules.TP_DRAWS:
                 spec = matrix.to_runspec(by[(d, a, f"trial{i}")], tab, offline_dir)
                 st, man, tr = loader.read_run(results_root, spec)
-                if st in INFEASIBLE:
-                    bad = st; break
-                if st != "OK":
-                    raise loader.IncompleteRunsError(f"{a} trial{i} draw {d}: {st} (only KR-5 / ESTIMATOR_FAIL "
-                                                     "make a trial infeasible; other failures need a ruling)")
+                try:
+                    bad = _trial_failure(st, man)
+                except loader.IncompleteRunsError as e:
+                    raise loader.IncompleteRunsError(f"{a} trial{i} draw {d}: {e}") from None
+                if bad:
+                    break                                       # infeasible, counted, not replaced (D-028 §5.4)
                 sched, rr = refs[d]
                 terms.append(draw_terms(sched.entries, _cost(tr, man, feeder), rr["U1"], rr["B_nc"], tr["vm_flag"]))
             J = math.inf if bad else j_tune(terms, n_days)
             js.append(J); per.append(dict(trial=i, J_tune=J, infeasible=bad, draws=terms))
         sel = select(js)
+        k_fail = sum(t["infeasible"] is not None for t in per)
+        sel.update(n_infeasible=k_fail, infeasible_codes=sorted({t["infeasible"] for t in per if t["infeasible"]}),
+                   flag=f"tuning failures: {k_fail}" if per and k_fail >= FAILURE_FLAG_FRAC * len(per) else None)
         sel["hp"] = tab[feeder][a][f"trial{sel['winner']}"] if sel["winner"] is not None else None
-        arms[a] = dict(selection=sel, trials=per)
+        arms[a] = dict(selection=sel, trials=per, screen=plan["screen"][a])
+        if a == "B1":                                                   # FR B24/B25 §2.3: beside the winner
+            arms[a]["selection_1547"] = select_1547(per, tab[feeder][a])
+            arms[a]["winner_inside_1547"] = None if sel["hp"] is None else in_1547(sel["hp"])
     out = dict(version=RECORD_VERSION, feeder=feeder, w_v=W_V, arms=arms)
     out["frozen_hp"] = frozen_hp(out)
     return out

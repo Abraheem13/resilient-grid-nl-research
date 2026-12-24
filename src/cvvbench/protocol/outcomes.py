@@ -148,6 +148,9 @@ class Contrast:
     escalation: bool = False         # reduced-arm escalation (§A6.3) triggered (point form of (iii))
     label: str = ""
     flags: list = field(default_factory=list)
+    item9: list = field(default_factory=list)   # CI-form item-9 triggers (D-028 §5.1: the [d] overlay)
+    base_code: str = ""              # code before the item-9 relabel (D-028 §5.2 classes); Holm applied in F2
+    holm_pass: bool | None = None    # this contrast's TOST passed Holm F2
 
     def __post_init__(self):
         if "-vs-" in self.contrast:
@@ -324,7 +327,8 @@ def decide(c: Contrast) -> Contrast:
         c.flags.append("VM non-inferiority not shown")
     if any(iv.ci95[0] > 0 for iv in c.vm):
         c.flags.append("statistically more violation-minutes than B0 (95 % CI lower limit > 0)")
-    trig = _item9(c)
+    trig = _item9(c); c.item9 = list(trig)
+    c.base_code = (f"inconclusive (run failures: {c.run_failures})" if c.failure_rule_hit else code)
     if trig and not c.eligible:
         c.flags.append("item 9 (unexpected finding, audit required): " + "; ".join(trig))
         if code != "L":
@@ -438,6 +442,7 @@ def apply_family(tests: list, family: str, roster=None, alpha: float = S.ALPHA, 
         rej, adj = S.holm([p for _, p in items], alpha)
         for (t, _), r in zip(items, rej):
             if isinstance(t, Contrast):
+                t.holm_pass = bool(r)
                 if t.code == "T" and not r:
                     t.code = "inconclusive"; t.flags.append("Holm F2 not passed")
             else:
@@ -445,6 +450,8 @@ def apply_family(tests: list, family: str, roster=None, alpha: float = S.ALPHA, 
                 if t["code"] == "NI" and not r:
                     t["code"] = "not shown"; t["holds"] = False; t.setdefault("flags", []).append(FLAG_HOLM_VM)
         _link_vm(pool, {(c.cell, c.contrast): own[(c.cell, c.arm, "B0", "vm_ni")] for c in pool})
+        for c in pool:
+            c.vm_test = own[(c.cell, c.arm, "B0", "vm_ni")]
         for c in pool:
             c.label = outcome_label(c)
         return [(t, a) for (t, _), a in zip(items, adj)]
@@ -490,6 +497,92 @@ def apply_family(tests: list, family: str, roster=None, alpha: float = S.ALPHA, 
         elif t["code"] in ("W", "L") and not r:
             t["code"] = "no difference shown"; t.setdefault("flags", []).append(f"Holm {family} not passed")
     return list(zip(tests, adj))
+
+
+# ------------------------------------------------------------------------- D-028 §5.1, §5.2: abstract counts
+N_SLOTS = 6     # F2 cost slots: 33-i, 33-ii, 33-iii, MV-mix background, (ii), (iii); 6 VM tests on the same slots
+
+
+def cost_class(c: Contrast) -> str:
+    """D-028 §5.2 partition of one F2 cost comparison: 'a' = T (TOST AND the slot's VM NI pass after Holm),
+    'c' = L (D-023 O-3 harm criterion), 'b' = everything else (incl. VM NI passed only unadjusted, run failures).
+    Taken from the code BEFORE the item-9 relabel, so that [d] can overlap a T (§5.2: overlay, not a class)."""
+    if c.holm_pass is None:
+        raise ValueError(f"{c.cell}: apply Holm F2 first")
+    if c.base_code == "L":
+        return "c"
+    vm = getattr(c, "vm_test", None)
+    if c.base_code == "T" and c.holm_pass and vm is not None and vm["code"] == "NI":
+        return "a"
+    return "b"
+
+
+def vm_class(t: dict) -> str:
+    """D-028 §5.2: 'm1' NI (every procedure, after Holm F2), 'm3' harm (every procedure), 'm2' everything else."""
+    return "m1" if t["code"] == "NI" and t.get("holm_pass") else "m3" if t["code"] == "harm" else "m2"
+
+
+def _rng(v):
+    v = sorted(v)
+    return f"{v[0]:.2f}" if len(v) == 1 or round(v[0], 2) == round(v[-1], 2) else f"{v[0]:.2f}–{v[-1]:.2f}"
+
+
+def abstract_counts(f2: list, audits: dict | None = None) -> dict:
+    """Counts [a] [b] [c] [k] [d] [f] [m1] [m2] [m3] (+ [x], [y]) from Holm-F2 output (`apply_family(..., 'F2')`),
+    and the two filled abstract clauses (FR_ruling_B24_B25 §1, §5). audits: {metric cell: 'passed' | 'failed' |
+    'not run'} for the [d] comparisons (D-019 audit (a)-(d)); a missing entry reads 'not run'."""
+    cs = [t for t, _ in f2 if isinstance(t, Contrast) and not t.exploratory]
+    vms = [t for t, _ in f2 if not isinstance(t, Contrast)]
+    if len(cs) != N_SLOTS or len(vms) != N_SLOTS:
+        raise ValueError(f"F2 must hold {N_SLOTS} cost and {N_SLOTS} VM tests, got {len(cs)} and {len(vms)}")
+    cls = {c.cell: cost_class(c) for c in cs}
+    n = {k: sum(v == k for v in cls.values()) for k in "abc"}
+    k = sum(c.worse for c in cs if cls[c.cell] == "a")
+    D = [c for c in cs if c.item9 and cls[c.cell] != "c"]                # CI form only; a loss never counts
+    audits = audits or {}
+    au = {c.cell: audits.get(c.cell, "not run") for c in D}
+    f = sum(v == "failed" for v in au.values())
+    m = {x: sum(vm_class(t) == x for t in vms) for x in ("m1", "m2", "m3")}
+    x = [c.cost[0].estimate for c in cs if cls[c.cell] == "c"]
+    y = [-c.cost[0].estimate for c in D]
+    assert n["a"] + n["b"] + n["c"] == N_SLOTS and sum(m.values()) == N_SLOTS
+    # ---- clauses (§1.1 items 3, 5: zero-count clauses deleted; 'in all 6' when one outcome covers every slot)
+    U = "0.25 % of the no-control cost"
+    parts = []
+    if n["a"]:
+        a_txt = f"in all {N_SLOTS} comparisons" if n["a"] == N_SLOTS else f"in {n['a']} of {N_SLOTS} comparisons"
+        parts.append(f"non-inferior at {U} {a_txt}" + (f" ({k} statistically worse)" if k else ""))
+    if n["b"]:
+        parts.append(f"inconclusive in {'all ' + str(N_SLOTS) + ' comparisons' if n['b'] == N_SLOTS else n['b']}"
+                     + (f" of {N_SLOTS} comparisons" if not parts and n["b"] < N_SLOTS else ""))
+    if n["c"]:
+        parts.append(f"worse in {'all ' + str(N_SLOTS) + ' comparisons' if n['c'] == N_SLOTS else n['c']}"
+                     + (f" of {N_SLOTS} comparisons" if not parts and n["c"] < N_SLOTS else "") + f" ({_rng(x)} %)")
+    cost_txt = ", ".join(parts)
+    if D:
+        if f:
+            aw = f"exploratory; audit failed in {f}"
+        elif any(v != "passed" for v in au.values()):
+            aw = "exploratory; not audited"
+        else:
+            aw = "exploratory, audited"
+        cost_txt += f"; {len(D)} were unexpectedly better ({_rng(y)} %; {aw})"
+    if m["m1"] == N_SLOTS:
+        vm_txt = "Violation-minutes were non-inferior."
+    else:
+        vp = []
+        if m["m1"]:
+            vp.append(f"non-inferior in {m['m1']} of {N_SLOTS}")
+        if m["m2"]:
+            vp.append(f"inconclusive in {'all ' + str(N_SLOTS) if m['m2'] == N_SLOTS else m['m2']}"
+                      + (f" of {N_SLOTS}" if not vp and m["m2"] < N_SLOTS else ""))
+        if m["m3"]:
+            vp.append(f"higher in {'all ' + str(N_SLOTS) if m['m3'] == N_SLOTS else m['m3']}"
+                      + (f" of {N_SLOTS}" if not vp and m["m3"] < N_SLOTS else ""))
+        vm_txt = "Violation-minutes were " + ", ".join(vp) + "."
+    return dict(n=N_SLOTS, a=n["a"], b=n["b"], c=n["c"], k=k, d=len(D), f=f, m1=m["m1"], m2=m["m2"], m3=m["m3"],
+                x=x, y=y, classes=cls, d_cells=[c.cell for c in D], audits=au,
+                cost_clause=f"our nested-learning estimator was {cost_txt}.", vm_clause=vm_txt)
 
 
 OFO_DROOP = "certified OFO outperformed tuned droop"

@@ -113,3 +113,9 @@ def test_s_all_marks_on_synthetic_cell():
                     SR.CEILINGS, entropy=S.STATS_ENTROPY, B=B)
     m = an.s_all("33-iii")
     assert m["B5"] == "best" and m["U1"] == m["B7"] == "reference" and m["B8_30min"] == "reference"
+
+
+def test_abstract_counts_from_the_driver():
+    an, out = run(SR.make(CFG, delta={("33-iii", "N3"): +1.0}, rng=np.random.default_rng(9)))
+    r = out["abstract"]
+    assert r["a"] + r["b"] + r["c"] == 6 and r["m1"] + r["m2"] + r["m3"] == 6 and r["c"] >= 1

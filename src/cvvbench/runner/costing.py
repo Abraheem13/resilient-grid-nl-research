@@ -74,13 +74,24 @@ def cost(rows, tab) -> dict:
                 runs=len(rows), longest_run_h=longest / 3600.0)
 
 
+SCREEN_S_PER_CANDIDATE = 33.0   # B1 droop screen, every dead-band pattern (prompt 2026-12-23_droop_screen.md; prior)
+
+
+def screen_cost(candidates_per_feeder: dict | None = None) -> dict:
+    """FR D-028 §4.2: the B1 screen is charged to C. Default: the parity count (64) per feeder; up to 4x if rejected."""
+    n = candidates_per_feeder or {f: matrix.n_trials("B1") for f in matrix.TUNED if "B1" in matrix.TUNED[f]}
+    h = SCREEN_S_PER_CANDIDATE * sum(n.values()) / 3600.0
+    return dict(cpu_h=h, loop_setup_cpu_h=h, offline_cpu_h=0.0, runs=0, longest_run_h=0.0)
+
+
 def C(tab, n_seeds: int = 10, mv_months: int = 12) -> dict:
     mv_days = schedules.YEAR_DAYS if mv_months == 12 else 183
     core = matrix.core(n_seeds, mv_days)
     tun = [r for f in matrix.TUNED for r in matrix.tuning(f)]
     parts = {"evaluation": cost([r for r in core if r["cell_role"] == "core"], tab),
              "safety_pair": cost([r for r in core if r["cell_role"] == "safety_pair"], tab),
-             "tuning": cost(tun, tab)}
+             "tuning": cost(tun, tab),
+             "screen": screen_cost()}
     esc = {c: cost(matrix.escalation(c, dict(seeds=n_seeds, mv_months=mv_months)), tab) for c in matrix.ESCALATION_ORDER}
     return dict(cpu_h=sum(p["cpu_h"] for p in parts.values()), parts=parts,
                 longest_run_h=max(p["longest_run_h"] for p in parts.values()),

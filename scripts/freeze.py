@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import subprocess
 import sys
 
 import yaml
@@ -82,6 +83,26 @@ def checks(prereg) -> list:
     return bad
 
 
+GIT_TREES = ("src", "configs", "scripts", "prereg", "pyproject.toml", "uv.lock")
+
+
+def git_state(root) -> tuple[str | None, list]:
+    """(commit id, problems). D-028 A8 item 2: the code-tree hash covers every file under src/, configs/, scripts/
+    (untracked and ignored ones too), so the freeze needs a clean checkout: no modified, staged, untracked or
+    ignored file there (bytecode excepted, which the hash skips), else another checkout could never match."""
+    def git(*a):
+        return subprocess.run(["git", "-C", str(root), *a], capture_output=True, text=True)
+    r = git("rev-parse", "HEAD")
+    if r.returncode != 0:
+        return None, [f"not a git checkout with a commit ({r.stderr.strip()[:120]})"]
+    st = git("status", "--porcelain", "--ignored", "--untracked-files=all", "--", *GIT_TREES)
+    if st.returncode != 0:
+        return r.stdout.strip(), [f"git status failed: {st.stderr.strip()[:120]}"]
+    dirty = [l for l in st.stdout.splitlines() if l.strip() and "__pycache__" not in l and not l.endswith(".pyc")
+             and "prereg/SHA256SUMS" not in l and "prereg/.SHA256SUMS" not in l]   # the freeze's own output
+    return r.stdout.strip(), [f"git: {l}" for l in dirty]
+
+
 def sums_text(prereg) -> str:
     files = sorted(p for p in prereg.iterdir() if p.is_file() and not p.name.startswith("SHA256SUMS"))
     lines = [f"{hashlib.sha256(p.read_bytes()).hexdigest()}  prereg/{p.name}" for p in files]
@@ -104,7 +125,9 @@ def main(argv=None) -> int:
         bad.append("--amend needs n >= 1 and a --reason")
     if a.amend is not None and not sums.exists():
         bad.append("--amend given but no SHA256SUMS to amend")
-    text = sums_text(prereg)
+    commit, dirty = git_state(manifest.ROOT)
+    bad += dirty
+    text = f"# commit {commit}\n" + sums_text(prereg)
     print("SHA256SUMS that would be written:\n" + text, end="")
     if bad:
         print("REFUSED:\n  " + "\n  ".join(bad))

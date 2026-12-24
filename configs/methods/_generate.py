@@ -25,8 +25,8 @@ out = {"_note": "GENERATED from cvvbench.estimators (hyperparameter_space) and c
 out["arms"]["B1"] = {"class": "cvvbench.control.droop.Droop", "access": "Access.NONE", "tuned_dims": B.TUNED_DIMS["B1"],
                      "trials": B.trials(B.TUNED_DIMS["B1"]),
                      "ranges": {k: list(v) for k, v in droop.hyperparameter_space().items()},
-                     "map": "control.droop.hp_from_unit (w_s on [w_lo, min(w_hi, d_s_max - d_db)])",
-                     "d_s_max": droop.D_S_MAX, "L_band": droop.L_BAND}
+                     "map": "control.droop.hp_from_unit(u, v_ref=feeder v_ref): w_s on [w_lo, min(w_hi, d_s_max - d_db)], d_c on [max(lo, 0.95 - v_ref), min(hi, 1.05 - v_ref)]",
+                     "d_s_max": droop.D_S_MAX, "v_c_abs": list(droop.V_C_ABS)}
 for aid, cls in sorted(ARMS.items()):
     sp = {k: list(v) for k, v in cls.hyperparameter_space().items()}
     d = B.TUNED_DIMS[aid]

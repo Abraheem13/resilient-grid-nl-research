@@ -176,12 +176,13 @@ class Data:
 
 class Analysis:
     def __init__(self, data: Data, cfg: dict, tuning: dict, ceilings: dict, *, other_weightings: dict | None = None,
-                 entropy: int | None = None, B: int = S.B_MAIN, escalated: tuple = ()):
+                 entropy: int | None = None, B: int = S.B_MAIN, escalated: tuple = (), audits: dict | None = None):
         """tuning: {matrix cell: {arm: dict(J=<score on the cell's tuning windows>, excess=<per-window-mean excess
         over U1 on the tuning draws, % J_nc>)}}; ceilings: {metric cell: g2_ceiling dict}."""
         self.d, self.cfg, self.tuning, self.ceilings = data, cfg, tuning, ceilings
         self.other = other_weightings or {}
         self.entropy, self.B, self.escalated = entropy, B, set(escalated)
+        self.audits = audits or {}                   # D-019 audit results of item-9 comparisons (D-028 §5.1)
         self.comparator = {c: self.select_comparator(c) for c in tuning}
         self._fail = {}
 
@@ -329,6 +330,7 @@ class Analysis:
             else:
                 ex.append(self.diff(e["cell"], e["arm"], e["vs"], e["metric"]))
         out["E"] = O.apply_family(ex, "E", [self._key(e) for e in R["E"]])
+        out["abstract"] = O.abstract_counts(out["F2"], self.audits)       # D-028 §5.1, §5.2
         out["comparator"] = dict(self.comparator)
         out["wording_ofo_droop"] = {c: O.ofo_droop_wording([t for t, _ in out["F4"]], cells) for c, cells in
                                     (("33-i", ("33-i",)), ("33-ii", ("33-ii",)), ("33-iii", ("33-iii",)),

@@ -257,7 +257,7 @@ No table assumes 299. The budget therefore stands as long as A8 confirms that th
 **Code (A6):**
 - `control/droop.py`:
   - `RANGES` is the single source of the space (5 dimensions).
-  - `D_S_MAX = 0.18` and the curve-centre band (±0.05) sit next to it.
+  - `D_S_MAX = 0.18` and the curve-centre band sit next to it. The band is 0.95–1.05 p.u. absolute on both feeders (`V_C_ABS`; fix after the coordinator's check, since MV-rural V_ref = 1.025 had allowed 1.075).
   - `hp_from_unit` maps a Sobol point and enforces δ_s ≤ 0.18 by a conditional width, so no trial is lost.
   - `DroopParams` gains `d_c` and `T_v_s` and validates against `RANGES`.
   - The stateful controller `Droop` holds L, which is checkpointed.
@@ -265,7 +265,7 @@ No table assumes 299. The budget therefore stands as long as A8 confirms that th
 - `runner/run_one.py`: the DroopParams build line builds `Droop`. **I also made two small edits to A8's lines:** the checkpoint save adds `droop=…` and the resume adds `dP.load_state_dict(…)`. This was needed for "T_v state in the checkpoint". A8, please review.
 - `protocol/budget.py`: TUNED_DIMS B1 3 → 5 (64 trials).
 - `configs/methods/_generate.py` and `arms.yaml`:
-  - the B1 entry is generated from `droop.RANGES`, with scales, the map, `d_s_max` and `L_band`;
+  - the B1 entry is generated from `droop.RANGES`, with scales, the map, `d_s_max` and `v_c_abs`;
   - B7 has `own_trials: 0, config_from: B8 (L30)` and B8 has `reused_by` (A10 F-5);
   - A8's `no_fiv_arms` entry is kept.
 - **Tests:** `tests/test_droop_d026.py`, 10 tests on synthetic plants only. The pre-D-026 droop is reproduced bit for bit, and the golden B1 hash is unchanged (`test_golden[case33bw/33-iii/B1]` passes).
@@ -280,7 +280,7 @@ No table assumes 299. The budget therefore stands as long as A8 confirms that th
 | δ_c | [−0.05, 0.05] | lin |
 | T_v | {∞} ∪ [300, 5000] s | inf_or_log |
 
-- The adapted centre is kept in 0.95–1.05 p.u.: L is clipped to the band shifted by −δ_c.
+- The centre is kept in 0.95–1.05 p.u. absolute: δ_c is drawn on [max(−0.05, 0.95 − V_ref), min(0.05, 1.05 − V_ref)], which on MV-rural is [−0.05, 0.025], and L is clipped to [0.95 − δ_c, 1.05 − δ_c]. `droop.hp_from_unit` now **requires** `v_ref=`. **A8:** `runner/tuning.py` line 68 must pass the feeder's v_ref. Until it does, `tests/test_a10_fix.py::test_hp_from_unit_against_independent_reference` fails. That failure is deliberate: a silent default would bring the defect back on MV.
 
 **Stability [ANALYSIS + tests]:**
 - **Washout:** with V_c following V, the steady-state support decays to the δ_c offset term, and to 0 inside the dead band.
@@ -298,13 +298,13 @@ No table assumes 299. The budget therefore stands as long as A8 confirms that th
   trials: {d_le_4: 32, d_5_to_8: 64}          # B1 (d = 5) and N0-N3 get 64
   tuned_dims: {B1: 5, B2: 3, B3: 4, B4: 4, B5: 3, B6: 4, B8: 2, B9: 4, B10: 4, N0: 5, N1: 8, N2: 5, N3: 8}
   reuse: {B7: B8_L30, B8_Linf: B8_L30}         # L swept, not tuned (A6 §1.4); no own trials
-  b1_ranges: {d_db: [0.0, 0.03, lin], w_s: [0.01, 0.18, lin], gamma_r: [0.05, 1.0, log], d_c: [-0.05, 0.05, lin],
-              T_v_s: [inf_or_log, 300.0, 5000.0], d_s_max: 0.18, v_c_band: 0.05}
+  b1_ranges: {d_db: [0.0, 0.03, lin], w_s: [0.01, 0.18, lin], gamma_r: [0.05, 1.0, log], d_c: [-0.05, 0.05, lin, 0.95, 1.05],
+              T_v_s: [inf_or_log, 300.0, 5000.0], d_s_max: 0.18, v_c_abs: [0.95, 1.05]}   # centre absolute, both feeders
 ```
 - **For A8 (matrix):**
   - B1 now has 64 trials.
   - B7 needs no TP runs; its frozen hp = B8 L30's.
-  - B1's hp comes from `droop.hp_from_unit(sobol point)`.
+  - B1's hp comes from `droop.hp_from_unit(sobol point, v_ref=feeder v_ref)`.
 - **For FR:**
   - (a) Is the adaptive screen (`admissible_adaptive`) accepted in place of "the same screen", given the counterexample?
   - (b) Should slope patterns be used in both screens (A6-B1-2)?
