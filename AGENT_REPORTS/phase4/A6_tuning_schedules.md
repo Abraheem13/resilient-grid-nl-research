@@ -324,12 +324,90 @@ No table assumes 299. The budget therefore stands as long as A8 confirms that th
   - (c) Should the two values outside the standard (A3 §3) be kept?
 - No tuned-B1 run or outcome was produced. The only runs were unit tests on synthetic plants and a CPU-only timing of the screen.
 
+## 9. I-090: mult-adds per tick for every arm (prompt `_prompts/2026-12-24_A6_mult_adds.md`)
+
+**Code:** `protocol/budget.py` (`mult_adds`, `mult_adds_of`, `mult_adds_table`; `declared()` now fills `Budget.flops_per_tick` with the estimator part); `runner/loader.py` (`budget_of`, three new `ARM_COLS`). No arm's `step`, the runner or the controller was changed, so trajectories do not change (golden tests pass). Logs: `pilot_code/a6w2/mult_adds_table.log`, `mult_adds_instrumented.log`.
+
+### 9.1 Counting rules [DECLARED]
+- **R1:** a multiply or divide, with its addition, counts 1. Additions, subtractions, comparisons, clip, max/min, argmin/argsort, indexing and copies count 0.
+- **R2:** (i×k)(k×j) counts ikj; a dot of length k counts k; an outer product counts ij; an element-wise product, a quotient, scalar×array and x² count the size of the result; einsum and tensordot count the product of the index lengths; kron counts its size.
+- **R3:** exp, log, log1p, sqrt, sin and cos count 1 per element. **R4:** sum, mean and trace count 0.
+- **R5:**
+  - Cholesky n³/6; Cholesky solve kn²;
+  - LU solve n³/3 + kn²; inverse n³;
+  - symmetric eigendecomposition with vectors 4.5n³ (about 9n³ flops, Golub and Van Loan);
+  - hermitian pinv: eigh + n³ + 2n² + n (numpy's own steps).
+- **Per-chunk work** is averaged over its chunk. Data-dependent branches are **not** counted per tick:
+  - the B2 trace guard (≤ n²);
+  - B3's excitation draw (≤ 4m + 2);
+  - B10's CUSUM reset;
+  - D4 diagnostics.
+- **Parts:** **est** is the arm's own work, including F_IV and the key pipeline. **common** is the controller work outside the estimator: box and dither (3m), plus the OFO step (m² + 3m). B3's excitation path adds 2m. For B1 the common part is the droop law: 4m, or 5m with a finite T_v.
+- **Π_𝓗 is iterative:** it is declared per Wolfe major iteration as |V|m², with |V| = 613 (case33bw) or 874 (MV). It is **not** in `mult_adds`; its cost appears only in measured wall time.
+
+### 9.2 Declared values (both feeders have m = 6; m = 12 is the same formula evaluated, not a feeder)
+
+| Arm | est case33bw | est MV | est m = 12 (case33bw knobs) | common m = 6 | spec §6.2 (Phase 3) |
+|---|---|---|---|---|---|
+| B_nc | 0 | 0 | 0 | 0 | — |
+| B0 | 0 | 0 | 0 | 72 | 0 |
+| B1 (S = 19, U = 0) | 0 | 0 | 0 | 24 / 30 | 24 (§4.2 text: ≈ 36) |
+| B2 | 744 | 744 | 2,928 | 72 | 590 |
+| B3 | 2,260 | 2,260 | 12,868 | 84 | 540 |
+| B4 | 3,443 | 3,443 | 16,591 | 72 | 1,270 |
+| B5 | 11,556 | 10,373 | 44,222 | 72 | 8,880 |
+| B6 (mixture) | 19,877 | 17,706 | 65,629 | 72 | 11,080 |
+| B7 / B8 | 1,686 | 1,646 | 9,506 | 72 | 730 |
+| B9 | 19,382 | 17,220 | 136,887 | 72 | 29,860 |
+| B10 | 7,078 | 6,513 | 28,590 | 72 | 4,240 |
+| N0 | 2,271 | 2,271 | 12,630 | 72 | 1,250 |
+| N1 | 3,812 | 3,685 | 18,881 | 72 | ≈ 2,100 |
+| N2 | 3,135 | 3,135 | 16,086 | 72 | ≈ 1,680 |
+| N3 | 4,676 | 4,549 | 22,337 | 72 | 2,530 |
+| U1 | 22 | 2 | 22 | 72 | ~0 |
+| U2 | 0 (Jacobian is plant work, not counted) | 0 | 0 | 72 | — |
+
+`mult_adds` in arms.csv is est + common. The other columns are `mult_adds_est`, `mult_adds_common` and `proj_mult_adds_per_iter`.
+
+**Why the values differ from the Phase 3 table [ANALYSIS]:** that table predates the code. It assumed packed symmetric updates and a cheaper F_IV. The code is more expensive in four places:
+- F_IV costs 1,502 per tick, mainly the pinv refresh;
+- B3 does a full W·m² Gram and eigh every tick;
+- B6 has 35 per-mode element-wise operations;
+- the NL chunk writes cost more.
+
+B9 is lower than Phase 3 because that table used n³/3 for Cholesky. B1 is 24 (T_v = ∞) or 30, not the "≈ 36" in §4.2.
+
+### 9.3 Independent check [MEASURED, synthetic data, unit test]
+- **Test:** `tests/test_mult_adds_a6.py` gives every array of the arm, its context and its inputs an ndarray subclass. The subclass counts each ufunc and numpy-function call by the shapes seen at run time.
+- **Scope:** 26 cases, all 15 learner arms plus U1:
+  - frozen case33bw and MV knobs at m = 6;
+  - six arms at m = 12;
+  - hp variants (B5 scale_fit off, B6 map output, B7 no scale).
+- **Common part:** the OFO step, enter_tick and the droop (both T_v cases) are checked as well.
+- **Result: all agree exactly with the array part of the declaration.**
+  - The only first-run mismatches were harness errors: inputs were built inside the counted window, and offline_init ran under the patch.
+  - The formulas were written from the code before the instrument was run.
+- **Limits:**
+  - The linear-algebra costs use the same R5 rule in both counts. Only the call shapes and frequencies are checked independently.
+  - Scalar-only Python arithmetic (≤ 16 per tick) is hand counted.
+  - The synthetic library has 11 entries per configuration. The real MV library has 1 (n_e only affects B7, B8 and U1).
+
+### 9.4 Ranking against measured wall time (A8 timing draw, `a8w2/timing.json`, estimator part, s/day, case33bw)
+- **Mult-adds order:** B0 (0) < U1 (22) < B2 (744) < B7/B8 (1,686) < B5 (11,556) < B6 (19,877).
+- **Measured estimator time:** B0 0.034 < U1 0.073 < B2 0.077 < B5 0.143 ≈ B7 0.144 < B8 0.152 < B6 0.242. MV gives the same order.
+- **Deviation:** B5 has 7× B7's mult-adds but the same time, and B2's 744 is barely slower than U1's 22. At these sizes the per-tick time is dominated by Python and numpy call overhead (tens of calls of a few µs each), not by arithmetic.
+- **Projection dominates:** Π_𝓗 takes 0.26–0.88 s/day against 0.07–0.24 s/day for the estimators. So mult-adds understate the real cost of every projected arm, and the order of total wall time is not the order of mult-adds.
+- **Recommendation:** report mult-adds and wall time side by side, as P5 already says, and do not read one as a proxy for the other.
+- **Not measured:** B3, B4, B9, B10 and N0–N3 have no timing-draw time, because learner runs are not allowed under the hard limit.
+
 ## Issues identified
 - **A6-T1 (Major, budget, I-059):** offline initialisation in tuning was unbudgeted. Measured (container prior), it adds +8.0 / +9.0 CPU-h; FR confirms the core at about 140 / 149 (D-022 item 6). Conservative margin to 150 is about 1 CPU-h; it must be re-timed on the production host.
 - **A6-T2 (Minor):** J_mix needs changes to the 33-i exogenous generation and to the 33-i J_exc/J_ss masks (A8 `schedules.py`/`exo.py`; A5 metrics).
 - **A6-T3 (Minor):** new seed-tree keys (Sobol 300 + arm, OE 200 + arm) must be added to `seeds.py` and frozen with it (A8).
 - **A6-T4 (Minor, item 11; accepted by D-022 9):** `require_offline` is called by the runner, not inside `step()`. A **runner** test must show that a missing initialisation raises (A8).
 - **A6-T6 (Minor, D-022 3):** the REC cell key, its streams and the 36-day recording run are A8's. The test `test_rec_streams_differ_from_tuning_day0` is in place and **skips** until `"REC"` is in `seeds.CELL_ID`.
+- **A6-T7 (Minor, I-090, A8 test):** three assertions in A8's `tests/test_e2e_tables.py` encode "mult-adds undeclared; B1/B_nc budget None" (line 156 `pytest.raises(ValueError, match="mult_adds")`, and `test_budget_of_matches_estimator_budget`). They fail now **by design**. The proposed replacement is in `pilot_code/a6w2/I090_proposed_test_e2e_tables.diff`. With that change, the file passed 8/8 on a temporary copy, which was then deleted. A8 or the orchestrator should apply it. I did not edit A8's file.
+- **A6-T8 (Note, I-090):** `docs/RUN_TABLES.md` Table 4 (A8) should list the three new arms.csv columns.
 - **A6-T5 (Note):** FR's "A6 §4.3" for B3 is §4.4 in the specification. The rule was written there.
 
 ## Open questions

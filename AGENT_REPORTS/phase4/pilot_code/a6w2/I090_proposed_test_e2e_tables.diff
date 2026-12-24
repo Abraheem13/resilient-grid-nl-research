@@ -1,0 +1,35 @@
+--- tests/test_e2e_tables.py	2026-12-24 13:38:44.598179352 +0000
++++ /tmp/claude-0/s/127954732872/scratchpad/e2e_new.py	2026-12-24 20:07:06.479194898 +0000
+@@ -153,8 +153,7 @@
+     d4r = next(r for r in ra if r["arm"] == "N3" and r["cell"] == "33-ii")
+     assert d4r["D4_projection_active"] == pytest.approx(0.5) and d4r["D4_delta_out"] == pytest.approx(0.004 * 0.8)
+     ex = loader.extras_from_arms(ra)
+-    with pytest.raises(ValueError, match="mult_adds"):                 # not declared by any arm (A6): never filled
+-        an.s_all_full(ex)
++    assert all(np.isfinite(r["mult_adds"]) and np.isfinite(r["memory_S"]) for r in ra)   # I-090: declared for every arm
+     for r in ra:                                                        # SYNTHETIC fill, to run the rest of the path
+         for k in ("mult_adds", "memory_S", "writes_U"):
+             if not np.isfinite(r[k]):
+@@ -245,12 +244,19 @@
+     k = BU.KNOBS["case33bw"]
+     b = loader.budget_of("case33bw", "N3", {"C2": 15}, 6)
+     S_, U_, _ = BU.formula("N3", m=6, N_b=k["N_b"], K=k["K"], k_w=k["k_w"][15], C2=15, K_GP=k["K_GP"], C_GP=k["C_GP"], d_a=k["d_a"])
+-    assert (b["memory_S"], b["writes_U"], b["mult_adds"]) == (S_, U_, None)
+-    assert loader.budget_of("case33bw", "B0", {}, 6) == dict(memory_S=36, writes_U=0.0, mult_adds=None)
++    assert (b["memory_S"], b["writes_U"]) == (S_, U_)
++    ma = BU.mult_adds("N3", m=6, N_b=k["N_b"], K=k["K"], k_w=k["k_w"][15], C2=15, n_e=BU.LIB_ENTRIES_MAX["case33bw"])
++    assert b["mult_adds"] == round(ma["est"]) + round(ma["common"]) and b["mult_adds_est"] == round(ma["est"])
++    assert loader.budget_of("case33bw", "B0", {}, 6) == dict(memory_S=36, writes_U=0.0, mult_adds=72, mult_adds_est=0,
++                                                             mult_adds_common=72, proj_mult_adds_per_iter=0)
+     assert loader.budget_of("mvrural_x2", "U2", {"refresh": 15}, 6)["writes_U"] == pytest.approx(60 * 36 / 15)
+     assert loader.budget_of("case33bw", "B8", {"scale": True}, 6, None)["memory_S"] == \
+         BU.formula("B8", m=6, N_b=k["N_b"], L=0, scale=True)[0]
+-    assert loader.budget_of("case33bw", "B1", {}, 6) == dict(memory_S=None, writes_U=None, mult_adds=None)
++    assert loader.budget_of("case33bw", "B1", {}, 6) == dict(memory_S=19, writes_U=0.0, mult_adds=24, mult_adds_est=0,
++                                                             mult_adds_common=24, proj_mult_adds_per_iter=0)
++    assert loader.budget_of("case33bw", "B1", {"T_v_s": 600.0}, 6)["mult_adds"] == 30
++    assert loader.budget_of("case33bw", "B_nc", {}, 6) == dict(memory_S=0, writes_U=0.0, mult_adds=0, mult_adds_est=0,
++                                                               mult_adds_common=0, proj_mult_adds_per_iter=0)
+ 
+ 
+ def test_tick_wall_timer_refused_outside_timing_draw(fake_root):

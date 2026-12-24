@@ -623,7 +623,7 @@ m = 6, n = 12. Front-end F_IV: S = 390. Feature pipeline: S = 466. Ratios are re
 **Notes on the table:**
 - **Shared costs:** every OFO arm also pays the OFO step (≈ 96 mult-adds) and Π_𝓗 (0.19 ms median, measured).
 - **k_w across C₂:** with C₂ = 10 / 20 and k_w = 31 / 64, N3 stays at S = 8,584 and U = 20,208 / 20,472, inside the band.
-- **Cost figures:** analytic estimates (`flops.py`). Phase 4 replaces them with measured timings (A8).
+- **Cost figures:** analytic estimates (`flops.py`). Phase 4 replaces them with measured timings (A8). **[Superseded by I-090, 2026-12-24]:** the declared counts of the code as implemented, with counting rules, are in `protocol/budget.py` `mult_adds` and in `phase4/A6_tuning_schedules.md` §9. They are checked by an instrumented count. They differ from this column, for example B3 2,260, B6 19,877, B9 19,382, N3 4,676 and B1 24/30.
 - **Effective memory size [ANALYSIS]:** at the matched budget N3 has **90 slots for 110 declared configurations**, nearly one slot per bank entry. KR-4's predicted null (M1 ≈ library on modelled regimes) is therefore tested at full capacity, which is the fair setting.
 - **"Counted writes":** with small b_h, most of the 48 written slots get near-zero weight. They are still counted. This is a declared convention.
 
