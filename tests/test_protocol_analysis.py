@@ -12,8 +12,8 @@ CFG = A.load_config()
 B = 999                    # bootstrap p >= 1/(B+1): B must allow 12 x p <= 0.05 for Holm
 
 
-def run(data, tun=None, **kw):
-    an = A.Analysis(data, CFG, tun or SR.tuning(CFG), SR.CEILINGS, entropy=S.STATS_ENTROPY, B=B, **kw)
+def run(data, tun=None, b=None, **kw):
+    an = A.Analysis(data, CFG, tun or SR.tuning(CFG), SR.CEILINGS, entropy=S.STATS_ENTROPY, B=b or B, **kw)
     return an, an.run()
 
 
@@ -192,3 +192,77 @@ def test_s_all_draw_rule_fr_section_7():
     two = SR.make(cfg2, delta={("33-iii", "B5"): -1.0}, rng=np.random.default_rng(14))
     c2 = A.Analysis(two, cfg2, SR.tuning(cfg2), SR.CEILINGS, entropy=S.STATS_ENTROPY, B=99).s_all_column("33-iii", "cost")
     assert c2["draws"]["B5"] == "2 of 2 draws" and c2["marks"] == {} and "unmarked" in c2["note"]
+
+
+# -------------------------------------------------- 2026-12-24: zero variance, empty metrics, ordinary ties
+def test_zero_violation_minutes_everywhere_through_the_driver():
+    """The expected real case: 0 VM and 0 VI for every arm in every run (se = 0 in the draw-level t)."""
+    data = SR.make(CFG, vm_base=0.0, vm_noise=0.0, delta={(mc, "B1"): +1.0 for mc in A.MATRIX_CELL},
+                   rng=np.random.default_rng(21))
+    an, out = run(data, b=2999)        # bootstrap NI p >= 2/(B+1): F5 (35 tests) needs B >= 1,400 under Holm
+    t = f2(out)
+    assert all(t[(c, "vm_ni")]["code"] == "NI" and O.IDENTICAL in t[(c, "vm_ni")]["flags"] for c in O_SLOTS)
+    assert all(t[(c, "tost")].code == "T" and any(O.IDENTICAL in f for f in t[(c, "tost")].flags) for c in O_SLOTS)
+    vm4 = [x for x, _ in out["F4"] if x["metric"] in ("VM", "VI")]
+    assert all(x["code"] == "no difference shown" and x["all_zero"] and x["p"] == 1.0 for x in vm4)
+    assert all(x["code"] == "NI" for x, _ in out["F5"])
+    ab = out["abstract"]
+    assert (ab["a"], ab["m1"], ab["v"], ab["r"]) == (6, 6, 0, 0) and ab["vm_clause"] == "Violation-minutes were non-inferior."
+    assert ab["droop_clause"].endswith("violation-minutes fell in none.")
+    assert out["wording_ofo_droop"]["33-i"].endswith("the claim rests on cost alone)")
+    col = an.s_all_column("33-ii", "VM")
+    nonref = [v for v in col["marks"].values() if v != "reference"]
+    assert len(set(nonref)) == 1 and nonref[0] == f"joint best ({len(nonref)} of {len(nonref)})"   # no "best"
+
+
+O_SLOTS = ("33-i", "33-ii", "33-iii", "MV-mix:background", "MV-mix:ii", "MV-mix:iii")
+
+
+def test_cell_without_repeat_windows_and_missing_repeat_data():
+    data = SR.make(CFG, rng=np.random.default_rng(22))
+    for (rid, mc), ws in data.win.items():
+        if mc == "MV-mix:iii":
+            for w in ws:
+                w["first"] = True                                        # like the timing draw: 12 first events
+    an = A.Analysis(data, CFG, SR.tuning(CFG), SR.CEILINGS, entropy=S.STATS_ENTROPY, B=99)
+    for m in ("J_rev", "T_eps", "T_eps_censored_fraction"):
+        assert an.s_all_column("MV-mix:iii", m)["note"] == A.NO_REPEATS
+    for (rid, mc), ws in data.win.items():
+        if mc == "33-ii":
+            for w in ws:
+                w["T_eps"] = None                                        # repeats exist, data missing: still raises
+    with pytest.raises(ValueError, match="no data"):
+        A.Analysis(data, CFG, SR.tuning(CFG), SR.CEILINGS, entropy=S.STATS_ENTROPY, B=99).s_all_column("33-ii", "T_eps")
+
+
+def test_ordinary_ties_b7_equals_u1_n3_equals_comparator():
+    """B7 (L = 0) identical to U1; N3 identical to its comparator (B0 here, so N3 - C and N3 - B0 coincide)."""
+    data = SR.make(CFG, rng=np.random.default_rng(23))
+    SR.tie(data, "33-ii", "B7", "U1", cost_only=True)
+    for mc in ("33-iii", "MV-mix:ii", "33-i"):
+        SR.tie(data, mc, "N3", "B0")
+    an, out = run(data)
+    assert set(an.comparator.values()) == {"B0"}
+    t = f2(out)
+    for mc in ("33-iii", "MV-mix:ii", "33-i"):
+        c = t[(mc, "tost")]
+        assert c.code == "T" and any(O.IDENTICAL in f for f in c.flags) and O.IDENTICAL in t[(mc, "vm_ni")]["flags"]
+        assert not c.escalation and not c.audit                          # Δ = 0 is not "below every arm of C-"
+    b7 = next(x for x, _ in out["F4"] if x["arm"] == "B7")
+    assert b7["code"] in ("W", "L", "no difference shown")
+    m = an.s_all("33-ii")
+    assert m["B7"] == m["U1"] == "reference"
+
+
+def test_arm_with_every_run_failed_and_tuning_ties():
+    allfail = SR.make(CFG, fail={("33-ii", "N3"): [(d, s, "SOLVER_FAIL") for d in range(5) for s in range(10)]},
+                      rng=np.random.default_rng(24))
+    an, out = run(allfail)
+    t = f2(out)
+    assert t[("33-ii", "tost")].code == "inconclusive (run failures: 50)"
+    assert t[("33-ii", "vm_ni")]["code"] == "inconclusive (run failures: 50)"
+    f3 = [x for x, _ in out["F3"] if "N3" in (x["arm"], x["vs"])]
+    assert all(x["code"].startswith("inconclusive (run failures") for x in f3)
+    assert out["abstract"]["b"] >= 1 and not out["holm_resolution"]["ok"] and out["holm_resolution"]["needed"]["F5"] == 1399
+    tie = SR.tuning(CFG, scores={"33-iii": {"B4": 0.5, "B2": 0.5}})        # equal J: the C- order decides
+    assert A.Analysis(SR.make(CFG), CFG, tie, SR.CEILINGS, entropy=S.STATS_ENTROPY, B=99).comparator["33-iii"] == "B2"

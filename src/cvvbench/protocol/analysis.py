@@ -307,8 +307,12 @@ class Analysis:
         return S.Paired.from_runs(runs), len(dropped)
 
     def intervals(self, mc: str, a: str, b: str, metric: str) -> list:
+        rule, dropped = self._pair_fail(mc, a, b)
+        if rule:                                  # too few evaluable draws left: the interval is undefined (D-027 §4)
+            ok = {k[0] for k in self.d.runs[(mc, a)] if k in self.d.runs[(mc, b)] and k not in dropped}
+            if len(ok) < 2:
+                return [S.void_interval(n, df) for n, df in self.cfg["procedures"][mc]]
         p, n_drop = self.paired(mc, a, b, metric)
-        rule, _ = self._pair_fail(mc, a, b)
         exp = self.cfg["draws"][MATRIX_CELL[mc]]
         if rule:                                  # the code is 'inconclusive (run failures)' anyway; describe what is there
             exp = sorted(p.draws)
@@ -385,6 +389,9 @@ class Analysis:
         out["E"] = O.apply_family(ex, "E", [self._key(e) for e in R["E"]])
         out["abstract"] = O.abstract_counts(out["F2"], self.audits, [t for t, _ in out["F4"]])   # D-028 §5, §6
         out["comparator"] = dict(self.comparator)
+        # bootstrap p >= 1/(B+1) (NI: 2/(B+1)): Holm over m tests can pass only if 2 m / (B + 1) <= alpha
+        need = {f: int(np.ceil(2 * len(R[f]) / S.ALPHA)) - 1 for f in ("F2", "F3", "F4", "F5")}
+        out["holm_resolution"] = dict(B=self.B, needed=need, ok=all(self.B >= n for n in need.values()))
         out["wording_ofo_droop"] = {c: O.ofo_droop_wording([t for t, _ in out["F4"]], cells) for c, cells in
                                     (("33-i", ("33-i",)), ("33-ii", ("33-ii",)), ("33-iii", ("33-iii",)),
                                      ("MV-mix", ("MV-mix:background", "MV-mix:ii", "MV-mix:iii")))}
@@ -438,7 +445,8 @@ class Analysis:
                     v.append(sum(x[spec[1]] for x in dd) / (sum(x["kept"] for x in dd) / 1440.0))
             return float(np.mean(v))
         vals = [x for x in self._unit_values(mc, arm, spec).values() if len(x)]
-        return float(np.nanmean(np.concatenate(vals))) if vals else float("nan")
+        v = np.concatenate(vals) if vals else np.zeros(0)
+        return float(np.mean(v[np.isfinite(v)])) if np.isfinite(v).any() else float("nan")
 
     def s_all_column(self, mc: str, metric: str, extras: dict | None = None) -> dict:
         """One column of Tab. S-ALL: {metric, direction, kind, point, marks, note}. Raises if the metric has no data."""
@@ -461,6 +469,9 @@ class Analysis:
         if spec is None:
             return dict(metric=metric, direction=m["direction"], kind=m["kind"], point={}, marks={},
                         note="not defined in this cell")
+        if m.get("needs_repeat") and not self._has_repeats(mc):        # a property of the drawn schedules
+            return dict(metric=metric, direction=m["direction"], kind=m["kind"], point={}, marks={},
+                        note=NO_REPEATS)
         point = {a: self._point(mc, a, spec) for a in arms if a != "B_nc" or metric != "cost"}
         if all(not np.isfinite(v) for v in point.values()):
             raise ValueError(f"Tab. S-ALL {mc}: metric {metric} has no data")
@@ -478,6 +489,10 @@ class Analysis:
         return dict(metric=metric, direction=m["direction"], kind=m["kind"], point=point, marks=marks, note=note,
                     draws=draws)
 
+    def _has_repeats(self, mc) -> bool:
+        """Any repeat window (first == False) in any run of the cell: the schedule is shared by all arms of a draw."""
+        return any(w.get("first") is False for (rid, m), ws in self.d.win.items() if m == mc for w in ws)
+
     def _draws_with_data(self, mc, arm, spec) -> list:
         """Draws in which at least one OK run of the arm has finite data for the metric (failed runs drop out)."""
         if spec[0] == "day":
@@ -493,6 +508,7 @@ class Analysis:
         return self.s_all_column(mc, metric)["marks"]
 
 
+NO_REPEATS = "not defined: no repeat windows in the drawn schedules"
 SALL_PROCS = {5: ("hier_boot", "draw_t"), 3: ("two_stage", "draw_t")}
 _WIN = ("33-ii", "33-ii-T5", "33-iii", "MV-mix:ii", "MV-mix:iii")
 
@@ -512,12 +528,13 @@ SALL_METRICS = {
                source=_src_viol("VM")),
     "VI": dict(direction="lower", kind="ci", note="P2 violation integral per window (per day in whole-run cells)",
                source=_src_viol("VI")),
-    "J_rev": dict(direction="lower", kind="ci", note="S1, repeat windows",
+    "J_rev": dict(direction="lower", kind="ci", note="S1, repeat windows", needs_repeat=True,
                   source=lambda mc: ("win", "x", lambda w: w["kind"] != "mix_visit" and w.get("first") is False) if mc in _WIN else None),
-    "T_eps": dict(direction="lower", kind="ci", note="S2 revisit latency (min), censored at min(W, visit end); censored "
+    "T_eps": dict(direction="lower", kind="ci", needs_repeat=True,
+                  note="S2 revisit latency (min), censored at min(W, visit end); censored "
                   "fraction in its own column",
                   source=lambda mc: ("win", "T_eps", lambda w: w.get("first") is False) if mc in _WIN else None),
-    "T_eps_censored_fraction": dict(direction="none", kind="ci", note="S2 censoring, reported",
+    "T_eps_censored_fraction": dict(direction="none", kind="ci", note="S2 censoring, reported", needs_repeat=True,
                                     source=lambda mc: ("run", "T_eps_censored_fraction") if mc in _WIN else None),
     "J_mix": dict(direction="lower", kind="ci", note="S3, 33-i mixture visits",
                   source=lambda mc: ("run", "J_mix") if mc == "33-i" else None),

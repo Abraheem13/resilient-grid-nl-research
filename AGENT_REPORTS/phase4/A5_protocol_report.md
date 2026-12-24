@@ -536,3 +536,59 @@ How to read the table:
 - Paired CIs use only the draws the two arms share.
 - A draw lost to failed runs is dropped the same way.
 - Test: `test_s_all_draw_rule_fr_section_7` covers one arm missing a draw, a draw lost to failures, and a cell with only 2 draws. All 91 protocol tests pass.
+
+## 12. Zero variance and empty metrics (prompt `2026-12-24_zero_variance.md`, A5)
+
+**95 protocol tests pass.** The orchestrator's script `scratchpad/orch/zero_se.py` now runs without error in all three cell types.
+
+**1. Zero variance (se = 0).**
+- **p-values at the t limit** (`stats.p_tost`, `p_ni`, `p_diff`, and the new `p_one_sided_lower`, which F1 uses and which had the same division):
+
+  | Test | Limit p |
+  |---|---|
+  | TOST | 0 strictly inside ±margin, else 1 |
+  | Non-inferiority | 0 below the margin, else 1 (equality gives 1) |
+  | Difference, Δ = 0 | 1 |
+  | Difference, constant Δ ≠ 0 | 0 |
+
+- **Is the constant-Δ ≠ 0 limit safe?** It is the exact limit, and it can only occur if the arms differ by the same amount in every (draw, seed) run.
+  - With 3 or 5 draws, that is a real, deterministic shift in the simulated runs, so "significant" is correct within the simulation.
+  - It says nothing about draws not simulated. The row is printed "identical in every run", so readers see that the CI is degenerate.
+- **Bootstrap p-values** need no change. A degenerate bootstrap gives the +1-corrected p: NI 2/(B+1), difference 1.
+- **Other divisions checked:**
+  - required margin = f·se (gives 0);
+  - `tost` and `vm_noninferior` are comparisons only;
+  - `autocorr` is already guarded;
+  - `best_marks` uses strict inequalities, so identical arms are joint best and none is "best";
+  - the `_pct` ceiling division is printed only if lo > 0.
+- **"identical in every run"** is printed on NI and difference tests and on Contrasts (cost and VM).
+- **Holm resolution.** The floor of 2/(B+1) means a test can pass Holm only if 2m/(B+1) ≤ 0.05. The minimum B is:
+  - F2: 479;
+  - F3: 159;
+  - F4: 799;
+  - F5: 1,399.
+
+  `run()` reports `holm_resolution`. Production uses B = 10,000.
+
+**2. Repeat windows.** J_rev, T_ε and the censored fraction read "not defined: no repeat windows in the drawn schedules" when no window of the cell has first = False. If repeats exist but the values are missing, the column still raises.
+
+**3. Tests.**
+- `test_zero_violation_minutes_everywhere_through_the_driver`: 0 VM and 0 VI for every arm in every cell, run through F2–F5, E, the abstract (m1 = 6, "fell in none"), the wording ("rests on cost alone") and Tab. S-ALL (all joint best).
+- `test_cell_without_repeat_windows_and_missing_repeat_data`.
+- `test_ordinary_ties_b7_equals_u1_n3_equals_comparator`.
+- `test_arm_with_every_run_failed_and_tuning_ties`.
+
+**4. Other ordinary inputs tried:**
+
+| Input | Before | Now |
+|---|---|---|
+| B7 (L = 0) identical to U1 in cost | ran | ran; F4 B7 − B0 runs; B7 is in the reference block |
+| N3 identical to its comparator | crash on se = 0 | T, flagged "identical"; no audit or escalation (Δ = 0 is not "below") |
+| Comparator = B0 (default synthetic case), so N3 − C and N3 − B0 coincide | — | runs |
+| An arm whose every run failed in a cell | crash ("no draws") | `void_interval` (CI ±∞, p ≥ 0.5); codes "inconclusive (run failures: 50)"; F3 rows too |
+| Equal tuning scores | — | the C⁻ order decides (tested) |
+| All-NaN secondary values for one arm | mean-of-empty warning | NaN without the warning |
+
+**Not tried here:**
+- a day with every tick masked (kept = 0); it is harmless in the sums, but whole-run runs with zero J_nc would raise by design;
+- the loader path, which is A8's `tests/test_e2e_tables.py`.

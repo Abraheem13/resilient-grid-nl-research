@@ -37,7 +37,7 @@ def _arm_cols(a):
 
 
 def make(cfg, *, excess=0.2, delta=None, vm_delta=None, draw_sd=0.02, seed_sd=0.02, noise=0.05, vm_noise=0.3,
-         fail=None, drop=None, rng=None, sec_delta=None) -> A.Data:
+         fail=None, drop=None, rng=None, sec_delta=None, vm_base=0.5) -> A.Data:
     """Per-window excess x = excess (all non-oracle arms) + delta[(mc, arm)] + arm x draw effect (draw_sd) +
     run effect (seed_sd, shared by the run's windows) + window noise; U1 x = 0. VM per window (window cells) or per
     day (whole-run cells) = 0.5 + vm_delta[(mc, arm)] + noise. fail: {(mc, arm): [(draw, seed, status)]};
@@ -65,7 +65,7 @@ def make(cfg, *, excess=0.2, delta=None, vm_delta=None, draw_sd=0.02, seed_sd=0.
                 if mc == "33-i":
                     row.update(J_mix=sec + rng.normal(0, 0.05), J_ss_run=sec + rng.normal(0, 0.05))
                 base = 0.0 if a == "U1" else excess + delta.get((mc, a), 0.0) + de[d] + rng.normal(0, seed_sd)
-                vmb = 0.5 + vm_delta.get((mc, a), 0.0)
+                vmb = vm_base + vm_delta.get((mc, a), 0.0)
                 if mc in N_DAYS:
                     n = N_DAYS[mc]; den = np.full(n, 1000.0)
                     num = 0 * den if a == "U1" else (base + rng.normal(0, noise * 4, n)) / 100 * den
@@ -118,3 +118,15 @@ def record(cfg, terms=None, infeasible=()) -> dict:
                 rec[a] = dict(selection=dict(status="OK", winner=0, terms=t))
         out[feeder] = dict(arms=rec)
     return out
+
+
+def tie(data: A.Data, mc: str, arm: str, like: str, cost_only: bool = False) -> None:
+    """Make `arm` identical to `like` in every run of `mc` (windows and days), e.g. B7 (L = 0) against U1."""
+    for k, r in data.runs[(mc, arm)].items():
+        o = data.runs[(mc, like)][k]
+        for src in (data.win, data.day):
+            a, b = src.get((r["run_id"], mc), []), src.get((o["run_id"], mc), [])
+            for x, y in zip(a, b):
+                for col in (("x", "num") if cost_only else ("x", "num", "VM", "VI", "T_eps", "J_ss")):
+                    if col in y:
+                        x[col] = y[col]

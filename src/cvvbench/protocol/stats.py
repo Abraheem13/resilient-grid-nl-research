@@ -405,11 +405,25 @@ def _p_boot(boot: np.ndarray, side: str, x: float) -> float:
     return float((1 + n) / (B + 1))
 
 
+def void_interval(procedure: str, df: int | None = None) -> Interval:
+    """No evaluable runs (every run of an arm failed, D-027 §4): estimate 0, CI (-inf, inf), se = inf. Every code
+    reads 'inconclusive (run failures: k)' anyway; every p-value is >= 0.5 (TOST, NI, difference), never a pass."""
+    inf = float("inf")
+    return Interval(procedure, 0.0, (-inf, inf), (-inf, inf), inf, df, None if df is not None else np.array([-inf, inf]))
+
+
+def identical(iv: Interval) -> bool:
+    """Zero spread: the paired values are identical in every run (e.g. 0 VM for both arms); se = 0 and a degenerate CI."""
+    return iv.se == 0 or (iv.ci95[0] == iv.ci95[1] and iv.ci90[0] == iv.ci90[1])
+
+
 def p_tost(iv: Interval, margin: float) -> float:
     """TOST p-value (max of the two one-sided p-values), for Holm. Bootstrap procedures: percentile p-values from the
     interval's own bootstrap distribution (consistent with its percentile CI); there is NO normal fallback, a
     bootstrap interval without its distribution is an error (orchestrator review O-4). t: Student t, the interval's df."""
     if iv.df is not None:
+        if iv.se == 0:                            # limit of the t p-value (2026-12-24): 0 strictly inside, else 1
+            return 0.0 if -margin < iv.estimate < margin else 1.0
         lo = _st.t.sf((iv.estimate + margin) / iv.se, iv.df); hi = _st.t.cdf((iv.estimate - margin) / iv.se, iv.df)
         return float(max(lo, hi))
     if iv.boot is None:
@@ -417,10 +431,23 @@ def p_tost(iv: Interval, margin: float) -> float:
     return max(_p_boot(iv.boot, "le", -margin), _p_boot(iv.boot, "ge", margin))
 
 
+def p_one_sided_lower(iv: Interval) -> float:
+    """F1 win p-value, H0: Delta >= 0 (t: cdf(est/se); bootstrap: P(b >= 0)); se = 0 -> 0 if est < 0, else 1."""
+    if iv.df is not None:
+        if iv.se == 0:
+            return 0.0 if iv.estimate < 0 else 1.0
+        return float(_st.t.cdf(iv.estimate / iv.se, iv.df))
+    if iv.boot is None:
+        raise ValueError(f"{iv.procedure}: bootstrap p-value needs the bootstrap distribution (Interval.boot)")
+    return _p_boot(iv.boot, "ge", 0.0)
+
+
 def p_diff(iv: Interval) -> float:
     """Two-sided p-value of H0: Delta = 0 (F3, F4 difference tests), from the interval's own distribution: bootstrap
     2 x min(P(b <= 0), P(b >= 0)) with the +1 correction; t: 2 x t.sf(|est/se|, df). Capped at 1."""
     if iv.df is not None:
+        if iv.se == 0:                            # limit: 1 if the difference is exactly 0; 0 if it is a constant shift
+            return 1.0 if iv.estimate == 0 else 0.0
         return float(min(1.0, 2.0 * _st.t.sf(abs(iv.estimate) / iv.se, iv.df)))
     if iv.boot is None:
         raise ValueError(f"{iv.procedure}: bootstrap p-value needs the bootstrap distribution (Interval.boot)")
@@ -432,6 +459,8 @@ def p_ni(iv: Interval, margin: float = VM_NI) -> float:
     Matches `vm_noninferior` (upper limit of the TWO-sided 95 % CI, A5 issue P-3 reading (a)): p = 2 x the one-sided
     p, capped at 1, so 'p <= 0.05' <=> 'upper 95 % limit <= margin'."""
     if iv.df is not None:
+        if iv.se == 0:                            # limit: 0 if below the margin, else 1 (equality: 1, conservative)
+            return 0.0 if iv.estimate < margin else 1.0
         p1 = float(_st.t.cdf((iv.estimate - margin) / iv.se, iv.df))
     else:
         if iv.boot is None:

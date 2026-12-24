@@ -325,6 +325,10 @@ def decide(c: Contrast) -> Contrast:
         c.flags.append("required margin exceeds the tie margin (§A10.4 rule)")
     if any(_vm_state(c, k) == "not_shown" for k in range(len(c.cost))):
         c.flags.append("VM non-inferiority not shown")
+    if all(S.identical(iv) for iv in c.cost):
+        c.flags.append(IDENTICAL + " (cost)")
+    if all(S.identical(iv) for iv in c.vm):
+        c.flags.append(IDENTICAL + " (VM)")
     if any(iv.ci95[0] > 0 for iv in c.vm):
         c.flags.append("statistically more violation-minutes than B0 (95 % CI lower limit > 0)")
     trig = _item9(c); c.item9 = list(trig)
@@ -369,11 +373,13 @@ def vm_noninferiority(cell: str, vm: list, contrast: str = "", arm: str = "", vs
         code = "not shown (certificate breach)"
     if failure_rule_hit:
         code = f"inconclusive (run failures: {run_failures})"
+    flags = [IDENTICAL] if all(S.identical(iv) for iv in vm) else []
     return dict(cell=cell, contrast=contrast, arm=arm, vs=vs, test="vm_ni", holds=code == "NI", per_procedure=per,
-                code=code, p=max(S.p_ni(iv) for iv in vm), exploratory=False)
+                code=code, p=max(S.p_ni(iv) for iv in vm), exploratory=False, flags=flags)
 
 
 METRIC_TESTS = {"cost": "diff_cost", "VM": "diff_VM", "VI": "diff_VI"}
+IDENTICAL = "identical in every run"
 
 
 def difference_test(cell: str, arm: str, vs: str, metric: str, ivs: list, failure_rule_hit: bool = False,
@@ -388,10 +394,12 @@ def difference_test(cell: str, arm: str, vs: str, metric: str, ivs: list, failur
     if failure_rule_hit:
         code = f"inconclusive (run failures: {run_failures})"
     zero = all(iv.estimate == 0 and iv.ci95[0] == 0 and iv.ci95[1] == 0 for iv in ivs)
+    ident = all(S.identical(iv) for iv in ivs)
     return dict(cell=cell, arm=arm, vs=vs, test=METRIC_TESTS[metric], metric=metric, ivs=ivs, code=code,
-                p=max(S.p_diff(iv) for iv in ivs), all_zero=zero, exploratory=False,
+                p=max(S.p_diff(iv) for iv in ivs), all_zero=zero, exploratory=False, flags=[IDENTICAL] if ident else [],
                 label=f"{arm} − {vs}, {metric}: " + "; ".join(
-                    f"{iv.estimate:+.3f} [{iv.ci95[0]:+.3f}, {iv.ci95[1]:+.3f}] ({iv.procedure})" for iv in ivs))
+                    f"{iv.estimate:+.3f} [{iv.ci95[0]:+.3f}, {iv.ci95[1]:+.3f}] ({iv.procedure})" for iv in ivs)
+                + (f" ({IDENTICAL})" if ident else ""))
 
 
 def test_key(t) -> tuple:
@@ -467,18 +475,7 @@ def apply_family(tests: list, family: str, roster=None, alpha: float = S.ALPHA, 
         return out
     _check_roster(tests, roster, family)
     if family == "F1":
-        from scipy import stats as st
-        ps = []
-        for c in tests:
-            pp = []
-            for iv in c.cost:
-                if iv.df is not None:
-                    pp.append(st.t.cdf(iv.estimate / iv.se, iv.df))
-                else:
-                    if iv.boot is None:
-                        raise ValueError("bootstrap p-value needs Interval.boot")
-                    pp.append((1 + np.sum(iv.boot >= 0)) / (len(iv.boot) + 1))
-            ps.append(max(pp))
+        ps = [max(S.p_one_sided_lower(iv) for iv in c.cost) for c in tests]
         rej, adj = S.holm(ps, alpha)
         for c, r in zip(tests, rej):
             if c.code == "W" and not r:

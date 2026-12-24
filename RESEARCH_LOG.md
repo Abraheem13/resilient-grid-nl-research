@@ -101,3 +101,4 @@
 - D-028 §7 logged. Its two additions (n of N draws; no mark with unequal or fewer than 3 draws) are not in s_all_column yet; sent to A5.
 - A5 implemented D-028 §7 in Tab. S-ALL; 91 protocol tests pass (orchestrator's run). A8 and A6 still in progress.
 - A6 fixed the MV-rural curve centre (0.95 to 1.05 on both feeders, checked); screen on stand-in points: 6 of 64 rejected on case33bw, 0 of 64 on MV-rural. I-089 opened: the analysis crashes on identical arms.
+- A5 fixed I-089 in the statistics and found one more crash (an arm whose every run failed). 95 protocol tests pass. Small wording point left: a constant non-zero difference is also printed as 'identical in every run'; it should read 'same difference in every run'.
