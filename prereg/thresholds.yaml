@@ -1,4 +1,4 @@
-# prereg/thresholds.yaml -- DRAFT (A1 v2.9, 2026-12-24; D-028 applied). NOT FROZEN.
+# prereg/thresholds.yaml -- DRAFT (A1 v2.10, 2026-12-24; D-028 incl. its 6 applied). NOT FROZEN.
 # Every pre-registered number the code reads, with the section of prereg/preregistration.md that fixes it.
 # Values are copied from that text; none is new. Seven fields are null PLACEHOLDERS (one more null, the escalation ceiling, is null by rule), filled at the freeze (never before,
 # never after seeing results) and recorded in the SHA-256 manifest (preregistration.md A17 C-1, C-5). Every null below,
@@ -127,6 +127,14 @@ statistics:              # A10.2-A10.4
     MV-mix: [B0, B1, B2, B4, B5, B6]
     escalated_cell: [B0, B1, B2, B3, B4, B5, B6, B9, B10]   # F-; re-selected by the tuning-draw rule; code from the F comparator, R-comparator printed beside it (D-027 item 9)
   comparator_rule: best_of_comparator_set_on_tuning_windows   # never N0-N3, B7, B8, U1, U2, B_nc
+  comparator_ranking:             # A6 tuning schedules 1.4 (D-022); preregistration.md A10.2 item 5
+    score: cell_family_mean_on_tuning_windows_mean_over_3_draws   # of the arm's winning configuration
+    family_per_cell: {"33-ii": m_ii, "33-iii": m_iii, "33-i": m_i, "MV-mix": equal_weight_mean_of_m_i_m_ii_m_iii}
+    vm_penalty: none              # w_v enters J_tune (trial choice), not the comparator ranking
+    lower_is_better: true
+    ties: comparator_set_order
+    infeasible_arm: excluded_not_an_error   # 'no feasible configuration' (tuning.all_trials_infeasible)
+    every_arm_scored: required    # every arm of every C- has a tuning-draw score; else the analysis refuses
   item9_reference_set: same_as_comparator_set   # item 9 (iii) and the escalation trigger: every arm of the cell's C- (D-027 item 7)
   vs_u1_evaluation_ci90: mandatory   # missing value raises (D-027 item 4)
   eligibility: "K0-active and per-window mean G2 ceiling >= floor on the pre-declared unit"
@@ -140,10 +148,19 @@ statistics:              # A10.2-A10.4
   t_code_requires: [tost_after_holm, vm_noninferiority_after_holm]   # F2; VM NI passed unadjusted only -> inconclusive, flagged
   vm_ci: {level: 0.95, sides: two, harm_if_lower_gt: 1.0, flag_if_lower_gt: 0.0}
   exceeds_prediction: {claim_ci_level: 0.90, claim_ci: one_sided_5pct, audit_and_escalation_trigger: point_estimate}
-  tie_margin_relative_source: comparator_per_window_mean_excess_on_tuning_draws   # frozen before evaluation (P-11)
+  tie_margin_relative_source: comparator_per_window_mean_excess_on_tuning_draws   # frozen before evaluation (P-11); per endpoint: that endpoint's own family mean (m_i, m_ii or m_iii) of the comparator
   half_ceiling_tost: {family: E, margin_factor: 0.5, ceiling: "frozen controller, primary weighting", requires: "ceiling lower CI > 0 and A10.4 power rule", else: not_powered}
   bootstrap_33i: {B: 10000, block_days: [7, 28], blocks: {"7": 52, "28": 13}, last_block_joins_days: [364, 365], paired_across: [seeds, arms], then: one_seed_vector_per_draw, draws: strata, each_code_requires: both}   # D-026 item 1; also MV-mix background
   block_length_choice: fixed_never_data_dependent   # lag-1, -7, -28 autocorrelations of the per-day paired difference reported descriptively only
+  simulated_rates:                # A5_protocol_report.md 10 (R 400, B 1000; synthetic); disclosed, procedure unchanged (D-028 6.3)
+    draw_sd: [0, 0.02, 0.05, 0.10]
+    mc_se: 0.011
+    false_T: {five_draw_windows: [0.025, 0.030, 0.043, 0.052], three_draw_windows: [0.007, 0.037, 0.050, 0.060], three_draw_whole_run: [0.013, 0.018, 0.043, 0.052]}
+    false_L: 0
+    false_NI: {five_draw_windows: [0.010, 0.015, 0.040, 0.018], three_draw_windows: [0, 0.018, 0.015, 0.010], three_draw_whole_run: [0, 0.010, 0.018, 0.020]}
+    true_null_T: {five_draw_windows: [1.00, 1.00, 1.00, 0.94], three_draw_windows: [1.00, 1.00, 0.94, 0.45], three_draw_whole_run: [1.00, 1.00, 0.95, 0.44]}   # rest inconclusive
+    t_row_3draw_prints: [measured_draw_sd, simulated_false_T_at_nearest_draw_sd]
+    beside_inconclusive_count: "0.55-0.56 inconclusive under a true null at draw SD 0.10"
   holm_p: {bootstrap: percentile_from_own_resamples, draw_level: student_t, combine: max_over_procedures, normal_approximation: false}
   bootstrap_streams: "one per (cell, contrast, endpoint) tag from analysis_entropy"
   mc_se_report_within: 1.0          # CI limit within 1 Monte-Carlo SE of a threshold is reported as such (P-5)
@@ -256,15 +273,24 @@ abstract:                # D-028 1 and 5 (5 wins); preregistration.md A13 item 6
   n_comparisons: 6       # F2 slots: 33-i, 33-ii, 33-iii, MV-mix background, (ii), (iii); written into the template now
   estimator: N3
   comparator: statistics.comparator_set   # "best tuned non-oracle method, adaptive and droop included"
-  cost_classes: {a: T_after_holm_tost_and_vm_ni, c: loss_O-3, b: everything_else}   # partition: a + b + c = 6
+  cost_classes: {a: T_after_holm_tost_and_vm_ni, c: every_slot_coded_L, b: everything_else}   # partition: a + b + c = 6 (D-028 6.2: c counts L whatever triggers it)
+  c_prime: subset_of_c_L_through_vm_harm_alone   # these also enter m3; c' = 0 -> delete "; [c'] via violation-minutes"; c' = c -> "worse in [c] (via violation-minutes)"
+  x: range_of_cost_point_estimates_over_cost_harm_losses_only   # c - c'; a VM-only slot's cost never enters x
   k: subset_of_a_with_O-2_flag
   d: {overlay: true, rule: A10.2_item_9_ci_form, triggers: [item_2_win_pattern, ci90_N3_minus_U1_below_0, ci90_N3_minus_every_arm_of_C_below_0], point_estimate_only: excluded,
       y: point_estimate_of_N3_gain_over_C_pct_Jnc, audit_wording: {passed: audited, failed: "exploratory; audit failed in [f]", not_run: "exploratory; not audited"}}   # a loss cannot enter d
   vm_classes: {m1: "NI: upper 95 % <= +1 under every procedure and passes Holm in F2", m3: "harm: lower > +1 under every procedure", m2: everything_else}   # partition: m1 + m2 + m3 = 6
   escalated_cell: code_from_F_comparator_same_slot
-  droop_sentence: {x: B0_minus_B1_cost_pct_Jnc_signed, v: B0_minus_B1_vm_per_day_signed, if_F4_test_fails_holm: "(not significant)"}
+  droop_sentence:        # D-028 6.1; supersedes the 1.1 item 4 rule
+    slots: [{cell: "33-i", cost: J_exc, vm: VM}, {cell: "33-ii", cost: J_exc_W, vm: VM}, {cell: "33-iii", cost: J_post, vm: VM}, {cell: MV-mix, cost: J_exc_background, vm: VM_background}, {cell: MV-mix, cost: J_exc_W_ii, vm: VM_ii}, {cell: MV-mix, cost: J_post_iii, vm: VM_iii}]   # the six F4 B0 - B1 slots (families.F4 endpoint names)
+    x1_x2: min_and_max_of_six_signed_point_estimates_B0_minus_B1_pct_Jnc   # each on its slot's own endpoint; printed as is; negative = controller cost less than droop
+    v: count_of_slots_vm_reduction_significant_after_holm_F4   # 95 % CI upper < 0 under every procedure
+    r: count_of_slots_vm_increase_significant_after_holm_F4    # 95 % CI lower > 0 under every procedure
+    v_zero: "fell in none"
+    r_zero: delete_", rose in [r]"
+    vi_and_per_slot_values: results_and_Tab_S-ALL_only
   zero_count_clause: deleted
-  word_limit_wc_w: 200
+  word_limit_wc_w: 200   # template 199 with all clauses; 169 with every comparison non-inferior, d = c = 0, VM all 6, r = 0 (D-028 6.5)
   only_allowed_cut: '"on average"'
 
 tuning:                  # A7 items 4-6, 11-12
@@ -315,6 +341,7 @@ tuning:                  # A7 items 4-6, 11-12
     outside_standard_kept: [delta_s_minus_delta_db_below_0.02, gamma_r_below_0.785]   # enlarge the droop's space; disclosed (D-028 2.1)
     transcribed_ranges: {delta_db: [0.0, 0.03], delta_s_minus_delta_db_min: 0.02, delta_s_max: 0.18, V_c_abs_pu: [0.95, 1.05], T_v_s: [300, 5000], gamma_r_per_min: [0.785, 1.0]}   # A3 table; gamma_r from OLRT 1-90 s at a 1-min tick
   b1_1547:               # D-028 2.3: pre-specified descriptive secondary row
+    bounds: {delta_s_minus_delta_db_min: 0.02, gamma_r_per_min_min: 0.785}   # src/cvvbench/runner/tuning.py B1_1547 (w_s_min, gamma_r_min); inclusive; the other transcribed ranges hold for every candidate
     selection: lowest_j_tune_among_the_same_64_admissible_trials_inside_transcribed_ranges   # tuning draws; no new trials
     test_runs_only_if: b1_winner_outside_transcribed_ranges   # else B1-1547 = B1, one footnote
     status: descriptive  # Tab. S-ALL and the droop paragraph; no Holm family (F4 stays 20)
@@ -326,6 +353,7 @@ tuning:                  # A7 items 4-6, 11-12
   j_tune_family_weights: equal
   mixture_max_redraws: 100       # then the block has no visit; logged
   all_trials_infeasible: no_feasible_configuration   # excluded from comparator choice; counts as not beating it
+  untuned_comparator_runs: {arms: [B0], rule: every_arm_of_a_comparator_set_with_0_trials, per: tuning_draw_and_feeder, seed: 0, days: 30, hyper_parameters: none, trials: 0}   # so that B0 can be ranked (orchestrator finding 2026-12-24)
   sparse_density_check: {top_trials: 4, episode_days: 90, draw: 1003, events_per_year: 12, use: reported_only}
   sparse_density_episode: {start_day: "U{0..276}", switch_days_per_config: 6, events: 3, configs: uniform}   # S-T (RL-10)
   no_fiv_arms_exempt_from_gamma0: [B_nc, B0, B1, B2, B3, U1, U2]   # D-024 item 5; configs/methods/arms.yaml fixed.no_fiv_arms
