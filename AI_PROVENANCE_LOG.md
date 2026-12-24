@@ -58,3 +58,4 @@ Required for MDPI AI-use disclosure (A2 Gate 1 condition S3; I-003). Every AI-ge
 | 2026-12-24 | A5; A8 | Zero variance and empty metrics (full prompt: _prompts/2026-12-24_zero_variance.md) | protocol/, tests (pending) | Reproduced by orchestrator |
 | 2026-12-24 | A10; A7 | Recheck before the freeze (full prompt: _prompts/2026-12-24_recheck_A10_A7.md) | phase4/A10_recheck.md, A7_recheck.md (pending) | Independent of each other |
 | 2026-12-24 | A6 | Mult-adds per tick (full prompt: _prompts/2026-12-24_A6_mult_adds.md) | estimators/, loader.py (pending) | |
+| 2026-12-24 | FR; A5; A8 | Fixes after A10's recheck (full prompts: _prompts/2026-12-24_A10_recheck_fixes.md) | FR_ruling_B24_B25.md §8; protocol/; scripts/analyse.py (pending) | |
