@@ -8,11 +8,11 @@
 - **Supersedes:** the abstract in FR_ruling_outcome_rules.md §9 (D-024). All other parts of D-024 stand.
 
 ## 1. B-24 — ruled abstract template
-Template (amended by §5, D-028 §5), with every clause present. Its count is **196 words by `wc -w`**: a placeholder counts as 1 word, and so does the number that replaces it.
+Template (amended by §5 and §6), with every clause present. Its count is **199 words by `wc -w`**: a placeholder counts as 1 word, and so does the number that replaces it.
 
-> We benchmark adaptive sensitivity estimators feeding one fixed online-feedback-optimisation Volt/VAR controller, stability-certified on a sampled operating envelope, in PV-rich distribution networks. None of 15 feeder–regime cells passed both gates for adaptive estimation: identifiability and a pre-specified value gate. Where topology changes were identifiable (33-bus), perfect sensitivity knowledge is worth on average 0.18–0.35 % of the no-control cost by weighting (95 % CIs within 0.03–0.48; t-interval limit 0.58, marginal; controller-dependent), mostly in one post hoc configuration (0.52 %, exploratory); where value is larger (MV feeder after faults, 0.37 %), changes are not identifiable. Versus the best tuned non-oracle method, adaptive and droop included, our nested-learning estimator was non-inferior at 0.25 % of the no-control cost in [a] of 6 comparisons ([k] statistically worse), inconclusive in [b], worse in [c] ([x] %); [d] were unexpectedly better ([y] %; exploratory, audited). Violation-minutes were non-inferior in [m1] of 6, inconclusive in [m2], higher in [m3]. Where perfect knowledge is worth under 0.25 %, any estimator between baseline and oracle passes, so the null rests on the value gate. Versus tuned local droop (local voltage only; not designed for this cost), the nominal-model controller changed cost [±x] % and violation-minutes [±v]/day.
+> We benchmark adaptive sensitivity estimators feeding one fixed online-feedback-optimisation Volt/VAR controller, stability-certified on a sampled operating envelope, in PV-rich distribution networks. None of 15 feeder–regime cells passed both gates for adaptive estimation: identifiability and pre-specified value. Where topology changes were identifiable (33-bus), perfect sensitivity knowledge is worth on average 0.18–0.35 % of the no-control cost by weighting (95 % CIs within 0.03–0.48; t-interval 0.58, marginal; controller-dependent), mostly in one post hoc configuration (0.52 %, exploratory); where value is larger (MV feeder after faults, 0.37 %), changes are unidentifiable. Versus the best tuned non-oracle method, adaptive and droop included, our nested-learning estimator was non-inferior at 0.25 % of the no-control cost in [a] of 6 comparisons ([k] statistically worse), inconclusive in [b], worse in [c] ([x] %; [c'] via violation-minutes); [d] were unexpectedly better ([y] %; exploratory, audited). Violation-minutes were non-inferior in [m1] of 6, inconclusive in [m2], higher in [m3]. Where perfect knowledge is worth under 0.25 %, any estimator between baseline and oracle passes, so the null rests on the value gate. Versus tuned local droop (local voltage only; not designed for this cost), the nominal-model controller changed cost [x1]–[x2] %; violation-minutes fell in [v], rose in [r].
 
-### 1.1 Fill rules (items 2, 3 and 8 amended by §5; where they conflict, §5 wins). Nothing may be added, so nothing is invented after the results.
+### 1.1 Fill rules (items 2, 3, 4 and 8 amended by §5 and §6; where they conflict, the later section wins). Nothing may be added, so nothing is invented after the results.
 1. **Who and what is compared**
    - **"our nested-learning estimator"** = N3, the only arm tested in F2.
    - "Learners" is withdrawn.
@@ -188,3 +188,52 @@ Template (amended by §5, D-028 §5), with every clause present. Its count is **
 - All clauses present: 196.
 - Every comparison non-inferior, with [d] = 0, VM "non-inferior in all 6": 172.
 - The banned-word grep is rerun on the amended text: no hit.
+
+
+## 6. Amendment: droop sentence, violation-minutes-only loss, false-T rate, gate wording (D-028 §6; prompt 2026-12-24_B0_score_day_table.md, read 2026-12-24 12:57 UTC, ruled at 12:59 UTC)
+- **Status:** HOD status PENDING HOD APPROVAL.
+- **Values seen:** A5_protocol_report.md §10 simulated rates (synthetic data only). No learner, B1 or B0 evaluation outcome.
+- **Abstract:** replaced in place in §1.
+
+### 6.1 Droop sentence: a range over the six F4 slots, nothing chosen
+- **Slots.** The droop sentence reports the **six F4 B0−B1 slots**: 33-i, 33-ii, 33-iii, and MV-mix background, (ii) and (iii). That makes four cells and six endpoints, all frozen in the F4 roster (D-027 §3).
+- **Cost, [x1]–[x2]:** the minimum and maximum of the six signed point estimates of B0 − B1. Each is on its slot's own endpoint, in % of the no-control cost. The range is printed as is, with no slot picked out. A negative value means the controller cost less than droop.
+- **Violation-minutes:**
+  - **[v]** = the number of the six slots where the B0 − B1 VM reduction is significant after Holm in F4 (95 % CI upper limit < 0 under every procedure);
+  - **[r]** = the same count for a significant increase;
+  - write "fell in none" if v = 0, and delete ", rose in [r]" if r = 0.
+  - This avoids a pooled number: the VM units differ by slot (per event, per revisit, per day), and droop's VM is ≈ 0 in 33-ii.
+- **Other metrics.** VI and the per-slot values with CIs go in Results and Tab. S-ALL only.
+- **Superseded:** the §1.1 item 4 "[±x] / [±v]" fill rule.
+- **Favours:** neither side. A range hides no unfavourable slot.
+
+### 6.2 A loss through violation-minutes alone
+- **[c]** counts every slot coded L, whatever triggers it.
+- **[c'] ⊆ [c]** counts the slots coded L through VM harm alone, i.e. cost harm not shown. These slots also enter [m3].
+- **[x]** is the range of the cost point estimates over the cost-harm losses only ([c] − [c']). A VM-only slot's cost value never enters [x].
+- **Wording:**
+  - c' = 0: delete "; [c'] via violation-minutes";
+  - c' = c: write "worse in [c] (via violation-minutes)".
+- **Favours:** neither side. It stops a VM-only loss from showing as a small or negative cost "loss".
+
+### 6.3 False-T rate of 0.060 in the 3-draw windows: accepted and disclosed
+- **The rate.**
+  - At draw SD 0.10 the simulated false-T rate is 0.060 (Monte-Carlo SE 0.011). That is within 1 SE of the nominal 0.05.
+  - The 5-draw windows and the 3-draw whole runs show 0.052.
+  - The procedure is not changed. Changing it now would be a choice made with the simulated rates known, and no learner outcome bears on it.
+- **Disclosure, which is the counterweight to a slightly null-favouring T:**
+  - Methods/Supplement prints the full A5 §10 rate table: false T, false L, false NI, and the true-null T/inconclusive split for each cell type and draw SD.
+  - Each T row in a 3-draw cell prints the cell's measured draw SD, plus the simulated false-T rate at the nearest simulated SD.
+  - The 0.55–0.56 inconclusive rate under a true null at SD 0.10 is stated beside the inconclusive count.
+- **Favours:** the null, slightly, since a false T supports the null. Disclosure is the counterweight.
+
+### 6.4 Gate sentence everywhere
+- **One wording for the paper.** §5.3 applies to the §A1 principal-finding sentence (D-019 headline), to the long-form template and to the Conclusions.
+- **Long form:** "none of 15 feeder–regime cells passed both gates for adaptive sensitivity estimation: the identifiability gate and the pre-specified value-of-information gate (rule fixed before the values were computed)."
+- "Did adaptive sensitivity estimation pass" is withdrawn wherever it appears.
+- **Favours:** neither side; it is an accuracy fix.
+
+### 6.5 Word counts by `wc -w`
+- All clauses present: 199.
+- Every comparison non-inferior, with [d] = [c] = 0, VM "non-inferior in all 6", r = 0: 169.
+- Banned-word grep: no hit.

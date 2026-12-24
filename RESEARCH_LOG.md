@@ -95,3 +95,4 @@
 - D-028 §5 closes the abstract gaps; the orchestrator recounted 196 words and found no banned word. A1 prepares v2.9 for the recheck by A10 and A7.
 - 2026-12-23 to 24: A1, A5, A6 and A8 stopped by the usage limit; container restarted; no file lost. State saved as a WIP commit on phase-4 with 7 failing tests (6 in test_a10_fix.py, A8; 1 in test_protocol_outcomes.py, A5), all in code cut off mid-edit. Agents resumed 2026-12-24.
 - 2026-12-24: A8 (droop screen, tuning failures, freeze script), A5 (analysis driver), A6 (curve centre) and A1 (plan v2.9) delivered; orchestrator reran the protocol, droop and tuning tests. Review found I-085 to I-087; A1 found that the MV-rural centre range differs from the ruling (I-084 stays open).
+- D-028 §6 logged; orchestrator recounted 199 words and found no banned word. A1 applies it with the ranking rule; A5 adapts the abstract counts.

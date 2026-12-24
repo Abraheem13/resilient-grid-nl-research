@@ -25,3 +25,7 @@ On MV-rural droop.d_c_interval intersects the offset +-0.05 with 0.95 to 1.05, s
 
 ## A1 (after the others)
 B0's tuning-draw runs and the ranking rule in §A10.2 item 5, B1-1547 bounds as a key in thresholds.yaml, simulated rates from A5_protocol_report.md §10, FR's answers, §A17 F items 5 and 6 stated in the plan.
+
+## Addendum after FR's §6 (2026-12-24)
+- A5: `abstract_counts` with [c'], [x] over cost losses only, and the droop clause ([x1], [x2], [v], [r]) from the six B0 − B1 slots of F4 (§6.1, §6.2). This replaces A5 item 3.
+- A1: v2.10 = the A1 items above plus §6; the full rate table of A5_protocol_report.md §10 goes into the plan's supplement list.
