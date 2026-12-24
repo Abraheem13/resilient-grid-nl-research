@@ -464,11 +464,25 @@ class Analysis:
         point = {a: self._point(mc, a, spec) for a in arms if a != "B_nc" or metric != "cost"}
         if all(not np.isfinite(v) for v in point.values()):
             raise ValueError(f"Tab. S-ALL {mc}: metric {metric} has no data")
-        marks = {}
+        N = len(self.cfg["draws"][MATRIX_CELL[mc]])
+        dsets = {a: self._draws_with_data(mc, a, spec) for a in point}
+        draws = {a: f"{len(v)} of {N} draws" for a, v in dsets.items()}          # FR §7 item 2: printed per arm
+        marks, note = {}, m["note"]
         if m["direction"] != "none":
-            paired = {(a, b): self._metric_intervals(mc, a, b, spec) for i, a in enumerate(nonref) for b in nonref[i + 1:]}
-            marks = TB.best_marks({a: point[a] for a in point}, m["direction"], "ci", paired, reference=ref)
-        return dict(metric=metric, direction=m["direction"], kind=m["kind"], point=point, marks=marks, note=m["note"])
+            same = len({tuple(dsets[a]) for a in nonref}) == 1 and len(dsets[nonref[0]]) >= 3 if nonref else False
+            if not same:
+                note = note + "; unmarked: unequal or < 3 draws"
+            else:                                 # paired CIs on the common draws (here: all arms share them)
+                paired = {(a, b): self._metric_intervals(mc, a, b, spec) for i, a in enumerate(nonref) for b in nonref[i + 1:]}
+                marks = TB.best_marks({a: point[a] for a in point}, m["direction"], "ci", paired, reference=ref)
+        return dict(metric=metric, direction=m["direction"], kind=m["kind"], point=point, marks=marks, note=note,
+                    draws=draws)
+
+    def _draws_with_data(self, mc, arm, spec) -> list:
+        """Draws in which at least one OK run of the arm has finite data for the metric (failed runs drop out)."""
+        if spec[0] == "day":
+            return sorted({k[0] for k, r in self.d.runs[(mc, arm)].items() if _ok(r) and self.d.day[(r["run_id"], mc)]})
+        return sorted({k[0] for k, v in self._unit_values(mc, arm, spec).items() if len(v) and np.all(np.isfinite(v))})
 
     def s_all_full(self, extras: dict | None = None, cells=None, metrics=None) -> dict:
         """Tab. S-ALL for every cell and metric of FR_ruling_B23 §6.1: {metric cell: {metric: column}}."""

@@ -529,3 +529,10 @@ How to read the table:
 - **Descriptive S-ALL CIs for per-window or per-run secondaries** use hier_boot + draw_t in 5-draw cells and two_stage + draw_t in 3-draw cells. Per-day metrics of whole-run cells use the cell's block set.
 - **Draws without data** for a secondary metric are dropped for that column; for example, J_rev needs repeat windows.
 - **Reported, never marked:** p99 wall time, T_ε censored fraction, n_box and D4, because no direction is given for them.
+
+**§11 addendum: FR_ruling_B24_B25 §7, draw rule for S-ALL.**
+- `s_all_column` now prints "n of N draws" for every arm (`column["draws"]`).
+- A "ci" column is marked only if every non-reference arm has the same draw set and n ≥ 3. Otherwise it carries no marks and its note reads "unmarked: unequal or < 3 draws".
+- Paired CIs use only the draws the two arms share.
+- A draw lost to failed runs is dropped the same way.
+- Test: `test_s_all_draw_rule_fr_section_7` covers one arm missing a draw, a draw lost to failures, and a cell with only 2 draws. All 91 protocol tests pass.

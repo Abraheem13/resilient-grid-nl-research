@@ -168,3 +168,27 @@ def test_s_all_full_every_metric_every_cell():
     assert sum(v.startswith("joint best") for v in cpu.values()) >= 2                        # 10 % band
     assert [i.procedure for i in an._metric_intervals("MV-mix:background", "B2", "B4", ("day", "VI"))] == \
         ["block7", "block28", "draw_t"]
+
+
+def test_s_all_draw_rule_fr_section_7():
+    """FR_ruling_B24_B25 §7 item 2: 'n of N draws' printed; marked only with equal draw sets and n >= 3."""
+    data = SR.make(CFG, sec_delta={("33-ii", "B5"): -0.5}, rng=np.random.default_rng(12))
+    an = A.Analysis(data, CFG, SR.tuning(CFG), SR.CEILINGS, entropy=S.STATS_ENTROPY, B=99)
+    full = an.s_all_column("33-ii", "J_rev")
+    assert full["marks"]["B5"] == "best" and full["draws"]["B5"] == "5 of 5 draws"
+    for k, r in data.runs[("33-ii", "B5")].items():                     # B5 has no repeat window in draw 4
+        if k[0] == 4:
+            for w in data.win[(r["run_id"], "33-ii")]:
+                w["first"] = True
+    col = A.Analysis(data, CFG, SR.tuning(CFG), SR.CEILINGS, entropy=S.STATS_ENTROPY, B=99).s_all_column("33-ii", "J_rev")
+    assert col["draws"]["B5"] == "4 of 5 draws" and col["draws"]["B0"] == "5 of 5 draws"
+    assert col["marks"] == {} and col["note"].endswith("unmarked: unequal or < 3 draws")
+    # a whole draw lost through failed runs (D-027 §4) follows the same path
+    lost = SR.make(CFG, fail={("33-iii", "B4"): [(2, s, "SOLVER_FAIL") for s in range(10)]}, rng=np.random.default_rng(13))
+    c = A.Analysis(lost, CFG, SR.tuning(CFG), SR.CEILINGS, entropy=S.STATS_ENTROPY, B=99).s_all_column("33-iii", "VM")
+    assert c["draws"]["B4"] == "4 of 5 draws" and c["marks"] == {} and "unmarked" in c["note"]
+    # only 2 draws in the cell
+    cfg2 = dict(CFG, draws=dict(CFG["draws"], **{"33-iii": [0, 1]}))
+    two = SR.make(cfg2, delta={("33-iii", "B5"): -1.0}, rng=np.random.default_rng(14))
+    c2 = A.Analysis(two, cfg2, SR.tuning(cfg2), SR.CEILINGS, entropy=S.STATS_ENTROPY, B=99).s_all_column("33-iii", "cost")
+    assert c2["draws"]["B5"] == "2 of 2 draws" and c2["marks"] == {} and "unmarked" in c2["note"]
