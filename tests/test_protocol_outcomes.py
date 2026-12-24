@@ -525,12 +525,14 @@ def test_abstract_partitions_sum_to_six_and_d_overlaps():
     c2 = next(t for t, _ in out if isinstance(t, O.Contrast) and t.cell == "33-ii")
     assert c2.code == "exceeds prediction" and r["classes"]["33-ii"] == "a"        # [d] overlays its T class
     assert r["d"] == 1 and r["d_cells"] == ["33-ii"] and r["f"] == 0
-    assert r["classes"]["MV-mix:background"] == "c" and r["x"] == [1.0, 0.0]
+    assert r["classes"]["MV-mix:background"] == "c"
     assert r["classes"]["MV-mix:iii"] == "c"                 # cost fine, VM harm: a loss under O-3 (x = its cost, 0.00)
     assert r["classes"]["MV-mix:ii"] == "b" and (r["a"], r["b"], r["c"]) == (3, 1, 2)
     assert (r["m1"], r["m2"], r["m3"]) == (4, 1, 1) and r["k"] == 1
     assert "1 were unexpectedly better (0.00 %; exploratory, audited)" in r["cost_clause"]
-    assert "(1 statistically worse)" in r["cost_clause"] and "worse in 2 (0.00–1.00 %)" in r["cost_clause"]
+    assert "(1 statistically worse)" in r["cost_clause"]
+    assert "worse in 2 (1.00 %; 1 via violation-minutes)" in r["cost_clause"]       # D-028 §6.2: VM-only out of [x]
+    assert r["c_vm"] == 1 and r["x"] == [1.0]
     assert r["vm_clause"] == "Violation-minutes were non-inferior in 4 of 6, inconclusive in 1, higher in 1."
     assert "audit failed in 1" in O.abstract_counts(out, audits={"33-ii": "failed"})["cost_clause"]
     assert "not audited" in O.abstract_counts(out)["cost_clause"]
@@ -548,3 +550,25 @@ def test_abstract_all_non_inferior_and_slot_count_enforced():
     assert r["vm_clause"] == "Violation-minutes were non-inferior."
     with pytest.raises(ValueError):
         O.abstract_counts(out[:-1])
+
+
+def test_abstract_vm_only_losses_and_droop_clause():
+    vmh = [bt(3.0, 0.2)]
+    out = _f2([[bt(0.0, 0.05)]] * 6, vms={"33-i": vmh, "33-iii": vmh})
+    r = O.abstract_counts(out)
+    assert (r["c"], r["c_vm"], r["x"], r["m3"]) == (2, 2, [], 2)
+    assert "worse in 2 (via violation-minutes)" in r["cost_clause"]
+    def d(est, metric, cell, half=0.05):
+        return O.difference_test(cell, "B0", "B1", metric, [bt(est, half)])
+    f4 = ([d(e, "cost", c) for e, c in zip((-0.9, -0.3, -1.2, -0.5, -0.4, -0.6), SLOTS)]
+          + [d(-2.0, "VM", c) for c in SLOTS[:2]] + [d(0.0, "VM", c) for c in SLOTS[2:5]] + [d(+2.0, "VM", SLOTS[5])]
+          + [d(0.0, "VI", c) for c in SLOTS])
+    O.apply_family(f4, "F4", [O.test_key(t) for t in f4])
+    q = O.abstract_counts(out, f4=f4)
+    assert (q["x1"], q["x2"], q["v"], q["r"]) == (-1.2, -0.3, 2, 1)
+    assert q["droop_clause"] == "the nominal-model controller changed cost -1.20–-0.30 %; violation-minutes fell in 2, rose in 1."
+    none = [t for t in f4 if t["metric"] != "VM"] + [d(0.0, "VM", c) for c in SLOTS]
+    O.apply_family(none, "F4", [O.test_key(t) for t in none])
+    assert O.droop_clause(none)["clause"].endswith("violation-minutes fell in none.")
+    with pytest.raises(ValueError):
+        O.droop_clause(f4[:5])

@@ -97,3 +97,4 @@
 - 2026-12-24: A8 (droop screen, tuning failures, freeze script), A5 (analysis driver), A6 (curve centre) and A1 (plan v2.9) delivered; orchestrator reran the protocol, droop and tuning tests. Review found I-085 to I-087; A1 found that the MV-rural centre range differs from the ruling (I-084 stays open).
 - D-028 §6 logged; orchestrator recounted 199 words and found no banned word. A1 applies it with the ranking rule; A5 adapts the abstract counts.
 - A1 delivered plan v2.10. Orchestrator checked: abstract identical to the ruling, rosters 12/4/20/35/5, no constant differs between code and thresholds.yaml. The recheck prompt for A10 and A7 is written; it goes out when A5, A6 and A8 have delivered.
+- A5 delivered the ranking input, the complete Tab. S-ALL and the abstract's droop clause; orchestrator reran 90 protocol tests, all pass. I-088 opened (wall time per tick).

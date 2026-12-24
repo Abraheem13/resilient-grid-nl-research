@@ -29,3 +29,12 @@ B0's tuning-draw runs and the ranking rule in §A10.2 item 5, B1-1547 bounds as 
 ## Addendum after FR's §6 (2026-12-24)
 - A5: `abstract_counts` with [c'], [x] over cost losses only, and the droop clause ([x1], [x2], [v], [r]) from the six B0 − B1 slots of F4 (§6.1, §6.2). This replaces A5 item 3.
 - A1: v2.10 = the A1 items above plus §6; the full rate table of A5_protocol_report.md §10 goes into the plan's supplement list.
+
+## Second addendum (after A5's §11, 2026-12-24)
+Finding (orchestrator): Tab. S-ALL and P5 promise the wall time per tick (median and p99). run_one stores only totals per run part, so the p99 could not be recovered afterwards.
+### A8
+6. Wall time per tick, median and p99, per arm and feeder: measured in the timing checkpoint on the production host (draw 2000, single thread, no other load), written to its result file. No per-tick timer in the production runs.
+7. Arm-level table arms.csv for A5's `extras`: mult-adds per tick, memory S and writes U (from Estimator.budget(); say if mult-adds are not declared there and who must supply them), wall median and p99 (item 6), tuning and offline CPU-h (from the manifests), D4 projection-active share and delta_out (from the traces). State for each column where it is measured. D4 before the freeze: synthetic data only.
+8. The end-to-end test also builds the complete Tab. S-ALL from the tables on disk.
+### FR (descriptive table only; no code depends on it)
+Confirm or change A5_protocol_report.md §11, "Readings to confirm": CI procedures for secondary metrics; draws without data dropped per column (recommendation: print the number of draws used); columns without a direction are reported, never marked (recommendation: the p99 wall time has an obvious direction, but is one measurement per arm, so leave it unmarked).

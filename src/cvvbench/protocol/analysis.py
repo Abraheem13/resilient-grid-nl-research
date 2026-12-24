@@ -124,6 +124,51 @@ def check_constants(th: dict | None = None) -> list:
     return bad
 
 
+# ------------------------------------------------------------------------- tuning input (A6_tuning_schedules §1.4)
+FEEDER_CELLS = {"case33bw": ("33-i", "33-ii", "33-iii"), "mvrural_x2": ("MV-mix",)}
+RANK_TERMS = {"33-i": ("m_i",), "33-ii": ("m_ii",), "33-iii": ("m_iii",), "MV-mix": ("m_i", "m_ii", "m_iii")}
+EXCESS_TERM = {"33-i": "m_i", "33-ii": "m_ii", "33-ii-T5": "m_ii", "33-iii": "m_iii",
+               "MV-mix:background": "m_i", "MV-mix:ii": "m_ii", "MV-mix:iii": "m_iii"}
+TERM_KEYS = ("m_i", "m_ii", "m_iii")
+
+
+def _winner_terms(arm: str, a: dict):
+    """(status, terms) of one arm of an A8 tuning record. Accepted layouts: a['selection'] with 'status' and the
+    winner's means over the 3 draws under a['selection']['terms'] or a['winner_terms'] (m_i, m_ii, m_iii, VM); an
+    untuned arm (B0) may give a['terms'] directly with no selection."""
+    sel = a.get("selection", {})
+    st = sel.get("status", a.get("status", "OK"))
+    if st != "OK":
+        return st, None
+    t = sel.get("terms") or a.get("winner_terms") or a.get("terms")
+    if t is None or any(k not in t or t[k] is None for k in TERM_KEYS):
+        raise ValueError(f"tuning record: arm {arm} lacks the winner's {TERM_KEYS} (A8 prompt 2026-12-24 item 2)")
+    return "OK", {k: float(t[k]) for k in TERM_KEYS}
+
+
+def tuning_from_record(records: dict) -> dict:
+    """{feeder: A8 tuning record} -> the driver's `tuning` input, by the A6 §1.4 rule (no VM penalty):
+    rank J = the cell's own family mean on the tuning windows (m_ii 33-ii, m_iii 33-iii, m_i 33-i; the equal-weight
+    mean of the three for MV-mix); TOST excess = each ENDPOINT's own family mean (EXCESS_TERM). An arm without a
+    feasible configuration is kept with J = +inf and infeasible=True (excluded from the choice, not an error)."""
+    out = {}
+    for feeder, rec in records.items():
+        if feeder not in FEEDER_CELLS:
+            raise ValueError(f"unknown tuning feeder {feeder}")
+        terms = {a: _winner_terms(a, v) for a, v in rec["arms"].items()}
+        for cell in FEEDER_CELLS[feeder]:
+            sc = {}
+            for a, (st, t) in terms.items():
+                if t is None:
+                    sc[a] = dict(J=float("inf"), excess={}, infeasible=True, status=st)
+                    continue
+                J = float(np.mean([t[k] for k in RANK_TERMS[cell]]))
+                ex = {mc: t[EXCESS_TERM[mc]] for mc, c in MATRIX_CELL.items() if c == cell}
+                sc[a] = dict(J=J, excess=ex, infeasible=False, status="OK", terms=t)
+            out[cell] = sc
+    return out
+
+
 # ------------------------------------------------------------------------------------------------- data assembly
 def arm_id(row: dict) -> str:
     return str(row["arm"]) + VARIANT_ARM.get(str(row.get("variant") or ""), "")
@@ -196,9 +241,17 @@ class Analysis:
         miss = [a for a in cs if a not in sc]
         if miss:
             raise ValueError(f"{cell}: no tuning score for {miss}")
-        best = min(cs, key=lambda a: (sc[a]["J"], cs.index(a)))
+        feas = [a for a in cs if not sc[a].get("infeasible") and np.isfinite(sc[a]["J"])]   # A6 §1.4 / D-022 8
+        if not feas:
+            raise ValueError(f"{cell}: no arm of C- has a feasible configuration")
+        best = min(feas, key=lambda a: (sc[a]["J"], cs.index(a)))
         assert best not in O.NEVER_REFERENCE
         return best
+
+    def excess(self, mc: str, comp: str) -> float:
+        """TOST-margin excess of the comparator: the endpoint's own family mean on the tuning draws (P-11)."""
+        e = self.tuning[MATRIX_CELL[mc]][comp]["excess"]
+        return float(e[mc]) if isinstance(e, dict) else float(e)
 
     def resolve(self, vs: str, mc: str) -> str:
         return self.comparator[MATRIX_CELL[mc]] if vs == "C" else vs
@@ -276,7 +329,7 @@ class Analysis:
         rule = rule or self._pair_fail(mc, arm, "B0")[0]
         k = len(dropped | set(self.fail(mc, "B0")["failed"]))
         c = O.Contrast(cell=mc, contrast=f"{arm}-vs-{comp}", cost=self.intervals(mc, arm, comp, "cost"),
-                       comparator_excess=self.tuning[cell][comp]["excess"],
+                       comparator_excess=self.excess(mc, comp),
                        vm=self.intervals(mc, arm, "B0", "VM"), vs_u1=self.intervals(mc, arm, "U1", "cost"),
                        vs_R={r: self.intervals(mc, arm, r, "cost") for r in self.cset(cell)},
                        ceiling=self.ceilings[mc], other_weightings=tuple(self.other.get(mc, ())),
@@ -330,7 +383,7 @@ class Analysis:
             else:
                 ex.append(self.diff(e["cell"], e["arm"], e["vs"], e["metric"]))
         out["E"] = O.apply_family(ex, "E", [self._key(e) for e in R["E"]])
-        out["abstract"] = O.abstract_counts(out["F2"], self.audits)       # D-028 §5.1, §5.2
+        out["abstract"] = O.abstract_counts(out["F2"], self.audits, [t for t, _ in out["F4"]])   # D-028 §5, §6
         out["comparator"] = dict(self.comparator)
         out["wording_ofo_droop"] = {c: O.ofo_droop_wording([t for t, _ in out["F4"]], cells) for c, cells in
                                     (("33-i", ("33-i",)), ("33-ii", ("33-ii",)), ("33-iii", ("33-iii",)),
@@ -339,17 +392,135 @@ class Analysis:
                            for (m, a), v in self._fail.items() if v["k"]}
         return out
 
-    # ----- Tab. S-ALL (descriptive)
-    def s_all(self, mc: str, metric: str = "cost") -> dict:
+    # ----- Tab. S-ALL (descriptive; FR_ruling_B23 §6.1)
+    def _unit_values(self, mc: str, arm: str, spec) -> dict:
+        """{(draw, seed): per-unit values} of one arm for a 'win' or 'run' metric source (OK runs only)."""
+        src, col = spec[0], spec[1]
+        out = {}
+        for k, r in self.d.runs[(mc, arm)].items():
+            if not _ok(r):
+                continue
+            if src == "run":
+                v = r.get(col)
+                vals = np.array([np.nan if v is None or v == "" else float(v)])
+            else:
+                ws = [w for w in self.d.win[(r["run_id"], mc)] if spec[2](w)]
+                vals = np.array([np.nan if w.get(col) is None else float(w[col]) for w in ws])
+            out[k] = vals
+        return out
+
+    def _metric_paired(self, mc, a, b, spec):
+        if spec[0] == "day":
+            return self.paired(mc, a, b, spec[1])
+        va, vb = self._unit_values(mc, a, spec), self._unit_values(mc, b, spec)
+        _, dropped = self._pair_fail(mc, a, b)
+        runs = {k: va[k] - vb[k] for k in va if k in vb and k not in dropped and len(va[k]) and np.all(np.isfinite(va[k] - vb[k]))}
+        return S.Paired.from_runs(runs), len(dropped)
+
+    def _metric_intervals(self, mc, a, b, spec):
+        p, n_drop = self._metric_paired(mc, a, b, spec)
+        if spec[0] == "day":                     # whole-run per-day metrics: the cell's own procedure set
+            procs = [n for n, _ in self.cfg["procedures"][mc]]
+        else:                                    # per-window or per-run scalars (descriptive): by draw count
+            procs = SALL_PROCS[len(self.cfg["draws"][MATRIX_CELL[mc]])]
+        rng = S.analysis_rng(f"S-ALL|{mc}|{a}-vs-{b}|{spec[1]}", self.entropy)
+        return S.intervals(p, rng, B=self.B, procs=procs, expected_draws=sorted(p.draws), dropped_pairs=n_drop)
+
+    def _point(self, mc, arm, spec):
+        if spec[0] == "day":
+            rr = [r for r in self.d.runs[(mc, arm)].values() if _ok(r)]
+            v = []
+            for r in rr:
+                dd = self.d.day[(r["run_id"], mc)]
+                if spec[1] == "cost":
+                    v.append(100 * sum(x["num"] for x in dd) / sum(x["den"] for x in dd))
+                else:
+                    v.append(sum(x[spec[1]] for x in dd) / (sum(x["kept"] for x in dd) / 1440.0))
+            return float(np.mean(v))
+        vals = [x for x in self._unit_values(mc, arm, spec).values() if len(x)]
+        return float(np.nanmean(np.concatenate(vals))) if vals else float("nan")
+
+    def s_all_column(self, mc: str, metric: str, extras: dict | None = None) -> dict:
+        """One column of Tab. S-ALL: {metric, direction, kind, point, marks, note}. Raises if the metric has no data."""
+        m = SALL_METRICS[metric]
         arms = self.d.arms(mc)
         nonref = [a for a in arms if a not in TB.REFERENCE_ARMS and a.split("_")[0] not in TB.REFERENCE_ARMS]
-        point = {}
-        for a in arms:
-            if a == "U1":
-                point[a] = 0.0
-                continue
-            point[a] = self.intervals(mc, a, "U1", metric)[0].estimate if metric == "cost" else \
-                self.intervals(mc, a, "B0", metric)[0].estimate if a != "B0" else 0.0
-        paired = {(a, b): self.intervals(mc, a, b, metric) for i, a in enumerate(nonref) for b in nonref[i + 1:]}
         ref = tuple(a for a in arms if a not in nonref)
-        return TB.best_marks(point, "lower", "ci", paired, reference=ref)
+        if m["kind"] in ("exact", "cpu"):
+            ex = (extras or {}).get(metric)
+            if ex is None:
+                raise ValueError(f"Tab. S-ALL {mc}: metric {metric} has no data (not in the run tables; pass it in extras)")
+            ex = ex.get(mc, ex.get("*")) if isinstance(ex, dict) and (mc in ex or "*" in ex) else ex
+            miss = [a for a in arms if a not in ex]
+            if miss:
+                raise ValueError(f"Tab. S-ALL {mc}: metric {metric} has no value for {miss}")
+            point = {a: float(ex[a]) for a in arms}
+            marks = TB.best_marks(point, m["direction"], m["kind"], reference=ref) if m["direction"] != "none" else {}
+            return dict(metric=metric, direction=m["direction"], kind=m["kind"], point=point, marks=marks, note=m["note"])
+        spec = m["source"](mc)
+        if spec is None:
+            return dict(metric=metric, direction=m["direction"], kind=m["kind"], point={}, marks={},
+                        note="not defined in this cell")
+        point = {a: self._point(mc, a, spec) for a in arms if a != "B_nc" or metric != "cost"}
+        if all(not np.isfinite(v) for v in point.values()):
+            raise ValueError(f"Tab. S-ALL {mc}: metric {metric} has no data")
+        marks = {}
+        if m["direction"] != "none":
+            paired = {(a, b): self._metric_intervals(mc, a, b, spec) for i, a in enumerate(nonref) for b in nonref[i + 1:]}
+            marks = TB.best_marks({a: point[a] for a in point}, m["direction"], "ci", paired, reference=ref)
+        return dict(metric=metric, direction=m["direction"], kind=m["kind"], point=point, marks=marks, note=m["note"])
+
+    def s_all_full(self, extras: dict | None = None, cells=None, metrics=None) -> dict:
+        """Tab. S-ALL for every cell and metric of FR_ruling_B23 §6.1: {metric cell: {metric: column}}."""
+        cells = cells or [c for c in MATRIX_CELL if any(m == c for m, _ in self.d.runs)]
+        return {mc: {k: self.s_all_column(mc, k, extras) for k in (metrics or SALL_METRICS)} for mc in cells}
+
+    def s_all(self, mc: str, metric: str = "cost") -> dict:
+        return self.s_all_column(mc, metric)["marks"]
+
+
+SALL_PROCS = {5: ("hier_boot", "draw_t"), 3: ("two_stage", "draw_t")}
+_WIN = ("33-ii", "33-ii-T5", "33-iii", "MV-mix:ii", "MV-mix:iii")
+
+
+def _src_cost(mc):
+    return ("day", "cost") if mc in WHOLE_RUN else ("win", "x", lambda w: w["kind"] != "mix_visit")
+
+
+def _src_viol(col):
+    return lambda mc: ("day", col) if mc in WHOLE_RUN else ("win", col, lambda w: w["kind"] != "mix_visit")
+
+
+SALL_METRICS = {
+    # FR_ruling_B23 §6.1 columns; direction 'lower' = lower is better; 'none' = reported, never marked
+    "cost": dict(direction="lower", kind="ci", note="P3 J_post (33-iii, MV-mix (iii)) / P4 J_exc, % J_nc", source=_src_cost),
+    "VM": dict(direction="lower", kind="ci", note="P1 violation-minutes per window (per day in whole-run cells)",
+               source=_src_viol("VM")),
+    "VI": dict(direction="lower", kind="ci", note="P2 violation integral per window (per day in whole-run cells)",
+               source=_src_viol("VI")),
+    "J_rev": dict(direction="lower", kind="ci", note="S1, repeat windows",
+                  source=lambda mc: ("win", "x", lambda w: w["kind"] != "mix_visit" and w.get("first") is False) if mc in _WIN else None),
+    "T_eps": dict(direction="lower", kind="ci", note="S2 revisit latency (min), censored at min(W, visit end); censored "
+                  "fraction in its own column",
+                  source=lambda mc: ("win", "T_eps", lambda w: w.get("first") is False) if mc in _WIN else None),
+    "T_eps_censored_fraction": dict(direction="none", kind="ci", note="S2 censoring, reported",
+                                    source=lambda mc: ("run", "T_eps_censored_fraction") if mc in _WIN else None),
+    "J_mix": dict(direction="lower", kind="ci", note="S3, 33-i mixture visits",
+                  source=lambda mc: ("run", "J_mix") if mc == "33-i" else None),
+    "J_ss": dict(direction="lower", kind="ci", note="S4 steady-state cost",
+                 source=lambda mc: ("run", "J_ss_run") if mc == "33-i" else
+                 (("win", "J_ss", lambda w: True) if mc in _WIN else None)),
+    "mult_adds": dict(direction="lower", kind="exact", note="P5 mult-adds per tick (budget)"),
+    "wall_median": dict(direction="lower", kind="cpu", note="P5 wall time per tick, production median, 10 % band"),
+    "wall_p99": dict(direction="none", kind="cpu", note="P5 wall time per tick, p99, reported"),
+    "memory_S": dict(direction="lower", kind="exact", note="memory S (budget)"),
+    "writes_U": dict(direction="lower", kind="exact", note="writes U (budget)"),
+    "tuning_cpu_h": dict(direction="lower", kind="cpu", note="tuning CPU-h, 10 % band"),
+    "offline_cpu_h": dict(direction="lower", kind="cpu", note="offline-initialisation CPU-h, 10 % band"),
+    "n_box": dict(direction="none", kind="ci", note="D5 box-change minutes, reported (withheld before the freeze)",
+                  source=lambda mc: ("run", "n_box")),
+    "D4_projection_active": dict(direction="none", kind="cpu", note="D4 fraction of ticks with the projection active"),
+    "D4_delta_out": dict(direction="none", kind="cpu", note="D4 truth distance delta_out (a property of the truth)"),
+}
+NOT_IN_RUN_TABLES = ("mult_adds", "wall_median", "wall_p99", "memory_S", "writes_U", "tuning_cpu_h", "offline_cpu_h",
+                     "D4_projection_active", "D4_delta_out")

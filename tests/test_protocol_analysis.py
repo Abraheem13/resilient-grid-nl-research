@@ -119,3 +119,52 @@ def test_abstract_counts_from_the_driver():
     an, out = run(SR.make(CFG, delta={("33-iii", "N3"): +1.0}, rng=np.random.default_rng(9)))
     r = out["abstract"]
     assert r["a"] + r["b"] + r["c"] == 6 and r["m1"] + r["m2"] + r["m3"] == 6 and r["c"] >= 1
+
+
+# --------------------------------------------------------------- 2026-12-24: tuning input; complete Tab. S-ALL
+def test_tuning_from_record_ranks_by_the_cells_own_family():
+    rec = SR.record(CFG, terms={("case33bw", "B5"): dict(m_ii=0.1), ("case33bw", "B4"): dict(m_iii=0.2, VM=99.0),
+                                ("case33bw", "B2"): dict(m_i=0.3),
+                                ("mvrural_x2", "B6"): dict(m_i=0.0, m_ii=2.0, m_iii=2.0),      # mean 1.33: not best
+                                ("mvrural_x2", "B1"): dict(m_i=0.6, m_ii=0.6, m_iii=0.6),      # mean 0.6: best
+                                ("case33bw", "N3"): dict(m_i=-5, m_ii=-5, m_iii=-5)})
+    tun = A.tuning_from_record(rec)
+    an = A.Analysis(SR.make(CFG), CFG, tun, SR.CEILINGS, entropy=S.STATS_ENTROPY, B=99)
+    assert an.comparator == {"33-ii": "B5", "33-iii": "B4", "33-i": "B2", "MV-mix": "B1"}     # no VM penalty (B4)
+    assert an.excess("MV-mix:background", "B1") == 0.6 and an.excess("33-ii", "B5") == 0.1
+    tun2 = A.tuning_from_record(SR.record(CFG, terms={("case33bw", "B5"): dict(m_ii=0.1)}, infeasible=("B5",)))
+    assert tun2["33-ii"]["B5"]["infeasible"]
+    an2 = A.Analysis(SR.make(CFG), CFG, tun2, SR.CEILINGS, entropy=S.STATS_ENTROPY, B=99)
+    assert an2.comparator["33-ii"] != "B5"                               # infeasible: excluded, not an error
+    bad = SR.record(CFG); del bad["case33bw"]["arms"]["B3"]["selection"]["terms"]["m_ii"]
+    with pytest.raises(ValueError, match="lacks"):
+        A.tuning_from_record(bad)
+    nob0 = SR.record(CFG); del nob0["case33bw"]["arms"]["B0"]
+    with pytest.raises(ValueError, match="no tuning score"):
+        A.Analysis(SR.make(CFG), CFG, A.tuning_from_record(nob0), SR.CEILINGS, entropy=S.STATS_ENTROPY, B=99)
+
+
+def _extras(arms):
+    v = {a: 100.0 + i for i, a in enumerate(sorted(arms))}
+    return {k: {"*": dict(v)} for k in A.NOT_IN_RUN_TABLES}
+
+
+def test_s_all_full_every_metric_every_cell():
+    data = SR.make(CFG, sec_delta={("33-ii", "B5"): -0.5}, rng=np.random.default_rng(11))
+    an = A.Analysis(data, CFG, SR.tuning(CFG), SR.CEILINGS, entropy=S.STATS_ENTROPY, B=99)
+    arms = {a for mc in A.MATRIX_CELL for a in data.arms(mc)}
+    with pytest.raises(ValueError, match="no data"):
+        an.s_all_column("33-ii", "mult_adds")                            # not in the run tables: must be passed
+    t = an.s_all_full(_extras(arms), cells=["33-ii", "33-i", "MV-mix:background"])
+    assert set(t["33-ii"]) == set(A.SALL_METRICS)
+    for m in ("J_rev", "T_eps", "J_ss"):
+        assert t["33-ii"][m]["marks"]["B5"] == "best", m
+        assert t["33-ii"][m]["marks"]["U1"] == "reference" and t["33-ii"][m]["direction"] == "lower"
+    assert t["33-ii"]["J_mix"]["note"] == "not defined in this cell" and t["33-i"]["J_mix"]["marks"]
+    assert t["33-i"]["J_rev"]["note"] == "not defined in this cell"
+    assert t["33-ii"]["n_box"]["marks"] == {} and t["33-ii"]["wall_p99"]["marks"] == {}       # reported, never marked
+    assert t["33-ii"]["mult_adds"]["marks"]["B0"] == "best"                                   # exact ranking
+    cpu = t["33-ii"]["wall_median"]["marks"]
+    assert sum(v.startswith("joint best") for v in cpu.values()) >= 2                        # 10 % band
+    assert [i.procedure for i in an._metric_intervals("MV-mix:background", "B2", "B4", ("day", "VI"))] == \
+        ["block7", "block28", "draw_t"]

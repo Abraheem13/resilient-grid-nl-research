@@ -506,3 +506,26 @@ How to read the table:
    - When [a] = 0, the first clause present carries "of 6 comparisons".
    - The droop sentence's [±x]/[±v] (4 cells, one number) is not filled.
 6. **Holm resolution needs B ≥ 999.** A bootstrap p cannot fall below 1/(B+1). Production uses B = 10,000.
+
+## 11. Analysis interfaces and D-028 §6 (prompt `2026-12-24_B0_score_day_table.md`, A5; `FR_ruling_B24_B25.md` §6.1, §6.2)
+
+**90 protocol tests pass.**
+
+| Item | Done | Test |
+|---|---|---|
+| 1. Tuning input | `analysis.tuning_from_record({feeder: A8 record})` applies the A6 §1.4 rule with no VM penalty. **Ranking:** m_ii for 33-ii, m_iii for 33-iii, m_i for 33-i, and the equal-weight mean of the three for MV-mix. **TOST excess:** each endpoint's own family mean (`EXCESS_TERM`): background → m_i, (ii) → m_ii, (iii) → m_iii, T5 → m_ii; read by `Analysis.excess(mc, comp)`. **Infeasible arms:** kept with J = +∞ and excluded from the choice; this raises an error only if every arm of C⁻ is infeasible. **Errors:** an arm of C⁻ missing from the record (e.g. B0) raises "no tuning score", and so does a winner without m_i/m_ii/m_iii. **Record layouts accepted:** `selection.terms`, `winner_terms`, or `terms` (for untuned B0). A8 should use one of these. | `test_tuning_from_record_ranks_by_the_cells_own_family` (VM penalty ignored; MV-mix equal weights; infeasible excluded; missing B0 raises) |
+| 2. Tab. S-ALL | `Analysis.s_all_full(extras)` and `s_all_column` cover every FR §6.1 metric (`SALL_METRICS`): cost (P3/P4), VM (P1), VI (P2), J_rev (S1), T_ε (S2), its censored fraction, J_mix (S3), J_ss (S4), mult-adds, wall median and p99 (P5), memory S, writes U, tuning CPU-h, offline CPU-h, n_box (D5), and D4 (projection activity, δ_out). Each column carries its direction, a reference block and marks (rule §6.1). A metric without data raises. A metric not defined in a cell prints "not defined in this cell". | `test_s_all_full_every_metric_every_cell` |
+| 3. Droop clause (D-028 §6.1) | `outcomes.droop_clause(F4)`. **[x1]–[x2]:** min and max of the six signed B0 − B1 cost points. **[v] / [r]:** VM falls / rises that are significant after Holm F4. If v = 0 the clause reads "fell in none"; if r = 0, ", rose in [r]" is deleted. `abstract_counts(..., f4=...)` fills it, and the driver passes F4. | `test_abstract_vm_only_losses_and_droop_clause` |
+| 4. [c′] (D-028 §6.2) | `c_vm` counts L slots where cost harm is not shown under every procedure. **[x]:** uses cost-harm losses only. **Wording:** "(x %; c′ via violation-minutes)"; "(via violation-minutes)" if c′ = c. | same, and `test_abstract_partitions_sum_to_six_and_d_overlaps` |
+
+**Metrics that A8's tables do not carry** (`analysis.NOT_IN_RUN_TABLES`; these must be passed as `extras` per arm, or the column raises):
+- mult-adds per tick;
+- wall time per tick, median and p99;
+- memory S and writes U;
+- tuning CPU-h and offline-initialisation CPU-h;
+- D4 projection-active fraction and δ_out.
+
+**Readings to confirm (FR):**
+- **Descriptive S-ALL CIs for per-window or per-run secondaries** use hier_boot + draw_t in 5-draw cells and two_stage + draw_t in 3-draw cells. Per-day metrics of whole-run cells use the cell's block set.
+- **Draws without data** for a secondary metric are dropped for that column; for example, J_rev needs repeat windows.
+- **Reported, never marked:** p99 wall time, T_ε censored fraction, n_box and D4, because no direction is given for them.

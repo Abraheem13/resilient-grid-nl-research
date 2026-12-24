@@ -37,13 +37,13 @@ def _arm_cols(a):
 
 
 def make(cfg, *, excess=0.2, delta=None, vm_delta=None, draw_sd=0.02, seed_sd=0.02, noise=0.05, vm_noise=0.3,
-         fail=None, drop=None, rng=None) -> A.Data:
+         fail=None, drop=None, rng=None, sec_delta=None) -> A.Data:
     """Per-window excess x = excess (all non-oracle arms) + delta[(mc, arm)] + arm x draw effect (draw_sd) +
     run effect (seed_sd, shared by the run's windows) + window noise; U1 x = 0. VM per window (window cells) or per
     day (whole-run cells) = 0.5 + vm_delta[(mc, arm)] + noise. fail: {(mc, arm): [(draw, seed, status)]};
     drop: {(mc, arm): [(draw, seed)]} rows removed from the tables."""
     rng = rng or np.random.default_rng(0); delta = delta or {}; vm_delta = vm_delta or {}
-    fail = fail or {}; drop = drop or {}
+    fail = fail or {}; drop = drop or {}; sec_delta = sec_delta or {}
     runs, wins, days = [], [], []
     for mc, arms in arms_of(cfg).items():
         cell = A.MATRIX_CELL[mc]
@@ -55,9 +55,15 @@ def make(cfg, *, excess=0.2, delta=None, vm_delta=None, draw_sd=0.02, seed_sd=0.
                     continue
                 rid = f"{mc}|{a}|{d}|{s}"; arm, var = _arm_cols(a)
                 st = fl.get((d, s), "OK")
-                runs.append(dict(run_id=rid, metric_cell=mc, cell=cell, arm=arm, variant=var, draw=d, seed=s, status=st))
+                row = dict(run_id=rid, metric_cell=mc, cell=cell, arm=arm, variant=var, draw=d, seed=s, status=st)
+                runs.append(row)
                 if st != "OK":
                     continue
+                sec = 1.0 + sec_delta.get((mc, a), 0.0)                  # secondary metrics: arm effect + noise
+                row.update(n_box=int(rng.integers(0, 5)), J_rev=sec + rng.normal(0, 0.05),
+                           T_eps_censored_fraction=float(rng.uniform(0, 0.2)))
+                if mc == "33-i":
+                    row.update(J_mix=sec + rng.normal(0, 0.05), J_ss_run=sec + rng.normal(0, 0.05))
                 base = 0.0 if a == "U1" else excess + delta.get((mc, a), 0.0) + de[d] + rng.normal(0, seed_sd)
                 vmb = 0.5 + vm_delta.get((mc, a), 0.0)
                 if mc in N_DAYS:
@@ -72,7 +78,10 @@ def make(cfg, *, excess=0.2, delta=None, vm_delta=None, draw_sd=0.02, seed_sd=0.
                     x = np.zeros(N_WIN) if a == "U1" else base + rng.normal(0, noise, N_WIN)
                     vm = vmb + rng.normal(0, vm_noise, N_WIN)
                     for w in range(N_WIN):
-                        wins.append(dict(run_id=rid, metric_cell=mc, w=w, kind="switch", x=x[w], VM=vm[w], VI=0.01 * vm[w]))
+                        first = w < N_WIN // 2
+                        wins.append(dict(run_id=rid, metric_cell=mc, w=w, kind="switch", x=x[w] - (0 if first else 1 - sec),
+                                         VM=vm[w], VI=0.01 * vm[w], first=first,
+                                         T_eps=None if first else 30 * sec + rng.normal(0, 2.0), J_ss=sec + rng.normal(0, 0.05)))
     return A.Data(runs, wins, days)
 
 
@@ -88,4 +97,24 @@ def tuning(cfg, first=None, scores=None) -> dict:
             for a, j in scores[cell].items():
                 sc[a] = dict(J=j, excess=0.2)
         out[cell] = sc
+    return out
+
+
+def record(cfg, terms=None, infeasible=()) -> dict:
+    """Synthetic A8 tuning records {feeder: record}: every arm of every C- (and N3, B7) with winner terms."""
+    terms = terms or {}
+    arms = sorted({a for v in cfg["comparator_set"].values() for a in v} | {"N3", "B7"})
+    out = {}
+    for feeder in ("case33bw", "mvrural_x2"):
+        rec = {}
+        for i, a in enumerate(arms):
+            t = dict(m_i=1.0 + 0.01 * i, m_ii=1.0 + 0.01 * i, m_iii=1.0 + 0.01 * i, VM=0.0)
+            t.update(terms.get((feeder, a), {}))
+            if a in infeasible:
+                rec[a] = dict(selection=dict(status="no_feasible_configuration"))
+            elif a == "B0":
+                rec[a] = dict(terms=t)                                   # untuned: one run per draw, no selection
+            else:
+                rec[a] = dict(selection=dict(status="OK", winner=0, terms=t))
+        out[feeder] = dict(arms=rec)
     return out

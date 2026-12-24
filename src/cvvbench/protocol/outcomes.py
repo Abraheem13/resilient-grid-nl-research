@@ -527,7 +527,26 @@ def _rng(v):
     return f"{v[0]:.2f}" if len(v) == 1 or round(v[0], 2) == round(v[-1], 2) else f"{v[0]:.2f}–{v[-1]:.2f}"
 
 
-def abstract_counts(f2: list, audits: dict | None = None) -> dict:
+def droop_clause(f4: list) -> dict:
+    """D-028 §6.1: the six F4 B0 - B1 slots. [x1]-[x2] = min and max of the six signed cost point estimates (% of
+    the no-control cost, each on its slot's endpoint); [v] / [r] = slots with a significant VM fall / rise after
+    Holm F4 (code W / L). Requires apply_family(..., 'F4') first."""
+    ts = [t for t in f4 if isinstance(t, dict) and t.get("arm") == "B0" and t.get("vs") == "B1"]
+    cost = [t for t in ts if t["metric"] == "cost"]; vm = [t for t in ts if t["metric"] == "VM"]
+    if len(cost) != N_SLOTS or len(vm) != N_SLOTS:
+        raise ValueError(f"F4 needs {N_SLOTS} B0 - B1 cost and VM slots, got {len(cost)} and {len(vm)}")
+    if any("holm_pass" not in t for t in cost + vm):
+        raise ValueError("apply Holm F4 first")
+    est = sorted(round(float(t["ivs"][0].estimate), 2) + 0.0 for t in cost)
+    x1, x2 = est[0], est[-1]
+    v = sum(t["code"] == "W" for t in vm); r = sum(t["code"] == "L" for t in vm)
+    rng = f"{x1:+.2f}" if x1 == x2 else f"{x1:+.2f}–{x2:+.2f}"          # template "[x1]–[x2] %"
+    txt = (f"the nominal-model controller changed cost {rng} %; violation-minutes fell in {v if v else 'none'}"
+           + (f", rose in {r}" if r else "") + ".")
+    return dict(x1=x1, x2=x2, v=v, r=r, clause=txt)
+
+
+def abstract_counts(f2: list, audits: dict | None = None, f4: list | None = None) -> dict:
     """Counts [a] [b] [c] [k] [d] [f] [m1] [m2] [m3] (+ [x], [y]) from Holm-F2 output (`apply_family(..., 'F2')`),
     and the two filled abstract clauses (FR_ruling_B24_B25 §1, §5). audits: {metric cell: 'passed' | 'failed' |
     'not run'} for the [d] comparisons (D-019 audit (a)-(d)); a missing entry reads 'not run'."""
@@ -543,7 +562,10 @@ def abstract_counts(f2: list, audits: dict | None = None) -> dict:
     au = {c.cell: audits.get(c.cell, "not run") for c in D}
     f = sum(v == "failed" for v in au.values())
     m = {x: sum(vm_class(t) == x for t in vms) for x in ("m1", "m2", "m3")}
-    x = [c.cost[0].estimate for c in cs if cls[c.cell] == "c"]
+    L = [c for c in cs if cls[c.cell] == "c"]
+    vm_only = [c for c in L if not all(iv.ci95[0] > 0 for iv in c.cost)]   # D-028 §6.2: cost harm not shown
+    cp = len(vm_only)
+    x = [c.cost[0].estimate for c in L if c not in vm_only]               # [x]: cost-harm losses only
     y = [-c.cost[0].estimate for c in D]
     assert n["a"] + n["b"] + n["c"] == N_SLOTS and sum(m.values()) == N_SLOTS
     # ---- clauses (§1.1 items 3, 5: zero-count clauses deleted; 'in all 6' when one outcome covers every slot)
@@ -556,8 +578,10 @@ def abstract_counts(f2: list, audits: dict | None = None) -> dict:
         parts.append(f"inconclusive in {'all ' + str(N_SLOTS) + ' comparisons' if n['b'] == N_SLOTS else n['b']}"
                      + (f" of {N_SLOTS} comparisons" if not parts and n["b"] < N_SLOTS else ""))
     if n["c"]:
+        paren = ("(via violation-minutes)" if cp == n["c"] else
+                 f"({_rng(x)} %" + (f"; {cp} via violation-minutes)" if cp else ")"))
         parts.append(f"worse in {'all ' + str(N_SLOTS) + ' comparisons' if n['c'] == N_SLOTS else n['c']}"
-                     + (f" of {N_SLOTS} comparisons" if not parts and n["c"] < N_SLOTS else "") + f" ({_rng(x)} %)")
+                     + (f" of {N_SLOTS} comparisons" if not parts and n["c"] < N_SLOTS else "") + f" {paren}")
     cost_txt = ", ".join(parts)
     if D:
         if f:
@@ -580,9 +604,13 @@ def abstract_counts(f2: list, audits: dict | None = None) -> dict:
             vp.append(f"higher in {'all ' + str(N_SLOTS) if m['m3'] == N_SLOTS else m['m3']}"
                       + (f" of {N_SLOTS}" if not vp and m["m3"] < N_SLOTS else ""))
         vm_txt = "Violation-minutes were " + ", ".join(vp) + "."
-    return dict(n=N_SLOTS, a=n["a"], b=n["b"], c=n["c"], k=k, d=len(D), f=f, m1=m["m1"], m2=m["m2"], m3=m["m3"],
-                x=x, y=y, classes=cls, d_cells=[c.cell for c in D], audits=au,
-                cost_clause=f"our nested-learning estimator was {cost_txt}.", vm_clause=vm_txt)
+    out = dict(n=N_SLOTS, a=n["a"], b=n["b"], c=n["c"], c_vm=cp, k=k, d=len(D), f=f, m1=m["m1"], m2=m["m2"],
+               m3=m["m3"], x=x, y=y, classes=cls, d_cells=[c.cell for c in D], audits=au,
+               cost_clause=f"our nested-learning estimator was {cost_txt}.", vm_clause=vm_txt)
+    if f4 is not None:
+        dc = droop_clause(f4)
+        out.update(x1=dc["x1"], x2=dc["x2"], v=dc["v"], r=dc["r"], droop_clause=dc["clause"])
+    return out
 
 
 OFO_DROOP = "certified OFO outperformed tuned droop"
