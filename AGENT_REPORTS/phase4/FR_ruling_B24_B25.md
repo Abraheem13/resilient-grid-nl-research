@@ -324,7 +324,7 @@ Template (amended by §5, §6, §8, §9 and §9.4), with every clause present. I
 ### 8.7 N-12: long-form template, confirmatory and droop sentences (ruled text)
 **Confirmatory sentences** (replace the long form's sentence from "In the confirmatory tests" to "[mechanism ablation result]"):
 
-> "In the confirmatory tests (12 pre-specified tests, Holm-adjusted), across [N] closed-loop years, versus the best tuned non-oracle method, adaptive estimators and droop included, our nested-learning estimator was non-inferior at 0.25 % of the no-control cost in [a] of 6 comparisons ([k] statistically worse, within the margin), inconclusive in [b] ([f] through run failures), and worse in [c] ([x] % of the no-control cost; [c'] through violation-minutes alone). Violation-minutes were non-inferior in [m1] of 6, inconclusive in [m2] and higher in [m3]. Outside the confirmatory tests, [d] [was/were] unexpectedly better than predicted ([y] % of the no-control cost, unadjusted 90 % CI [l–u]; exploratory; audit [passed / failed / not run]). In the mechanism ablation (4 pre-specified tests, Holm-adjusted, not confirmatory), [g] of 4 differences were significant."
+> "In the confirmatory tests (12 pre-specified tests, Holm-adjusted), across [N] closed-loop years, versus the best tuned non-oracle method, adaptive estimators and droop included, our nested-learning estimator was non-inferior at 0.25 % of the no-control cost in [a] of 6 comparisons ([k] statistically worse, within the margin), inconclusive in [b] ([f] through run failures), worse in [c] ([x] % of the no-control cost; [c'] through violation-minutes alone), and without a feasible configuration in tuning in [e]. Violation-minutes were non-inferior in [m1] of [n_m], inconclusive in [m2] and higher in [m3]. Outside the confirmatory tests, [d] [was/were] unexpectedly better than predicted ([y] % of the no-control cost, unadjusted 90 % CI [l–u]; exploratory; audit [passed / failed / not run]). In the mechanism ablation (4 pre-specified tests, Holm-adjusted, not confirmatory), [g] of 4 differences were significant."
 
 - **Fill rules:** the same as the abstract (§5, §6, §8.1–§8.6). Zero-count clauses are deleted, and "of 6" applies when d > 0.
 - **[g]:** the number of F3 tests whose p < 0.05 after Holm.
@@ -493,3 +493,11 @@ Both wordings are prepared now. **Default, used unless a public time stamp exist
 - No fallback cut exists any more: every fill fits within 200.
 
 **Favours:** neither side. The label is kept, which is the stricter reading of the plan.
+
+### 9.5 The long form carries [e] (A1 question; ruled 20:57 UTC)
+- **Agreed.** The §8.7 confirmatory paragraph is edited in place. It now reads "…, worse in [c] (…), and without a feasible configuration in tuning in [e]", and the violation-minutes are counted "of [n_m]".
+- **The §9.1 rules apply unchanged:**
+  - [a] + [b] + [c] + [e] = 6, and n_m = 6 − e;
+  - the [e] clause is deleted if e = 0;
+  - "of 6" or "of [n_m]" is used when d > 0.
+- **Favours:** the null. Our method's tuning failure is shown in the long form as well.
