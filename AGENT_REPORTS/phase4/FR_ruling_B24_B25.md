@@ -8,9 +8,9 @@
 - **Supersedes:** the abstract in FR_ruling_outcome_rules.md §9 (D-024). All other parts of D-024 stand.
 
 ## 1. B-24 — ruled abstract template
-Template (amended by §5, §6, §8 and §9), with every clause present. Its count is **200 words by `wc -w`**: a placeholder counts as 1 word, and so does the number that replaces it.
+Template (amended by §5, §6, §8, §9 and §9.4), with every clause present. Its count is **199 words by `wc -w`** (200 with the failed-audit form): a placeholder counts as 1 word, and so does the number that replaces it.
 
-> We benchmark adaptive sensitivity estimators feeding one fixed online-feedback-optimisation Volt/VAR controller, stability-certified on a sampled operating envelope, in PV-rich distribution networks. None of 15 feeder–regime cells passed both gates for adaptive estimation: identifiability and pre-specified value. Where topology changes were identifiable (33-bus), perfect sensitivity knowledge is worth on average 0.18–0.35 % of the no-control cost by weighting (95 % CIs 0.03–0.48; t-interval 0.58, marginal; controller-dependent), mostly in one post-hoc configuration (0.52 %, exploratory); where value is larger (MV feeder after faults, 0.37 %), changes are unidentifiable. Versus the best tuned non-oracle alternative (adaptive, droop included), our nested-learning estimator was non-inferior at 0.25 % of the no-control cost in [a] of 6 comparisons ([k] statistically worse), inconclusive in [b] ([f] with run failures), worse in [c] ([x] %; [c'] via violation-minutes), infeasible in [e]; [d] were unexpectedly better ([y] %; exploratory, audited). Violation-minutes: non-inferior in [m1] of [n_m], inconclusive in [m2], higher in [m3]. Where perfect knowledge is worth under 0.25 %, any estimator between baseline and oracle passes; the null rests on the value gate. Versus tuned local-voltage droop (not designed for this cost), the nominal-model controller changed cost [x1]–[x2] %; violation-minutes fell in [v] of [n_d], rose in [r].
+> We benchmark adaptive sensitivity estimators feeding one fixed online-feedback-optimisation Volt/VAR controller, stability-certified on a sampled operating envelope, in PV-rich feeders. None of 15 feeder–regime cells passed both gates for adaptive estimation: identifiability and pre-specified value. Where topology changes were identifiable (33-bus), perfect sensitivity knowledge is worth on average 0.18–0.35 % of the no-control cost by weighting (95 % CIs within 0.03–0.48; t-interval 0.58, marginal; controller-dependent), mostly in one post-hoc configuration (0.52 %, exploratory); where value is larger (post-fault MV feeder, 0.37 %), changes are unidentifiable. Versus the best tuned non-oracle alternative (adaptive, droop included), our nested-learning estimator was non-inferior at 0.25 % of the no-control cost in [a] of 6 comparisons ([k] statistically worse), inconclusive in [b] ([f] with run failures), worse in [c] ([x] %; [c'] via violation-minutes), infeasible in [e]; [d] were unexpectedly better ([y] %; exploratory, audited). Violation-minutes: non-inferior in [m1] of [n_m], inconclusive in [m2], higher in [m3]. Where perfect knowledge is worth under 0.25 %, any estimator between baseline and oracle passes; the null rests on the value gate. Versus tuned local-voltage droop (not designed for this cost), the nominal-model controller changed cost [x1]–[x2] %; violation-minutes fell in [v] of [n_d], rose in [r].
 
 ### 1.1 Fill rules (amended by §5, §6, §8 and §9; where they conflict, the later section wins). Nothing may be added, so nothing is invented after the results.
 1. **Who and what is compared**
@@ -472,3 +472,24 @@ Both wordings are prepared now. **Default, used unless a public time stamp exist
    - That form is 2 words longer, and it is the only fill that can pass 200 words. In that case the §1.1 item 5 cut ("on average" deleted) applies.
    - The first Results sentence must therefore always carry the D-019 marginal-average wording. That is now mandatory, not conditional.
    - **Favours:** the null. A failed audit is printed in the abstract.
+
+### 9.4 Word cuts revisited (coordinator's objection; ruled 20:53 UTC)
+**Agreed:**
+- **"within" returns:** "95 % CIs within 0.03–0.48". This is the envelope of the weighting CIs, not one interval.
+- **"on average" is never cut.** The §1.1 item 5 fallback cut and the §9.3 item 8 fallback are **deleted**. The D-019 marginal-average wording in Results stays mandatory regardless.
+- **"in PV-rich feeders"** replaces "in PV-rich distribution networks". The title and keyword slot 10 still carry "PV-rich distribution networks" (KR-1), so nothing is lost.
+
+**Not agreed: "non-inferior at a 0.25 % margin".**
+- The plan fixes the label for all prose, **the abstract named**: §A10.2 item 3 margin wording; item 10 (1); the banned/required list. The label is "non-inferiority at 0.25 % of the no-control cost".
+- A reader who skims the abstract must see the basis at the claim itself. "A 0.25 % margin" invites reading it as 0.25 % of the controlled cost or of the gap.
+- **Replacements used instead:**
+  - "(post-fault MV feeder, 0.37 %)" for "(MV feeder after faults, 0.37 %)". The same meaning, −1 word, and the KR-1 grep is clean.
+  - Failed-audit form "([y] %; exploratory; [f_a] audit-failed)": +1 word instead of +2.
+
+**Count, checked by `wc -w`:**
+- all clauses: 199;
+- with the failed-audit form: 200;
+- banned-word grep: no hit.
+- No fallback cut exists any more: every fill fits within 200.
+
+**Favours:** neither side. The label is kept, which is the stricter reading of the plan.
