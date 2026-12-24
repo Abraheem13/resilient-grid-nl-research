@@ -152,8 +152,8 @@ def test_methods_config_has_b1_from_droop_ranges():
 
 
 def test_widened_box_and_curve_centre_band():
-    """A3 widening: d_s up to 0.18, d_c in +-0.05; the adapted centre V_c = L + d_c never leaves 0.95..1.05."""
-    assert droop.D_S_MAX == 0.18 and droop.RANGES["d_c"][:2] == (-0.05, 0.05) and droop.RANGES["w_s"][:2] == (0.01, 0.18)
+    """A3 widening: d_s up to 0.18; centre absolute 0.95..1.05 (D-028); the adapted centre V_c = L + d_c never leaves it."""
+    assert droop.D_S_MAX == 0.18 and droop.RANGES["d_c"][:2] == (0.95, 1.05) and droop.RANGES["w_s"][:2] == (0.01, 0.18)
     droop.DroopParams(d_db=0.0, d_s=0.18, gamma_r=0.5, v_ref=1.0, d_c=-0.05)            # edges admitted
     m = 3; X = _plant(m)
     for d_c, w in ((0.05, 1.12), (-0.05, 0.88), (0.05, 0.88), (-0.05, 1.12)):
@@ -195,7 +195,12 @@ def test_screen_on_wider_box_scalar_jury():
 def test_curve_centre_band_is_absolute(v_ref):
     """The curve centre stays in 0.95..1.05 p.u. ABSOLUTE on both feeders (MV-rural v_ref = 1.025)."""
     lo, hi = droop.d_c_interval(v_ref)
-    assert (lo, hi) == ((-0.05, 0.05) if v_ref == 1.0 else (-0.05, pytest.approx(0.025)))
+    assert (lo, hi) == (pytest.approx(0.95 - v_ref), pytest.approx(1.05 - v_ref))          # absolute band ALONE
+    if v_ref == 1.025:
+        assert lo == pytest.approx(-0.075)                                                 # no +-0.05 offset limit
+        hp = droop.hp_from_unit(np.array([0.5, 0.5, 0.5, 0.0, 0.5]), v_ref=v_ref)
+        assert v_ref + hp["d_c"] == pytest.approx(0.95)                                    # MV centre reaches 0.95
+        droop.DroopParams(d_db=0.0, d_s=0.05, gamma_r=0.5, v_ref=v_ref, d_c=-0.075)       # admitted
     assert droop.hp_from_unit(np.array([0.5, 0.5, 0.5, 1 - 1e-12, 0.5]), v_ref=v_ref)["d_c"] <= hi + 1e-12
     if v_ref == 1.025:
         with pytest.raises(ValueError):

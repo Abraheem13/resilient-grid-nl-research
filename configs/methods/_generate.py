@@ -19,13 +19,14 @@ out = {"_note": "GENERATED from cvvbench.estimators (hyperparameter_space) and c
        "sampling": {"method": "scrambled Sobol, scramble seed fixed per arm", "log": "log-uniform on [low, high]",
                     "lin": "uniform on [low, high]", "choice": "equal-width bins of the unit interval",
                     "zero_or_log": "u < 1/4 -> 0, else log-uniform on [low, high] over u in [1/4, 1) (R-25)",
-                    "inf_or_log": "u < 1/4 -> inf, else log-uniform on [low, high] over u in [1/4, 1) (R-25)"},
+                    "inf_or_log": "u < 1/4 -> inf, else log-uniform on [low, high] over u in [1/4, 1) (R-25)",
+                    "lin_abs_centre": "B1 d_c: v_ref + d_c uniform on [low, high] p.u. absolute (D-028 §4.3)"},
        "trial_rule": "max(32, 2^ceil(log2(8 d))) (D-019 item 5)", "feeders": B.KNOBS, "fixed": FIXED, "arms": {}}
 # B1 droop has no estimator class: its space lives in control/droop.py RANGES (D-026; one place, A3 may widen it)
 out["arms"]["B1"] = {"class": "cvvbench.control.droop.Droop", "access": "Access.NONE", "tuned_dims": B.TUNED_DIMS["B1"],
                      "trials": B.trials(B.TUNED_DIMS["B1"]),
                      "ranges": {k: list(v) for k, v in droop.hyperparameter_space().items()},
-                     "map": "control.droop.hp_from_unit(u, v_ref=feeder v_ref): w_s on [w_lo, min(w_hi, d_s_max - d_db)], d_c on [max(lo, 0.95 - v_ref), min(hi, 1.05 - v_ref)]",
+                     "map": "control.droop.hp_from_unit(u, v_ref=feeder v_ref): w_s on [w_lo, min(w_hi, d_s_max - d_db)], d_c on [0.95 - v_ref, 1.05 - v_ref]",
                      "d_s_max": droop.D_S_MAX, "v_c_abs": list(droop.V_C_ABS)}
 for aid, cls in sorted(ARMS.items()):
     sp = {k: list(v) for k, v in cls.hyperparameter_space().items()}

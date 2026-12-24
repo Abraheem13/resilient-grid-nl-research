@@ -1,0 +1,2 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+mvrural_x2 v_ref=1.025: first 64 candidates: old screen pass 64, D-028 screen pass 64 (rejected 0), stable at every vertex 64; Sobol points drawn to reach 64 admissible: 64 (admissible 64, cap 256)

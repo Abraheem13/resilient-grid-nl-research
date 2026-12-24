@@ -1,0 +1,2 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+case33bw v_ref=1.0: first 64 candidates: old screen pass 61, D-028 screen pass 58 (rejected 6), stable at every vertex 61; Sobol points drawn to reach 64 admissible: 70 (admissible 64, cap 256)

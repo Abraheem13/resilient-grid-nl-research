@@ -55,3 +55,4 @@ Required for MDPI AI-use disclosure (A2 Gate 1 condition S3; I-003). Every AI-ge
 | 2026-12-23 | FR; A8 | Close the gaps in D-028 (full prompts: _prompts/2026-12-23_FR_D028_gaps.md) | FR_ruling_B24_B25.md (amended); runner/tuning.py, scripts/freeze.py (pending) | Gaps found by orchestrator |
 | 2026-12-23 | A1; A5; A8 | Apply D-028 (full prompts: _prompts/2026-12-23_A1_v29.md) | plan v2.9; abstract counts; tuning failures (pending) | Abstract recounted by orchestrator |
 | 2026-12-24 | A8; A5; A6; FR; A1 | Close the analysis interfaces (full prompts: _prompts/2026-12-24_B0_score_day_table.md) | runner/, protocol/, droop.py, FR ruling, plan (pending) | B0 gap found by orchestrator |
+| 2026-12-24 | A5; A8 | Zero variance and empty metrics (full prompt: _prompts/2026-12-24_zero_variance.md) | protocol/, tests (pending) | Reproduced by orchestrator |

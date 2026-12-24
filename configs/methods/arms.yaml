@@ -7,6 +7,7 @@ sampling:
   choice: equal-width bins of the unit interval
   zero_or_log: u < 1/4 -> 0, else log-uniform on [low, high] over u in [1/4, 1) (R-25)
   inf_or_log: u < 1/4 -> inf, else log-uniform on [low, high] over u in [1/4, 1) (R-25)
+  lin_abs_centre: "B1 d_c: v_ref + d_c uniform on [low, high] p.u. absolute (D-028 \xA74.3)"
 trial_rule: max(32, 2^ceil(log2(8 d))) (D-019 item 5)
 feeders:
   case33bw:
@@ -98,17 +99,14 @@ arms:
       - 1.0
       - log
       d_c:
-      - -0.05
-      - 0.05
-      - lin
       - 0.95
       - 1.05
+      - lin_abs_centre
       T_v_s:
       - inf_or_log
       - 300.0
       - 5000.0
-    map: 'control.droop.hp_from_unit(u, v_ref=feeder v_ref): w_s on [w_lo, min(w_hi, d_s_max - d_db)], d_c on [max(lo, 0.95 - v_ref), min(hi,
-      1.05 - v_ref)]'
+    map: 'control.droop.hp_from_unit(u, v_ref=feeder v_ref): w_s on [w_lo, min(w_hi, d_s_max - d_db)], d_c on [0.95 - v_ref, 1.05 - v_ref]'
     d_s_max: 0.18
     v_c_abs:
     - 0.95

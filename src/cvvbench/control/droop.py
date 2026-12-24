@@ -11,7 +11,8 @@
 At d_c = 0 and T_v = inf the trajectory is bit-for-bit the pre-D-026 droop (test_droop_d026_reduces_bitwise).
 Ranges: RANGES below is the ONE place they live (A3 may widen them, D-026); D_S_MAX and V_C_ABS are taken from it.
 Ranges: A3_1547_ranges.md (secondary sources transcribing IEEE 1547-2018 Table 8; the standard itself not read):
-d_s <= 0.18 and d_c in +-0.05 widened by the D-026 rule; d_db, T_v, gamma_r unchanged.
+d_s <= 0.18 widened by the D-026 rule; curve centre v_ref + d_c in 0.95..1.05 ABSOLUTE alone (D-028 §4.3: no
+offset limit, so MV-rural with v_ref = 1.025 gets d_c in [-0.075, 0.025]); d_db, T_v, gamma_r unchanged.
 Untuned reference: 0.92/0.98/1.02/1.08, gamma_r = 0.5 (A7), i.e. d_db = 0.02, d_s = 0.08, d_c = 0, T_v = inf.
 """
 from __future__ import annotations
@@ -26,11 +27,11 @@ RANGES = {
     "d_db": (0.0, 0.03, "lin"),               # dead-band half-width (p.u.)
     "w_s": (0.01, 0.18, "lin"),               # d_s - d_db (p.u.); d_s <= D_S_MAX enforced by the conditional map (A3)
     "gamma_r": (0.05, 1.0, "log"),            # lag rate per minute
-    "d_c": (-0.05, 0.05, "lin", 0.95, 1.05),  # curve-centre offset (p.u.), lin; v_ref + d_c in [0.95, 1.05] ABSOLUTE (A3)
+    "d_c": (0.95, 1.05, "lin_abs_centre"),    # curve centre v_ref + d_c uniform on [0.95, 1.05] p.u. ABSOLUTE (D-028)
     "T_v_s": ("inf_or_log", 300.0, 5000.0),   # V_ref adaptation time constant (s); u < 1/4 -> inf (R-25)
 }
 D_S_MAX = 0.18                                # IEEE 1547 sigma <= 0.18 (A3; replaces D-026's 0.10 by the widening rule)
-V_C_ABS = tuple(RANGES["d_c"][3:5])          # absolute curve-centre band (p.u.), both feeders
+V_C_ABS = tuple(RANGES["d_c"][:2])           # absolute curve-centre band (p.u.), both feeders
 DT_S = 60.0                                   # one tick = 1 min
 assert RANGES["w_s"][0] <= D_S_MAX - RANGES["d_db"][1], "ranges leave no admissible d_s"
 
@@ -40,9 +41,8 @@ def hyperparameter_space() -> dict:
 
 
 def d_c_interval(v_ref: float) -> tuple:
-    """Admissible d_c for a feeder: RANGES offset limits intersected with V_C_ABS - v_ref."""
-    lo, hi = RANGES["d_c"][:2]
-    return max(lo, V_C_ABS[0] - v_ref), min(hi, V_C_ABS[1] - v_ref)
+    """Admissible d_c for a feeder: the absolute band alone, V_C_ABS - v_ref (D-028 §4.3)."""
+    return V_C_ABS[0] - v_ref, V_C_ABS[1] - v_ref
 
 
 def hp_from_unit(u, *, v_ref: float) -> dict:
@@ -72,10 +72,8 @@ class DroopParams:
     T_v_s: float = math.inf
 
     def __post_init__(self):
-        lo_c, hi_c = RANGES["d_c"][:2]
         _, lo_t, hi_t = RANGES["T_v_s"]
         ok = (0 <= self.d_db < self.d_s <= D_S_MAX + 1e-15 and 0 < self.gamma_r <= 1
-              and lo_c - 1e-15 <= self.d_c <= hi_c + 1e-15
               and V_C_ABS[0] - 1e-12 <= self.v_ref + self.d_c <= V_C_ABS[1] + 1e-12
               and (math.isinf(self.T_v_s) or lo_t * (1 - 1e-12) <= self.T_v_s <= hi_t * (1 + 1e-12)))
         if not ok:
@@ -167,7 +165,7 @@ C_GRID = np.geomspace(1e-3, 1e3, 61)
 
 
 def admissible_adaptive(vertices: np.ndarray, qmax: np.ndarray, P: DroopParams, patterns: bool = True,
-                        c_grid: np.ndarray = C_GRID):
+                        c_grid: np.ndarray = C_GRID, chunk: int = 2048):
     """D-026 screen for T_v < inf: there is ONE scale c > 0 (from a fixed grid) with
     max_v ||D_c A_v D_c^-1||_2 < 1, D_c = diag(I_m, c I_m). This is a contraction of (q_c, L) in a fixed weighted norm
     uniformly over the hull (time-varying X allowed); the curve saturation, the q clip and the L clip are
@@ -179,7 +177,8 @@ def admissible_adaptive(vertices: np.ndarray, qmax: np.ndarray, P: DroopParams, 
     As = np.array([augmented(Xv, ks, g, a) for ks in _slope_sets(k, patterns) for Xv in vertices])
     for c in c_grid:
         d = np.r_[np.ones(m), np.full(m, c)]
-        Ad = As * d[None, :, None] / d[None, None, :]
-        if np.linalg.norm(Ad, 2, axis=(1, 2)).max() < 1.0:
+        sc = d[:, None] / d[None, :]
+        if all(np.linalg.norm(As[i:i + chunk] * sc[None], 2, axis=(1, 2)).max() < 1.0      # early exit per c
+               for i in range(0, len(As), chunk)):
             return True, float(c)
     return False, None

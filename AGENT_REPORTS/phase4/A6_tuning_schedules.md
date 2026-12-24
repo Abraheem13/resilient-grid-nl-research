@@ -277,10 +277,10 @@ No table assumes 299. The budget therefore stands as long as A8 confirms that th
 | δ_db | [0, 0.03] | lin |
 | δ_s − δ_db | [0.01, 0.18 − δ_db], δ_s ≤ 0.18 | lin |
 | γ_r | [0.05, 1] per minute | log |
-| δ_c | [−0.05, 0.05] | lin |
+| δ_c | V_ref + δ_c ∈ [0.95, 1.05] p.u. absolute | lin_abs_centre |
 | T_v | {∞} ∪ [300, 5000] s | inf_or_log |
 
-- The centre is kept in 0.95–1.05 p.u. absolute: δ_c is drawn on [max(−0.05, 0.95 − V_ref), min(0.05, 1.05 − V_ref)], which on MV-rural is [−0.05, 0.025], and L is clipped to [0.95 − δ_c, 1.05 − δ_c]. `droop.hp_from_unit` now **requires** `v_ref=`. **A8:** `runner/tuning.py` line 68 must pass the feeder's v_ref. Until it does, `tests/test_a10_fix.py::test_hp_from_unit_against_independent_reference` fails. That failure is deliberate: a silent default would bring the defect back on MV.
+- The centre is kept in 0.95–1.05 p.u. absolute: δ_c is drawn on [0.95 − V_ref, 1.05 − V_ref] (the absolute band alone, D-028 §4.3), which on MV-rural is [−0.075, 0.025], and L is clipped to [0.95 − δ_c, 1.05 − δ_c]. `droop.hp_from_unit` now **requires** `v_ref=`. **A8:** `runner/tuning.py` line 68 must pass the feeder's v_ref. Until it does, `tests/test_a10_fix.py::test_hp_from_unit_against_independent_reference` fails. That failure is deliberate: a silent default would bring the defect back on MV.
 
 **Stability [ANALYSIS + tests]:**
 - **Washout:** with V_c following V, the steady-state support decays to the δ_c offset term, and to 0 inside the dead band.
@@ -298,13 +298,25 @@ No table assumes 299. The budget therefore stands as long as A8 confirms that th
   trials: {d_le_4: 32, d_5_to_8: 64}          # B1 (d = 5) and N0-N3 get 64
   tuned_dims: {B1: 5, B2: 3, B3: 4, B4: 4, B5: 3, B6: 4, B8: 2, B9: 4, B10: 4, N0: 5, N1: 8, N2: 5, N3: 8}
   reuse: {B7: B8_L30, B8_Linf: B8_L30}         # L swept, not tuned (A6 §1.4); no own trials
-  b1_ranges: {d_db: [0.0, 0.03, lin], w_s: [0.01, 0.18, lin], gamma_r: [0.05, 1.0, log], d_c: [-0.05, 0.05, lin, 0.95, 1.05],
+  b1_ranges: {d_db: [0.0, 0.03, lin], w_s: [0.01, 0.18, lin], gamma_r: [0.05, 1.0, log], d_c: [0.95, 1.05, lin_abs_centre],
               T_v_s: [inf_or_log, 300.0, 5000.0], d_s_max: 0.18, v_c_abs: [0.95, 1.05]}   # centre absolute, both feeders
 ```
 - **For A8 (matrix):**
   - B1 now has 64 trials.
   - B7 needs no TP runs; its frozen hp = B8 L30's.
   - B1's hp comes from `droop.hp_from_unit(sobol point, v_ref=feeder v_ref)`.
+- **Screen counts after the absolute-band fix** (`pilot_code/a6w2/screen_counts.py`, logs `screen_counts_<feeder>.log`):
+  - The counts use the frozen vertex sets.
+  - The candidates come from a **stand-in** scrambled Sobol sequence (seed 0), because the frozen Sobol seeds need the frozen ROOT.
+  - No plant was simulated, and only counts were printed.
+
+| Feeder (v_ref) | First 64: old screen passes | First 64: D-028 screen passes / rejected | First 64: stable at every vertex | Points drawn to 64 admissible |
+|---|---|---|---|---|
+| case33bw (1.0) | 61 | **58 / 6** | 61 | 70 |
+| MV-rural (1.025) | 64 | **64 / 0** | 64 | 64 |
+
+  - These differ from the coordinator's 56 / 60 because the candidate points differ.
+  - `admissible_adaptive` now exits early for each c, chunk by chunk. The verdict is unchanged; only the speed is.
 - **Ruled by FR (D-028 §4):** (a) the adaptive screen is accepted; (b) dead-band patterns are used in both screens, and `patterns=True` is now the default in `droop.py`; rejected candidates are replaced (A8). Question (c) is open for B-25.
 - **For FR (as asked before D-028):**
   - (a) Is the adaptive screen (`admissible_adaptive`) accepted in place of "the same screen", given the counterexample?
