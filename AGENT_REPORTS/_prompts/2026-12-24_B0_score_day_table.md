@@ -38,3 +38,6 @@ Finding (orchestrator): Tab. S-ALL and P5 promise the wall time per tick (median
 8. The end-to-end test also builds the complete Tab. S-ALL from the tables on disk.
 ### FR (descriptive table only; no code depends on it)
 Confirm or change A5_protocol_report.md §11, "Readings to confirm": CI procedures for secondary metrics; draws without data dropped per column (recommendation: print the number of draws used); columns without a direction are reported, never marked (recommendation: the p99 wall time has an obvious direction, but is one measurement per arm, so leave it unmarked).
+
+## Third addendum (after FR's §7)
+A5: s_all_column prints n of N draws per arm; a column of kind "ci" is marked only if every non-reference arm has the same draw set and n >= 3, otherwise no marks and the note "unmarked: unequal or < 3 draws"; paired intervals use the common draws only. Tests for: an arm without one draw, and only 2 draws. Failed runs (D-027 §4) follow the same path.

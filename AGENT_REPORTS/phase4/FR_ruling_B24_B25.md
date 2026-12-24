@@ -237,3 +237,23 @@ Template (amended by §5 and §6), with every clause present. Its count is **199
 - All clauses present: 199.
 - Every comparison non-inferior, with [d] = [c] = 0, VM "non-inferior in all 6", r = 0: 169.
 - Banned-word grep: no hit.
+
+## 7. Tab. S-ALL readings (D-028 §7; A5_protocol_report.md §11 "Readings to confirm"; prompt read 2026-12-24 13:06 UTC, ruled at 13:06 UTC)
+- **Status:** HOD status PENDING HOD APPROVAL.
+- **Values seen:** none. The table is descriptive only, and no code depends on this section.
+
+1. **CI procedures: confirmed.**
+   - Per-window and per-run secondary metrics use each cell's own primary procedures:
+     - 5-draw cells: hier_boot + draw_t;
+     - 3-draw cells: two_stage + draw_t.
+   - Per-day metrics of whole-run cells use the cell's block set: 7- and 28-day blocks + draw_t.
+   - A "best" mark needs every procedure (plan item 3a).
+   - Exact budget metrics (S, U, mult-adds) are ranked exactly, with no CI. The CPU median keeps the 10 % joint-best rule.
+2. **Draws without data: confirmed, with additions.**
+   - A draw is dropped per column, and every cell prints "n of N draws".
+   - Paired CIs use only the draws common to both arms.
+   - A column is marked only if every non-reference arm has the same draw set and n ≥ 3. Otherwise the column is printed with no mark, with the note "unmarked: unequal or < 3 draws".
+3. **Unmarked columns: confirmed.**
+   - p99 wall time, T_ε censored fraction, box-change minutes (n_box) and D4 are reported but never marked.
+   - The p99 wall time has a direction, but there is one timing measurement per arm and no CI, so it stays unmarked.
+4. **Favours:** neither side. These are descriptive rules, fixed before any outcome.

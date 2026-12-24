@@ -98,3 +98,4 @@
 - D-028 §6 logged; orchestrator recounted 199 words and found no banned word. A1 applies it with the ranking rule; A5 adapts the abstract counts.
 - A1 delivered plan v2.10. Orchestrator checked: abstract identical to the ruling, rosters 12/4/20/35/5, no constant differs between code and thresholds.yaml. The recheck prompt for A10 and A7 is written; it goes out when A5, A6 and A8 have delivered.
 - A5 delivered the ranking input, the complete Tab. S-ALL and the abstract's droop clause; orchestrator reran 90 protocol tests, all pass. I-088 opened (wall time per tick).
+- D-028 §7 logged. Its two additions (n of N draws; no mark with unequal or fewer than 3 draws) are not in s_all_column yet; sent to A5.
