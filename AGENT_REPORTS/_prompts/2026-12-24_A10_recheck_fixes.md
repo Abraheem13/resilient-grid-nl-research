@@ -43,3 +43,8 @@ Both reviews are finished; A10 and A7 may now read each other's report.
 - A5: implement §8.1 to §8.6; the abstract has a new template (200 words). §8.7 only as text, no code.
 - A8: §8.9 supersedes "in C" for the B1-1547 rows: outside the cap, after core, escalations and audits, in the wall-time projection.
 - A1 (v2.11): §8 in full, N-8, both wordings of §8.8, and one sentence in Methods that lists every run outside the 250 CPU-h cap (escalations, audit seeds, B1-1547) with its CPU-h, so that the cap is not raised silently.
+
+# Addendum 3: FR's §8.10 to §8.12 (20:09 UTC)
+- A5: §8.10 (flag under every procedure, "worse under j of J procedures", [k'], rate table with both rules), §8.12 (evaluation-draw rank; contrast with the best arm on the evaluation draws, labelled descriptive), B1-1547 column and B0 - B1-1547 with CI outside every family.
+- A8: §8.11 replaces Addendum 2: B1-1547 rows for every core cell, paired with B1, charged to C (3.6 CPU-h); outside the cap and last only if C would otherwise exceed 250. None in escalated cells.
+- A1 (v2.11): §8.1 to §8.12 in full; plan l. 584 and report l. 604: the flag's CI is 95 %, not 90 %; N-8 (curve centre, screen counts 6 of 64 and 0 of 64 on stand-in points); both wordings of §8.8; compute outside the cap listed in Methods; thresholds.yaml first; update §A17 E and F with the findings of both rechecks.
