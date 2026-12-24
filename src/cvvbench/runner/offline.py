@@ -271,14 +271,17 @@ def make_offline_state(cls, ctx, hp: dict, rec_path, out: pathlib.Path, *, feede
     if not manifest.frozen() and rmeta["draw_class"] != "timing":
         raise PermissionError("before the freeze only a timing-draw recording may be used (D-020 item 7)")
     hp_full = dict(hp, gamma0=g0)
+    import time
+    t0 = time.process_time()
     est = cls(hp_full, ctx, seeds.arm_rng(feeder, seeds.TP_CELL[feeder], rmeta["draw"], 0, arm))
     est.offline_init(days, seeds.oe_rng(feeder, arm, rmeta["draw"]), E_off=E_off, N_pass=N_pass)
+    cpu_s = time.process_time() - t0                     # offline CPU-h column of Tab. S-ALL (prompt 2026-12-24 item 7)
     st = est.state_dict()
     meta = dict(version=STATE_VERSION, arm=arm, feeder=feeder, hp_sha256=hp_sha(hp), recording_sha256=rmeta["sha256"],
                 recording_file=str(pathlib.Path(rec_path).with_suffix(".npz").resolve()), recording_draw=rmeta["draw"],
                 recording_days=len(days), gamma0_sha256=gamma0_sha(g0),
                 draw_class=rmeta["draw_class"], E_off=E_off, N_pass=N_pass,
-                offline_sig=getattr(est, "offline_sig", None), code_tree_sha256=manifest.code_tree_sha())
+                offline_sig=getattr(est, "offline_sig", None), code_tree_sha256=manifest.code_tree_sha(), cpu_s=cpu_s)
     return _write(out, st, meta)
 
 

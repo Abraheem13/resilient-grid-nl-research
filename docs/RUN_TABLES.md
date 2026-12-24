@@ -1,6 +1,6 @@
 # Run tables: the interface from run folders to the statistics (A8 → A5)
 
-Version `cvvbench-tables-v1`. Written by `src/cvvbench/runner/loader.py` (`load_tables`, `write_tables`).
+Version `cvvbench-tables-v1` (+ `days.csv`, 2026-12-24). Written by `src/cvvbench/runner/loader.py` (`load_tables`, `write_tables`).
 The statistics read these tables and nothing else: they never open a trace file.
 
 ## Inputs
@@ -79,6 +79,57 @@ reference failed has a row with its own `status` (`OK`) and empty metrics; `ref_
 | `J_ss` | float | steady-state cost of the visit |
 
 For 33-i, the `mix_visit` rows are the J_mix visits: `x` = x_mix, `VM` and `VI` from the visit.
+
+## Table 3: `days.csv` (whole-run metric cells only: 33-i, MV-mix:background)
+Columns = `protocol.analysis.DAY_COLS`. One row per run × metric cell × simulated day, from `metrics.run_metrics`
+(`day_num`, `day_den`, `day_kept`, `day_VM`, `day_VI`); masked ticks (33-i mixture masks, MV-mix entries) count in none.
+
+| Column | Type | Meaning |
+|---|---|---|
+| `run_id`, `metric_cell` | str | keys into `runs.csv` |
+| `day` | int | 0 .. n_ticks/1440 − 1 |
+| `num` | float | Σ (c − c^orc) over the day's kept ticks |
+| `den` | float | Σ c^nc over the day's kept ticks (the same in every arm of a (draw, seed)) |
+| `kept` | int | kept ticks of the day |
+| `VM`, `VI` | float | violation-minutes and violation integral over the day's kept ticks |
+
+The whole-run endpoint is 100 Σ num / Σ den (= `primary`). `check_tables` asserts: every OK whole-run row has days
+0..n−1, Σ kept = n_ticks − n_masked, and one `run` window row; every OK window-cell row has `n_windows` window rows;
+a failed run has no window or day rows. `loader.read_tables(dir)` reads the three files back (pandas types) in the
+form `protocol.analysis.Data(runs, windows, days)` takes.
+
+## Tuning record (`runner/tuning.evaluate`, `write_record`; version `cvvbench-tuning-v2`)
+One JSON per feeder (TP-1 = case33bw, TP-2 = mvrural_x2).
+- `scores[arm]` = {`status`, `J_tune`, `m_i`, `m_ii`, `m_iii`, `VM`}. It covers every tuned arm and every untuned arm of a comparator set (B0: one run per tuning draw, seed 0, 30 days).
+  - The m values are the winner's family means (% J_nc over U1, per-window mean in each family). VM is violation-minutes per draw. All four are averaged over the 3 tuning draws.
+  - `status` is `OK` or `no_feasible_configuration`. An arm that is not `OK` has null m values; A5 excludes it from the comparator choice (A6 §1.4).
+- `arms[arm].selection` holds the same keys, plus:
+  - `winner` and `hp`;
+  - `not_converged`, `n_infeasible`, `infeasible_codes` and `flag` ("tuning failures: k");
+  - for B1 only: `selection_1547` and `winner_inside_1547`.
+- `arms[arm].selection.terms` = {`m_i`, `m_ii`, `m_iii`, `VM`} (the same winner means; null if not `OK`). The untuned
+  B0 also carries `arms["B0"].terms`. This is what A5's `analysis.tuning_from_record` reads.
+- `arms[arm].trials` holds the per-trial J_tune and the per-draw terms. `arms[arm].screen` holds the B1 screen log.
+- `frozen_hp[arm]` holds the evaluation hyper-parameters. B7 and both B8 latencies take B8's.
+- Ranking (A5, A6 §1.4):
+  - 33-ii by `m_ii`, 33-iii by `m_iii`, 33-i by `m_i`;
+  - MV-mix by (m_i + m_ii + m_iii)/3;
+  - no VM term.
+
+## Table 4: `arms.csv` (one row per feeder × run cell × arm id; A5's `extras` for Tab. S-ALL)
+Built by `loader.arms_table(...)`, written by `write_arms`, read by `read_arms`; `extras_from_arms(rows)` gives
+`{metric: {metric cell: {arm: value}}}` for `Analysis.s_all_full`. An unavailable value stays empty, never filled, so
+that A5 raises "no value" for it. Where each column is measured:
+
+| column | source |
+|---|---|
+| `mult_adds` | `Budget.flops_per_tick`. **Declared by no arm** (default 0 = undeclared), so the column is empty. A6 must declare it per arm (`protocol/budget.py`) |
+| `memory_S`, `writes_U` | `Estimator.budget()`: `protocol.budget.formula` with the frozen hp and the feeder knobs; B0 and U2 from their own `budget()`. B1 and B_nc have no estimator: empty |
+| `wall_median`, `wall_p99` | timing checkpoint only (`scripts/run_timing.py`, draw 2000, single thread): `wall_tick_median_s`, `wall_tick_p99_s` in timing.json, over every tick of every repeat (`run_one._tick_wall`; refused on any other draw; no per-tick timer in production runs) |
+| `tuning_cpu_h` | `loader.tuning_cpu_h`: Σ (cpu_setup_s + cpu_loop_s) over the arm's tuning-run manifests, failed trials included. B7 and both B8 latencies: B8's. References: 0 |
+| `offline_cpu_h` | `loader.offline_cpu_h`: Σ `cpu_s` of every offline-state meta of the arm (written by `offline.make_offline_state` from 2026-12-24; older states have none) |
+| `D4_projection_active` | traces, `d4` column 4 (1 if Π_𝓗 changed the estimate at that D4 tick), mean over D4 ticks of all runs of the cell. Before the freeze: synthetic data only |
+| `D4_delta_out`, `D4_delta_out_max`, `D4_n` | traces, `d4` column 2: ‖X_true − Π_𝓗(X_true)‖₂/‖X₀‖₂, mean and max over D4 ticks; D4_n the tick count |
 
 ## Pairing (A5)
 - Arms are paired within (feeder, metric_cell, draw, seed) on the same `w`. The same draw has the same schedule, so the window lists agree. The loader asserts this.

@@ -481,6 +481,50 @@ tests/test_wave2.py                                                         44 p
 1. A6's failing scalar-jury test (above).
 2. The B1-1547 bounds are coded in `tuning.B1_1547`. A key in thresholds.yaml would be better (A1).
 
+## 16. B0 score, day table, end-to-end test, arm table (prompts 2026-12-24 B0_score_day_table items 1-8, zero_variance A8)
+Synthetic data and the timing draw only. No learner on tuning or evaluation draws. No git. Nothing was written to prereg/.
+
+### Items
+1. **B0 on the tuning draws.**
+   - `matrix.tuning` adds one run per tuning draw for every untuned arm of a comparator set: seed 0, 30 days, no hp, no trials (`untuned_scored` = arms of C- with 0 trials in arms.yaml and not a reference; today that is B0 only).
+   - Covered in `tuning.evaluate` and costing: +6 runs, +0.02 CPU-h; C central stays 181.5 CPU-h.
+   - Test: every arm of every C- in thresholds.yaml has a score.
+2. **Tuning record.**
+   - `scores[arm]` and `arms[arm].selection.terms` = {m_i, m_ii, m_iii, VM}, the winner's means over the 3 draws; B0 also has `arms.B0.terms`.
+   - An arm with no feasible configuration gets `status: no_feasible_configuration` and null terms.
+   - Tested through A5's `analysis.tuning_from_record`.
+3. **Day table.** `days.csv` with `analysis.DAY_COLS` for 33-i and MV-mix:background, built from `metrics.run_metrics`.
+   - `check_tables` asserts that days run 0..n-1 and that Σ kept = n_ticks − n_masked.
+   - RUN_TABLES.md has Table 3.
+4. and 8. **End-to-end test** (`tests/test_e2e_tables.py`). Path: synthetic folders → `load_tables` → CSV on disk → `read_tables` → `Analysis.run()` (F2 to F5, E, abstract) → `arms.csv` → the complete Tab. S-ALL (every cell, every metric).
+   - Variant 1: distinct VM per arm.
+   - Variant 2 (realistic case): B0 and every certified arm at 0 VM. It passes with A5's se = 0 fix and shows "identical in every run".
+   - One draw per window cell is long enough for a repeat window (33-iii draw 2: 99 days; MV-mix draw 1: 121 days).
+5. **`hp_from_unit` cache.** arms.yaml is read once (`matrix.arms_decl`, lru_cache).
+6. **Wall time per tick.** `scripts/run_timing.py` writes `wall_tick_median_s`, `wall_tick_p99_s` and `wall_tick_n` per arm and feeder into timing.json.
+   - The hook is `run_one._tick_wall` (perf_counter around each tick). It raises PermissionError on any draw other than 2000, so production runs have no per-tick timer.
+7. **arms.csv.** Built by `loader.arms_table`, with `extras_from_arms` producing A5's extras. RUN_TABLES.md Table 4 gives the source of each column.
+   - D4: a 4th trace column records whether Π_𝓗 was active at that D4 tick.
+   - `offline.make_offline_state` now records `cpu_s`, outside the state hash.
+
+### Also
+- **Post-freeze `seeds.root()`** went from 52.9 ms to 3.2 ms per call. `manifest.frozen` and the thresholds file are cached by (path, mtime, size).
+- **Streaming loader.** `load_tables` now makes 2 passes and keeps one trace at a time.
+
+### Tests (nice 10, 5 parallel parts; actual output)
+- test_e2e_tables: 7 passed, 1 xpassed (before the marker was removed). The zero-VM test then passed alone: 1 passed.
+- test_a10_fix + test_d022 + test_costing + test_d023: 50 passed.
+- test_runner + test_post_freeze + test_wave2: 56 passed.
+- test_data + test_equal_start + test_golden: 39 passed.
+- test_protocol_analysis (A5): 14 passed.
+
+### Open issues
+- **O-16a.** mult-adds are not declared: `Budget.flops_per_tick` defaults to 0 for every arm. A6 must declare them. Until then the column stays empty, and `s_all_full` raises "no value" (tested). The e2e fills them synthetically only.
+- **O-16b (A5).** `stats.BlockRatio` raises for a whole-run cell shorter than 28 days (n_blocks = 0). Real runs (183 and 366 days) are not affected, but there is no guard.
+- **O-16c.** B1 and B_nc have no `Estimator`, so S and U are empty for them. Is S/U "not applicable" for them, or does A6 declare 0 or a droop state?
+- **O-16d.** D4 projection-active share: I read it as "Π_𝓗 changed the estimate", counted only at D4 ticks. Should it be counted over all ticks? A1 to confirm.
+- **O-16e.** A6's `test_droop_d026::test_screen_on_wider_box_scalar_jury` was failing earlier and has not been rerun here (A6's code).
+
 ## 10. Sources
 
 A1 v2.3 §A6.2, §A6.3, §A7, §A8; A5 report §3.3, §14.9(c) and code `certC2.py`, `certC3.py`, `mvr_cert2.py`, `sim2.py` (l. 72–82), `run_g2b.py` (l. 9); A6 wave-1 report §4 (IR-1…IR-3), A6 spec §2.3, §3.5, §6.2; A7 G1 `fam12.py`, `fam3.py` and pickles; `gate3/A7_addendum_year_length.md`; FR D-020, D-022 (`FR_ruling_tuning_schedules.md`), D-023 (`FR_ruling_outcome_rules.md` §3 P-14, §4, RL-6, RL-11); I-070 prompt; `phase3/pilot_code/a8p3_v2/budget_v4.py`; `A6_tuning_schedules.md` §1–§4, §6; `protocol/metrics.py` (`tick_violation`, `run_metrics`); ISSUE_TRACKER I-064; coordinator messages on D-021, D-022 and I-064.

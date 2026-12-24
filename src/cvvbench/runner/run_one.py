@@ -157,6 +157,8 @@ def d4_window_mask(sched, n_min: int, every: int) -> np.ndarray:
 _QC_HIDDEN = base.Hidden("q_c")   # D-023 RL-6: estimators observe the applied q (0 while disconnected), never q_c
 TRACE_KEYS = ("q_c", "q", "d", "qmax", "v_true", "v", "p", "box_change", "config", "d4", "vm_flag", "v_int")
 _debug_day_end = None          # test hook: called with the day-buffer lengths after each day (I-056 memory test)
+_tick_wall = None              # timing checkpoint only (run_timing.py): a list that receives the wall time of every tick
+#                                (perf_counter); refused outside timing-only runs: no per-tick timer in production
 _debug_vbus = False            # test hook: also keep all-bus |V| (never in production; I-064 asks for two scalars only)
 
 
@@ -178,6 +180,8 @@ def run(spec: RunSpec, run_dir: pathlib.Path | None = None, *, return_trace: boo
     if is_frozen and spec.draw != seeds.TIMING_DRAW:
         manifest.check_code()                                  # F-6: changed code after the freeze is refused
         seeds.check_listed(spec.cell, spec.draw, spec.seed)    # A7 m-3: only draw ids listed in thresholds.yaml
+    if _tick_wall is not None and spec.draw != seeds.TIMING_DRAW:
+        raise PermissionError("the per-tick wall timer is for the timing checkpoint only (draw 2000)")
     if return_trace and timing_only and spec.arm in manifest.LEARNING_ARMS:
         raise PermissionError("no trace of a learning arm before the freeze")
     cls = estimator_class(spec.arm)
@@ -286,6 +290,7 @@ def run(spec: RunSpec, run_dir: pathlib.Path | None = None, *, return_trace: boo
             for k in range(1440):
                 t = day * 1440 + k
                 a = T_CPU()
+                w0 = time.perf_counter() if _tick_wall is not None else 0.0
                 pk = p_der[k]; Gk = Gp[k]
                 qmax = F.qmax(pk)                           # A5 G2: Q limit from the PV availability (before zeroing)
                 if t in rec_ev:                             # D-020 item 2: event minute -> reset, start the delay
@@ -378,7 +383,8 @@ def run(spec: RunSpec, run_dir: pathlib.Path | None = None, *, return_trace: boo
                     f_ = T_CPU(); acc["ofo"] += f_ - e_
                     if (spec.d4_every and t % spec.d4_every == 0) or d4w[t]:
                         Xtr = Xt if Xt is not None else Pl.sens_q(Vn)
-                        d4 = (np.linalg.norm(Xtr - proj_d4(Xtr), 2) / W.x0_norm, np.linalg.norm(Xc - Xtr, 2) / W.x0_norm)
+                        d4 = (np.linalg.norm(Xtr - proj_d4(Xtr), 2) / W.x0_norm, np.linalg.norm(Xc - Xtr, 2) / W.x0_norm,
+                              float(not np.array_equal(Xc, Xh)))       # D4 columns: t, delta_out, ||Xc - X||, Pi active
                         if buf is not None:
                             buf["d4"].append((t,) + d4)
                         acc["d4"] = acc.get("d4", 0.0) + T_CPU() - f_
@@ -390,12 +396,14 @@ def run(spec: RunSpec, run_dir: pathlib.Path | None = None, *, return_trace: boo
                     buf["q_c"].append(np.array(qc_t)); buf["q"].append(q.copy()); buf["d"].append(d.copy())
                     buf["qmax"].append(qmax); buf["v_true"].append(v_true); buf["v"].append(v); buf["p"].append(pk)
                     buf["box_change"].append(bc); buf["config"].append(ci)
+                if _tick_wall is not None:
+                    _tick_wall.append(time.perf_counter() - w0)
             digest = hday.hexdigest()
             if buf is not None:
                 if run_dir is not None and not timing_only:
                     run_dir.mkdir(parents=True, exist_ok=True)
                     np.savez_compressed(run_dir / f"trace_day_{day:03d}.npz",
-                                        **{k: np.array(v) if k != "d4" else np.array(v, float).reshape(-1, 3)
+                                        **{k: np.array(v) if k != "d4" else np.array(v, float).reshape(-1, 4)
                                            for k, v in buf.items()})
                 if full is not None:
                     for k_, v_ in buf.items():

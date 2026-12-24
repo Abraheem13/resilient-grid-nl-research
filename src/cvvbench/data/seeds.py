@@ -36,9 +36,16 @@ class FreezeError(PermissionError):
     pass
 
 
+_TH_CACHE: dict = {}
+
+
 def _thresholds() -> dict:
+    """thresholds.yaml, parsed once per (path, mtime, size): a YAML parse costs ~50 ms and root() runs per stream-day."""
     from ..runner import manifest
-    return yaml.safe_load((manifest.PREREG / "thresholds.yaml").read_text())
+    p = manifest.PREREG / "thresholds.yaml"; st = p.stat(); key = (str(p), st.st_mtime_ns, st.st_size)
+    if key not in _TH_CACHE:
+        _TH_CACHE.clear(); _TH_CACHE[key] = yaml.safe_load(p.read_text())
+    return _TH_CACHE[key]
 
 
 def root(draw: int) -> int:

@@ -20,6 +20,7 @@ tunes F's arms that have no TP-2 tuning.
 """
 from __future__ import annotations
 
+import functools
 import json
 import pathlib
 from dataclasses import fields
@@ -93,12 +94,35 @@ ARMS_YAML = pathlib.Path(__file__).resolve().parents[3] / "configs" / "methods" 
 REUSES_B8 = ("B7",)          # A6_tuning_schedules §1.4: B7 (L = 0) and B8 (L = inf) reuse B8's L = 30 winner; not tuned
 
 
+@functools.lru_cache(maxsize=1)
+def arms_decl() -> dict:
+    """configs/methods/arms.yaml `arms`, read once per process (it is part of the frozen code tree)."""
+    return yaml.safe_load(ARMS_YAML.read_text())["arms"]
+
+
+FEEDER_CELLS = {"case33bw": ("33-i", "33-ii", "33-iii", "escalated_cell"), "mvrural_x2": ("MV-mix", "escalated_cell")}
+
+
+def comparator_arms(feeder: str, th: dict | None = None) -> list:
+    """Every arm of every comparator set C- (thresholds.yaml statistics.comparator_set) of the feeder's cells."""
+    if th is None:
+        th = yaml.safe_load((pathlib.Path(__file__).resolve().parents[3] / "prereg" / "thresholds.yaml").read_text())
+    cs = th["statistics"]["comparator_set"]
+    return sorted({a for c in FEEDER_CELLS[feeder] for a in cs[c]})
+
+
+def untuned_scored(feeder: str, th: dict | None = None) -> tuple:
+    """Arms of a comparator set that have no hyper-parameters (arms.yaml trials 0, e.g. B0): one tuning-draw run per
+    draw, seed 0, 30 days, so that the comparator can be ranked (orchestrator finding 2026-12-24)."""
+    return tuple(a for a in comparator_arms(feeder, th) if int(arms_decl()[a]["trials"]) == 0 and a not in REFS)
+
+
 def n_trials(arm: str) -> int:
     """Trials per tuned arm, read from configs/methods/arms.yaml (generated from the code; A7 F-1: B1 has 5 dims and
     64 trials). An arm with 0 trials, or B7 (reuses B8), has no tuning rows: asking for them is an error."""
     if arm in REUSES_B8:
         raise ValueError(f"{arm} is not tuned: it reuses B8's configuration")
-    t = int(yaml.safe_load(ARMS_YAML.read_text())["arms"][arm]["trials"])
+    t = int(arms_decl()[arm]["trials"])
     if t <= 0:
         raise ValueError(f"{arm} is not a tuned arm")
     return t
@@ -112,11 +136,12 @@ def _tp_row(feeder, draw, arm, days, hp_key, role):
 
 def tuning(feeder: str) -> list:
     """TP-1/TP-2 (A6_tuning_schedules.md §1, D-022): every trial of every tuned arm on draws 1000-1002, seed 0, 30 days;
-    references once per draw. hp_key 'trial<i>' = Sobol point i (seeds.sobol_points); offline arms re-initialise per
+    references once per draw; untuned arms of a comparator set (B0) once per draw. hp_key 'trial<i>' = Sobol point i (seeds.sobol_points); offline arms re-initialise per
     trial from the REC recording."""
     rows = []
     for d in schedules.TP_DRAWS:
         rows += [_tp_row(feeder, d, a, 30, "", "tuning_ref") for a in REFS]
+        rows += [_tp_row(feeder, d, a, 30, "", "tuning_untuned") for a in untuned_scored(feeder)]
         for a in TUNED[feeder]:
             rows += [_tp_row(feeder, d, a, 30, f"trial{i}", "tuning") for i in range(n_trials(a))]
     return rows

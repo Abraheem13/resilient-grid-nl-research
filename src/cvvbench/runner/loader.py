@@ -9,12 +9,13 @@ Reading evaluation runs needs the frozen ROOT (the schedule is rebuilt by data.s
 from __future__ import annotations
 
 import csv
+import functools
 import json
 import pathlib
 
 import numpy as np
 
-from ..data import schedules
+from ..data import schedules, seeds
 from ..protocol import metrics as M
 from . import manifest, pool
 
@@ -47,11 +48,11 @@ def read_run(root, spec, *, need_trace: bool = True):
         return "stale", man, None
     if man.get("status") != "OK":
         return man.get("status", "UNKNOWN"), man, None
-    if not need_trace:
-        return "OK", man, None
     days = sorted(d.glob("trace_day_*.npz"))
     if len(days) != spec.days or [int(p.stem[-3:]) for p in days] != list(range(spec.days)):
         return "incomplete", man, None
+    if not need_trace:
+        return "OK", man, None
     tr = {}
     for p in days:
         with np.load(p) as z:
@@ -83,80 +84,174 @@ def _num(x):
     return x
 
 
+TRACE_USED = ("v_true", "q", "vm_flag", "v_int", "box_change", "d4")    # the loader keeps nothing else of a trace
+
+
+def _cost_of(root, spec, man):
+    st, _, tr = read_run(root, spec)
+    if st != "OK":
+        raise IncompleteRunsError(f"{spec.arm}: {st} while reading its trace")
+    return M.cost_from_trace(tr, float(man["ofo"]["rho"]), M.v_ref_for(spec.feeder)), {k: tr[k] for k in TRACE_USED if k in tr}
+
+
 def load_tables(root, rows: list, specs: list, *, frozen_code: str | None = None, require_complete: bool = True,
                 W: int = M.W_MIN) -> dict:
     """rows: evaluation rows of the run matrix (dicts); specs: the RunSpecs made from them (matrix.to_runspec), same
-    order. Returns dict(runs=[...], windows=[...], completeness={...}). frozen_code: the code-tree hash the runs must
-    carry (default: the frozen one if prereg/SHA256SUMS lists it)."""
+    order. Returns dict(runs=[...], windows=[...], days=[...], completeness={...}). frozen_code: the code-tree hash the
+    runs must carry (default: the frozen one if prereg/SHA256SUMS lists it).
+    Memory: pass 1 reads manifests only; pass 2 goes group by group, keeping only the group's U1 / B_nc cost arrays
+    and one run's trace at a time (a 366-day trace is ~100 MB)."""
     if len(rows) != len(specs):
         raise ValueError("rows and specs differ in length")
     if frozen_code is None and manifest.frozen():
         frozen_code = manifest.frozen_code_sha()
-    state, loaded = {}, {}
-    for r, s in zip(rows, specs):
-        st, man, tr = read_run(root, s)
+    state, meta = {}, {}
+    for r, s in zip(rows, specs):                                   # pass 1: manifests and file counts only
+        st, man, _ = read_run(root, s, need_trace=False)
         if st == "OK" and frozen_code is not None and man.get("code_tree_sha256") != frozen_code:
             st = "stale"
         rid = manifest.run_id(s.canonical())
         state[rid] = dict(status=st, arm=r["arm"], feeder=r["feeder"], cell=r["cell"], draw=r["draw"], seed=r["seed"],
                           cell_role=r.get("cell_role"), attempts=(man or {}).get("attempts", 1),
                           final=bool((man or {}).get("final")))
-        loaded[rid] = (r, s, man, tr)
+        meta[rid] = (r, s, man)
     groups = {}
-    for rid, (r, s, man, tr) in loaded.items():
+    for rid, (r, s, man) in meta.items():
         if r["arm"] in ("U1", "B_nc"):
             groups.setdefault(_group(r), {})[r["arm"]] = rid
-    runs, wins = [], []
-    for rid, (r, s, man, tr) in loaded.items():
+    ref_of, todo = {}, {}
+    for rid, (r, s, man) in meta.items():
         g = groups.get(_group(r), {})
         if not {"U1", "B_nc"} <= set(g):
             g = groups.get(_core_group(r), {})
         if state[rid]["status"] == "OK" and not {"U1", "B_nc"} <= set(g):
             state[rid]["status"] = "no_reference"
-        ok_refs = all(state.get(g.get(a), {}).get("status") == "OK" for a in ("U1", "B_nc"))
-        base = dict(run_id=rid, feeder=r["feeder"], cell=r["cell"], analysis_family=r.get("analysis_family"),
-                    cell_role=r.get("cell_role"), draw=r["draw"], seed=r["seed"], arm=r["arm"], variant=r.get("variant", ""),
-                    label_latency=s.label_latency, a_d=s.a_d, projection=s.projection, days=s.days,
-                    status=state[rid]["status"], attempts=state[rid]["attempts"],
-                    traj_sha256=(man or {}).get("traj_sha256"), code_tree_sha256=(man or {}).get("code_tree_sha256"),
-                    gamma0_sha256=(man or {}).get("gamma0_sha256"),
-                    offline_state_sha256=(man or {}).get("offline_state_sha256"),
-                    ref_orc_run_id=g.get("U1"), ref_nc_run_id=g.get("B_nc"))
-        if state[rid]["status"] != "OK" or not ok_refs:
+        ref_of[rid] = g
+        todo.setdefault((g.get("U1"), g.get("B_nc")), []).append(rid)
+    runs, wins, days = [], [], []
+    d4 = {}                                                         # (feeder, cell, arm_id) -> D4 accumulators
+    for (u1, bnc), rids in todo.items():                            # pass 2: one reference pair at a time
+        ok_refs = u1 is not None and bnc is not None and all(state[x]["status"] == "OK" for x in (u1, bnc))
+        if ok_refs:
+            c_orc = _cost_of(root, meta[u1][1], meta[u1][2])[0]; c_nc = _cost_of(root, meta[bnc][1], meta[bnc][2])[0]
+        for rid in rids:
+            r, s, man = meta[rid]; g = ref_of[rid]
+            base = dict(run_id=rid, feeder=r["feeder"], cell=r["cell"], analysis_family=r.get("analysis_family"),
+                        cell_role=r.get("cell_role"), draw=r["draw"], seed=r["seed"], arm=r["arm"],
+                        variant=r.get("variant", ""), label_latency=s.label_latency, a_d=s.a_d, projection=s.projection,
+                        days=s.days, status=state[rid]["status"], attempts=state[rid]["attempts"],
+                        traj_sha256=(man or {}).get("traj_sha256"), code_tree_sha256=(man or {}).get("code_tree_sha256"),
+                        gamma0_sha256=(man or {}).get("gamma0_sha256"),
+                        offline_state_sha256=(man or {}).get("offline_state_sha256"),
+                        ref_orc_run_id=g.get("U1"), ref_nc_run_id=g.get("B_nc"))
+            if state[rid]["status"] != "OK" or not ok_refs:
+                for mc in METRIC_CELLS[r["cell"]]:
+                    runs.append(dict(base, metric_cell=mc, endpoint=M.ENDPOINTS[mc][0]))
+                continue
+            c, tr = _cost_of(root, s, man)
+            _d4_add(d4, (r["feeder"], r["cell"], arm_id(r)), tr.get("d4"))
+            sched = schedule_of(s)
+            en = (man.get("energised_buses") or {})
             for mc in METRIC_CELLS[r["cell"]]:
-                runs.append(dict(base, metric_cell=mc, endpoint=M.ENDPOINTS[mc][0]))
-            continue
-        rho, v_ref = float(man["ofo"]["rho"]), M.v_ref_for(r["feeder"])
-        c = M.cost_from_trace(tr, rho, v_ref)
-        c_orc = M.cost_from_trace(loaded[g["U1"]][3], float(loaded[g["U1"]][2]["ofo"]["rho"]), v_ref)
-        c_nc = M.cost_from_trace(loaded[g["B_nc"]][3], float(loaded[g["B_nc"]][2]["ofo"]["rho"]), v_ref)
-        sched = schedule_of(s)
-        en = (man.get("energised_buses") or {})
-        for mc in METRIC_CELLS[r["cell"]]:
-            m = M.run_metrics(mc, sched.entries, c, c_orc, c_nc, tr["vm_flag"], tr["v_int"],
-                              tr["box_change"] if "box_change" in tr else None, W)
-            row = dict(base, metric_cell=mc, endpoint=m["endpoint"], n_ticks=m["n_ticks"], primary=m["primary"],
-                       ratio_of_sums=m["ratio_of_sums"], n_windows=m["n_windows"], n_masked=m.get("n_masked"),
-                       J_rev=m.get("J_rev"), T_eps_censored_fraction=m.get("T_eps_censored_fraction"),
-                       VM_W=m.get("VM_W"), VI_W=m.get("VI_W"), VM_run=m.get("VM_run"), VI_run=m.get("VI_run"),
-                       J_ss_run=m.get("J_ss") if np.isscalar(m.get("J_ss")) else None, J_mix=m.get("J_mix"),
-                       J_mix_ratio_of_sums=m.get("J_mix_ratio_of_sums"), n_mix_visits=m.get("n_mix_visits"),
-                       n_box=m.get("n_box"), energised_min=en.get("min"), energised_max=en.get("max"))
-            runs.append(row)
-            wins += _window_rows(rid, mc, sched.entries, m, (c, c_orc, c_nc), W)
+                m = M.run_metrics(mc, sched.entries, c, c_orc, c_nc, tr["vm_flag"], tr["v_int"], tr.get("box_change"), W)
+                runs.append(dict(base, metric_cell=mc, endpoint=m["endpoint"], n_ticks=m["n_ticks"], primary=m["primary"],
+                                 ratio_of_sums=m["ratio_of_sums"], n_windows=m["n_windows"], n_masked=m.get("n_masked"),
+                                 J_rev=m.get("J_rev"), T_eps_censored_fraction=m.get("T_eps_censored_fraction"),
+                                 VM_W=m.get("VM_W"), VI_W=m.get("VI_W"), VM_run=m.get("VM_run"), VI_run=m.get("VI_run"),
+                                 J_ss_run=m.get("J_ss") if np.isscalar(m.get("J_ss")) else None, J_mix=m.get("J_mix"),
+                                 J_mix_ratio_of_sums=m.get("J_mix_ratio_of_sums"), n_mix_visits=m.get("n_mix_visits"),
+                                 n_box=m.get("n_box"), energised_min=en.get("min"), energised_max=en.get("max")))
+                wins += _window_rows(rid, mc, sched.entries, m, (c, c_orc, c_nc), W)
+                days += _day_rows(rid, mc, m)
+            del tr, c
     _check_pairing(runs, wins)
+    check_tables(runs, wins, days)
     comp = completeness(state)
     if require_complete and comp["n_not_ok"]:
         raise IncompleteRunsError(f"{comp['n_not_ok']} of {comp['n_expected']} runs are not OK: {comp['by_status']}")
-    return dict(version=TABLES_VERSION, runs=runs, windows=wins, completeness=comp)
+    return dict(version=TABLES_VERSION, runs=runs, windows=wins, days=days, completeness=comp,
+                d4={k: _d4_summary(v) for k, v in d4.items()})
+
+
+VARIANT_SUFFIX = {"L30": "_30min", "Linf": "_inf"}     # = protocol.analysis.VARIANT_ARM (A1 roster names)
+
+
+def arm_id(row: dict) -> str:
+    return str(row["arm"]) + VARIANT_SUFFIX.get(str(row.get("variant") or ""), "")
+
+
+def _d4_add(acc, key, d4):
+    """D4 rows (t, delta_out, ||Xc - X_true||, projection active) of one run; rows from before 2026-12-24 have no
+    'active' column and add nothing to the share."""
+    a = acc.setdefault(key, dict(n=0, n_active=0, n_act_rows=0, sum_dout=0.0, max_dout=0.0))
+    if d4 is None or len(d4) == 0:
+        return
+    d4 = np.asarray(d4, float)
+    a["n"] += len(d4); a["sum_dout"] += float(d4[:, 1].sum()); a["max_dout"] = max(a["max_dout"], float(d4[:, 1].max()))
+    if d4.shape[1] >= 4:
+        a["n_act_rows"] += len(d4); a["n_active"] += int(d4[:, 3].sum())
+
+
+def _d4_summary(a):
+    return dict(D4_n=a["n"], D4_projection_active=(a["n_active"] / a["n_act_rows"]) if a["n_act_rows"] else None,
+                D4_delta_out=(a["sum_dout"] / a["n"]) if a["n"] else None, D4_delta_out_max=a["max_dout"] if a["n"] else None)
+
+
+WHOLE_RUN_CELLS = ("33-i", "MV-mix:background")    # = protocol.analysis.WHOLE_RUN: the cells with a day table
+
+
+def _day_rows(rid, mc, m) -> list:
+    """days.csv rows (DAY_COLS) of a whole-run metric cell, from run_metrics' day_* arrays (kept ticks only)."""
+    if mc not in WHOLE_RUN_CELLS:
+        return []
+    if "day_num" not in m:
+        raise IncompleteRunsError(f"{mc}: run_metrics returned no day sums")
+    n = len(m["day_num"])
+    col = lambda k: m[k] if k in m else [None] * n
+    return [dict(run_id=rid, metric_cell=mc, day=k, num=float(m["day_num"][k]), den=float(m["day_den"][k]),
+                 kept=int(m["day_kept"][k]), VM=_f(col("day_VM")[k]), VI=_f(col("day_VI")[k])) for k in range(n)]
+
+
+def _f(x):
+    return None if x is None else float(x)
+
+
+def check_tables(runs, wins, days) -> None:
+    """Table completeness (docs/RUN_TABLES.md): every OK row of a whole-run cell has n_ticks // 1440 day rows
+    (days 0..n-1, kept ticks summing to n_ticks - n_masked) and one 'run' window row; every OK row of a window cell
+    has n_windows window rows; no row of a failed run has windows or days."""
+    from collections import Counter
+    nw = Counter((w["run_id"], w["metric_cell"]) for w in wins if w["kind"] != "run")
+    nr = Counter((w["run_id"], w["metric_cell"]) for w in wins if w["kind"] == "run")
+    dd = {}
+    for d in days:
+        dd.setdefault((d["run_id"], d["metric_cell"]), []).append(d)
+    for r in runs:
+        k = (r["run_id"], r["metric_cell"])
+        if r["status"] != "OK" or r.get("primary") is None:
+            if nw.get(k) or nr.get(k) or k in dd:
+                raise AssertionError(f"{k}: a run without metrics has window or day rows")
+            continue
+        if r["metric_cell"] in WHOLE_RUN_CELLS:
+            ds = dd.get(k, [])
+            if [d["day"] for d in ds] != list(range(r["n_ticks"] // schedules.DAY)) or nr.get(k) != 1:
+                raise AssertionError(f"{k}: day table incomplete ({len(ds)} days for {r['n_ticks']} ticks)")
+            if sum(d["kept"] for d in ds) != r["n_ticks"] - (r.get("n_masked") or 0):
+                raise AssertionError(f"{k}: kept ticks of the day table differ from the run row")
+        elif nw.get(k, 0) != r["n_windows"]:
+            raise AssertionError(f"{k}: {nw.get(k, 0)} window rows for n_windows = {r['n_windows']}")
 
 
 def schedule_of(spec):
-    """The schedule exactly as run_one.run builds it (cell_spec, optional episode_days)."""
+    """The schedule exactly as run_one.run builds it (cell_spec, optional episode_days); cached per process."""
+    return _schedule(spec.cell, spec.feeder, int(spec.draw), spec.episode_days, seeds.root(int(spec.draw)))
+
+
+@functools.lru_cache(maxsize=64)
+def _schedule(cell, feeder, draw, episode_days, _root):
     import dataclasses
-    cs = schedules.cell_spec(spec.cell, spec.feeder, spec.draw)
-    return schedules.generate(spec.cell, spec.draw, cs if spec.episode_days is None else
-                              dataclasses.replace(cs, days=int(spec.episode_days)))
+    cs = schedules.cell_spec(cell, feeder, draw)
+    return schedules.generate(cell, draw, cs if episode_days is None else dataclasses.replace(cs, days=int(episode_days)))
 
 
 def _window_rows(rid, mc, entries, m, cs, W) -> list:
@@ -216,9 +311,12 @@ def completeness(state: dict) -> dict:
                 runs=[dict(run_id=k, **v) for k, v in sorted(state.items())])
 
 
+DAY_COLS = ("run_id", "metric_cell", "day", "num", "den", "kept", "VM", "VI")   # = protocol.analysis.DAY_COLS (A5)
+
+
 def write_tables(tables: dict, out_dir) -> dict:
     out = pathlib.Path(out_dir); out.mkdir(parents=True, exist_ok=True)
-    for name, cols in (("runs", RUN_COLS), ("windows", WIN_COLS)):
+    for name, cols in (("runs", RUN_COLS), ("windows", WIN_COLS), ("days", DAY_COLS)):
         with open(out / f"{name}.csv", "w", newline="") as fh:
             w = csv.DictWriter(fh, fieldnames=cols, extrasaction="ignore")
             w.writeheader()
@@ -226,4 +324,146 @@ def write_tables(tables: dict, out_dir) -> dict:
                 w.writerow({k: _num(r.get(k)) for k in cols})
     (out / "completeness.json").write_text(json.dumps(dict(version=tables["version"], **tables["completeness"]),
                                                       indent=1, default=str))
-    return {n: str(out / f"{n}.csv") for n in ("runs", "windows")}
+    return {n: str(out / f"{n}.csv") for n in ("runs", "windows", "days")}
+
+
+def read_tables(out_dir) -> dict:
+    """The three tables back from disk as lists of dicts (pandas types: numbers float/int, empty cells NaN, strings
+    kept), the form protocol.analysis.Data takes."""
+    import pandas as pd
+    out = pathlib.Path(out_dir); res = {}
+    for name in ("runs", "windows", "days"):
+        df = pd.read_csv(out / f"{name}.csv", dtype={"run_id": str, "status": str, "variant": str, "label": str,
+                                                    "kind": str, "family": str, "metric_cell": str}, keep_default_na=True)
+        if "variant" in df:
+            df["variant"] = df["variant"].fillna("")
+        res[name] = df.to_dict("records")
+    res["completeness"] = json.loads((out / "completeness.json").read_text())
+    return res
+
+
+# ------------------------------------------------------------------------------------------ arms.csv (A5 `extras`)
+ARM_COLS = ("feeder", "cell", "arm", "mult_adds", "memory_S", "writes_U", "wall_median", "wall_p99", "tuning_cpu_h",
+            "offline_cpu_h", "D4_projection_active", "D4_delta_out", "D4_delta_out_max", "D4_n")
+EXTRA_METRICS = ("mult_adds", "memory_S", "writes_U", "wall_median", "wall_p99", "tuning_cpu_h", "offline_cpu_h",
+                 "D4_projection_active", "D4_delta_out")
+NO_ESTIMATOR = ("B_nc", "B1")       # no Estimator.budget(): S and U are not declared for them (A6)
+
+
+def budget_of(feeder: str, arm: str, hp: dict | None, m: int, label_latency=None) -> dict:
+    """memory S, writes U (per hour) and mult-adds of one arm from its declared budget (= Estimator.budget():
+    protocol.budget.formula with the frozen hp and the feeder's knobs; B0 / U2 from their own budget()).
+    mult-adds: Budget.flops_per_tick is not declared by any arm (0 = undeclared): None."""
+    from types import SimpleNamespace
+    from ..protocol import budget as BU
+    from . import run_one
+    hp = hp or {}
+    if arm in NO_ESTIMATOR:
+        return dict(memory_S=None, writes_U=None, mult_adds=None)
+    cls = run_one.estimator_class(arm)
+    if arm in ("B0", "U2"):
+        ctx = SimpleNamespace(m=m, X0=np.zeros((m, m)))
+        b = cls(dict(hp), ctx, None).budget()
+        return dict(memory_S=int(b.persistent_floats), writes_U=float(b.writes_per_hour), mult_adds=b.flops_per_tick or None)
+    k = BU.KNOBS[feeder]; C2 = int(hp.get("C2", 15))
+    kw = dict(m=m, N_b=k["N_b"] if getattr(cls, "uses_library", False) else 1, K=k["K"], k_w=k["k_w"][C2], C2=C2,
+              K_GP=k["K_GP"], C_GP=k["C_GP"], d_a=k["d_a"])
+    if arm == "B3":
+        kw["W_pe"] = int(hp.get("W_pe", 15))
+    if arm in ("B7", "B8"):
+        L = label_latency
+        kw.update(L=0 if (L is None or not np.isfinite(float(L))) else int(L), scale=bool(hp.get("scale", True)))
+    S_, U_, _ = BU.formula(arm, **kw)
+    return dict(memory_S=int(S_), writes_U=float(U_), mult_adds=None)
+
+
+def tuning_cpu_h(feeder: str, results_root, offline_dir, extra_arms=()) -> dict:
+    """{arm: CPU-h} summed over the arm's tuning-run manifests (cpu_setup_s + cpu_loop_s; every trial, failed ones
+    included when their manifest carries CPU)."""
+    from . import tuning
+    plan = tuning.tuning_plan(feeder, cache_dir=results_root, extra_arms=extra_arms)
+    out = {}
+    for r in tuning.runnable_rows(feeder, plan, extra_arms):
+        if r["arm"] in ("U1", "B_nc"):
+            continue
+        from . import matrix
+        sp = matrix.to_runspec(r, plan["hp_table"], offline_dir)
+        mp = pool.run_dir(results_root, sp) / "manifest.json"
+        if not mp.exists():
+            raise IncompleteRunsError(f"tuning run {r['arm']} {r['hp_key']} draw {r['draw']}: missing")
+        man = json.loads(mp.read_text())
+        out[r["arm"]] = out.get(r["arm"], 0.0) + (float(man.get("cpu_setup_s") or 0) + float(man.get("cpu_loop_s") or 0)) / 3600.0
+    return out
+
+
+def offline_cpu_h(feeder: str, offline_dir) -> dict:
+    """{arm: CPU-h} summed over every offline state of the arm (tuning trials and the frozen state; meta cpu_s)."""
+    out = {}
+    for mp in sorted((pathlib.Path(offline_dir) / feeder).glob("*/*.json")):
+        meta = json.loads(mp.read_text())
+        if "arm" not in meta or "cpu_s" not in meta:
+            continue
+        out[meta["arm"]] = out.get(meta["arm"], 0.0) + float(meta["cpu_s"]) / 3600.0
+    return out
+
+
+def arms_table(tables: dict, *, m: dict, frozen_hp: dict, timing: dict | None, tuning_h: dict, offline_h: dict) -> list:
+    """One row per (feeder, cell, arm) of the run tables (docs/RUN_TABLES.md, Table 4). m: {feeder: DER count};
+    frozen_hp: {feeder: {arm: hp}}; timing: run_timing.py timing.json (results['<feeder>/<cell>/<arm>'] with
+    wall_tick_median_s / wall_tick_p99_s); tuning_h / offline_h: {feeder: {arm: CPU-h}} (tuning_cpu_h, offline_cpu_h).
+    A value that is not available is left empty (None), never filled."""
+    seen = {}
+    for r in tables["runs"]:
+        seen.setdefault((r["feeder"], r["cell"], arm_id(r)), (r["arm"], r.get("label_latency")))
+    wall = {}
+    for key, v in ((timing or {}).get("results") or {}).items():
+        f, _, a = key.split("/")
+        wall[(f, a)] = (v.get("wall_tick_median_s"), v.get("wall_tick_p99_s"))
+    rows = []
+    for (f, cell, aid), (arm, lat) in sorted(seen.items()):
+        b = budget_of(f, arm, (frozen_hp.get(f) or {}).get(arm), m[f], lat)
+        w = wall.get((f, aid), wall.get((f, arm), (None, None)))
+        d4 = tables.get("d4", {}).get((f, cell, aid), {})
+        th_ = tuning_h.get(f) or {}
+        tun = th_.get("B8" if arm == "B7" else arm)          # B7 and both B8 latencies use B8's tuning (A6 §1.4)
+        if tun is None and arm in ("B_nc", "U1", "U2"):
+            tun = 0.0                                        # references: never tuned by design
+        rows.append(dict(feeder=f, cell=cell, arm=aid, **b, wall_median=w[0], wall_p99=w[1], tuning_cpu_h=tun,
+                         offline_cpu_h=(offline_h.get(f) or {}).get(arm, 0.0 if arm not in OFFLINE_ARMS_ else None),
+                         D4_projection_active=d4.get("D4_projection_active"), D4_delta_out=d4.get("D4_delta_out"),
+                         D4_delta_out_max=d4.get("D4_delta_out_max"), D4_n=d4.get("D4_n")))
+    return rows
+
+
+from .offline import OFFLINE_ARMS as OFFLINE_ARMS_  # noqa: E402
+
+
+def write_arms(rows, out_dir) -> str:
+    out = pathlib.Path(out_dir) / "arms.csv"
+    with open(out, "w", newline="") as fh:
+        w = csv.DictWriter(fh, fieldnames=ARM_COLS, extrasaction="ignore"); w.writeheader()
+        for r in rows:
+            w.writerow({k: _num(r.get(k)) for k in ARM_COLS})
+    return str(out)
+
+
+def read_arms(out_dir) -> list:
+    import pandas as pd
+    return pd.read_csv(pathlib.Path(out_dir) / "arms.csv", dtype={"arm": str, "cell": str, "feeder": str}).to_dict("records")
+
+
+METRIC_CELLS_OF = METRIC_CELLS
+
+
+def extras_from_arms(rows) -> dict:
+    """arms.csv rows -> A5's `extras` for Analysis.s_all_full: {metric: {metric cell: {arm: value}}}. Empty values
+    are left out, so that A5 raises 'no value for [...]' on a metric that is not available."""
+    out = {k: {} for k in EXTRA_METRICS}
+    for r in rows:
+        for k in EXTRA_METRICS:
+            v = r.get(k)
+            if v is None or (isinstance(v, float) and not np.isfinite(v)):
+                continue
+            for mc in METRIC_CELLS_OF[r["cell"]]:
+                out[k].setdefault(mc, {})[r["arm"]] = float(v)
+    return out

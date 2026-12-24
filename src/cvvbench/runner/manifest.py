@@ -26,17 +26,37 @@ def _sums() -> list[tuple[str, str]]:
     return out
 
 
+def _stat_sig(paths) -> tuple:
+    out = []
+    for p in paths:
+        try:
+            st = p.stat(); out.append((str(p), st.st_mtime_ns, st.st_size))
+        except FileNotFoundError:
+            out.append((str(p), None, None))
+    return tuple(out)
+
+
+_FROZEN_OK: set = set()          # stat signatures already verified (seeds.root is called ~1500 times per run)
+
+
 def frozen() -> bool:
     """True only if prereg/SHA256SUMS exists and every listed FILE matches its hash (a mismatch raises). The code-tree
-    entry is checked by check_code(), which every non-timing path calls (run_one, seeds.root, stats.frozen_entropy)."""
-    if not (PREREG / "SHA256SUMS").exists():
+    entry is checked by check_code(), which every non-timing path calls (run_one, seeds.root, stats.frozen_entropy).
+    A verified state is remembered by the files' (path, mtime, size): any change re-hashes."""
+    sums = PREREG / "SHA256SUMS"
+    if not sums.exists():
         return False
-    for digest, name in _sums():
+    listed = _sums()
+    sig = _stat_sig([sums] + [ROOT / n for _, n in listed if not n.startswith("@")])
+    if sig in _FROZEN_OK:
+        return True
+    for digest, name in listed:
         if name.startswith("@"):
             continue
         p = ROOT / name
         if not p.exists() or hashlib.sha256(p.read_bytes()).hexdigest() != digest:
             raise RuntimeError(f"freeze manifest mismatch: {name}")
+    _FROZEN_OK.add(sig)
     return True
 
 

@@ -55,12 +55,12 @@ def _trial_failure(st: str, man) -> str | None:
             return st
         raise loader.IncompleteRunsError(f"{st} before its retry: run it again (pool.run_with_retry)")
     raise loader.IncompleteRunsError(st)
-RECORD_VERSION = "cvvbench-tuning-v1"
+RECORD_VERSION = "cvvbench-tuning-v2"
 
 
 # ------------------------------------------------------------------------------------------ 1. Sobol point -> hp
 def _arm_decl(arm: str) -> dict:
-    return yaml.safe_load(matrix.ARMS_YAML.read_text())["arms"][arm]
+    return matrix.arms_decl()[arm]          # cached: arms.yaml is read once per process
 
 
 def _map_dim(spec, u: float):
@@ -150,14 +150,28 @@ def screened_trials(feeder: str, arm: str, *, cache_path=None) -> dict:
                 shortfall=T - len(trials))
 
 
-def tuning_plan(feeder: str, *, cache_dir=None) -> dict:
+def tuned_arms(feeder: str, extra_arms=()) -> tuple:
+    """Arms tuned on the feeder's TP draws: matrix.TUNED, plus `extra_arms` (MV-mix escalation: matrix.MV_UNTUNED
+    without B7, rows with cell_role 'escalation_tuning')."""
+    return tuple(matrix.TUNED[feeder]) + tuple(a for a in extra_arms if a not in matrix.TUNED[feeder])
+
+
+def _rows(feeder: str, extra_arms=()) -> list:
+    rows = matrix.tuning(feeder)
+    for a in tuned_arms(feeder, extra_arms)[len(matrix.TUNED[feeder]):]:
+        rows += [matrix._tp_row(feeder, d, a, 30, f"trial{i}", "escalation_tuning")
+                 for d in schedules.TP_DRAWS for i in range(matrix.n_trials(a))]
+    return rows
+
+
+def tuning_plan(feeder: str, *, cache_dir=None, extra_arms=()) -> dict:
     """hp_table for matrix.to_runspec on the tuning rows, plus the screen record per arm."""
     tab, scr = {}, {}
-    for a in matrix.TUNED[feeder]:
+    for a in tuned_arms(feeder, extra_arms):
         st = screened_trials(feeder, a, cache_path=None if cache_dir is None else
                              pathlib.Path(cache_dir) / feeder / f"screen_{a}.json")
         tab[a] = st.pop("trials"); scr[a] = st
-    tab.update({a: {} for a in matrix.REFS})
+    tab.update({a: {} for a in matrix.REFS + matrix.untuned_scored(feeder)})
     return dict(hp_table={feeder: tab}, screen=scr)
 
 
@@ -165,10 +179,10 @@ def hp_table_tuning(feeder: str, **kw) -> dict:
     return tuning_plan(feeder, **kw)["hp_table"]
 
 
-def runnable_rows(feeder: str, plan: dict) -> list:
+def runnable_rows(feeder: str, plan: dict, extra_arms=()) -> list:
     """Tuning rows that have an admissible trial (a shortfall after the 4 T cap leaves trailing rows unrun)."""
     tab = plan["hp_table"][feeder]
-    return [r for r in matrix.tuning(feeder) if r["arm"] in matrix.REFS or r["hp_key"] in tab[r["arm"]]]
+    return [r for r in _rows(feeder, extra_arms) if not r["hp_key"] or r["hp_key"] in tab[r["arm"]]]
 
 
 # B1-1547 (FR_ruling_B24_B25.md §2.3, D-028): descriptive secondary row, chosen among B1's admissible trials on the
@@ -194,7 +208,7 @@ def select_1547(trials: list, hps: dict) -> dict:
 
 
 # ------------------------------------------------------------------------------------------ 2. offline states
-def prepare_offline(feeder: str, offline_dir, hp_tab: dict) -> list:
+def prepare_offline(feeder: str, offline_dir, hp_tab: dict, arms=None) -> list:
     """Offline arms: one state per trial (<offline_dir>/<feeder>/<arm>/trial<i>) from the REC recording
     <offline_dir>/<feeder>/rec. Existing states with the same hp hash are kept (resumable)."""
     from ..estimators import base
@@ -204,7 +218,7 @@ def prepare_offline(feeder: str, offline_dir, hp_tab: dict) -> list:
     W = world.get(feeder); lib, _, _ = world.library(feeder)
     ctx = base.Context(feeder=feeder, m=len(W.F.der_buses), X0=W.X0, R0=W.R0, vertices=W.V, bank=lib, S=W.F.S,
                        v_ref=W.F.v_ref, a_d=0.1, sigma_n=2e-3)
-    for arm in matrix.TUNED[feeder]:
+    for arm in (arms if arms is not None else matrix.TUNED[feeder]):
         if arm not in offline.OFFLINE_ARMS:
             continue
         cls = run_one.estimator_class(arm)
@@ -218,14 +232,14 @@ def prepare_offline(feeder: str, offline_dir, hp_tab: dict) -> list:
     return done
 
 
-def run_trials(feeder: str, results_root, offline_dir, workers: int = 1) -> list:
+def run_trials(feeder: str, results_root, offline_dir, workers: int = 1, *, extra_arms=()) -> list:
     """Screen the candidates (B1; cached under results_root), build the offline states, then run every admissible
     tuning row of the feeder (resumable through pool)."""
     from . import pool
-    plan = tuning_plan(feeder, cache_dir=results_root)
+    plan = tuning_plan(feeder, cache_dir=results_root, extra_arms=extra_arms)
     tab = plan["hp_table"]
-    prepare_offline(feeder, offline_dir, tab)
-    specs = [matrix.to_runspec(r, tab, offline_dir) for r in runnable_rows(feeder, plan)]
+    prepare_offline(feeder, offline_dir, tab, tuned_arms(feeder, extra_arms))
+    specs = [matrix.to_runspec(r, tab, offline_dir) for r in runnable_rows(feeder, plan, extra_arms)]
     return pool.run_matrix(specs, results_root, workers=workers)
 
 
@@ -283,17 +297,45 @@ def _cost(tr: dict, man: dict, feeder: str) -> np.ndarray:
     return M.cost_from_trace(tr, float(man["ofo"]["rho"]), M.v_ref_for(feeder))
 
 
-def evaluate(feeder: str, results_root, offline_dir, *, n_days: int = 30) -> dict:
-    """Read the tuning run folders and compute every trial's J_tune, the winners and the B7/B8 reuse."""
-    plan = tuning_plan(feeder, cache_dir=results_root)
+SCORE_KEYS = ("m_i", "m_ii", "m_iii", "VM")      # per-arm scores for the comparator ranking (A5; prompt 2026-12-24)
+
+
+def _score(sel: dict, per: list) -> dict:
+    """The winner's family means and VM over the 3 tuning draws (A5 ranks on m_ii / m_iii / m_i / their mean)."""
+    if sel["winner"] is None:
+        return dict(status=sel["status"], J_tune=math.inf, **{k: None for k in SCORE_KEYS})
+    dr = next(t for t in per if t["trial"] == sel["winner"])["draws"]
+    return dict(status="OK", J_tune=sel["J_tune"], **{k: float(np.mean([t[k] for t in dr])) for k in SCORE_KEYS})
+
+
+def _score_trial(results_root, offline_dir, tab, by, refs, feeder, a, key, n_days):
+    terms, bad = [], None
+    for d in schedules.TP_DRAWS:
+        spec = matrix.to_runspec(by[(d, a, key)], tab, offline_dir)
+        st, man, tr = loader.read_run(results_root, spec)
+        try:
+            bad = _trial_failure(st, man)
+        except loader.IncompleteRunsError as e:
+            raise loader.IncompleteRunsError(f"{a} {key or 'run'} draw {d}: {e}") from None
+        if bad:
+            break                                               # infeasible, counted, not replaced (D-028 §5.4)
+        sched, rr = refs[d]
+        terms.append(draw_terms(sched.entries, _cost(tr, man, feeder), rr["U1"], rr["B_nc"], tr["vm_flag"]))
+    return (math.inf if bad else j_tune(terms, n_days)), bad, terms
+
+
+def evaluate(feeder: str, results_root, offline_dir, *, n_days: int = 30, extra_arms=()) -> dict:
+    """Read the tuning run folders; every trial's J_tune, the winners, the B7/B8 reuse, and `scores` (per arm:
+    status, J_tune and the winner's m_i, m_ii, m_iii, VM averaged over the 3 draws) for every tuned arm and every
+    untuned arm of a comparator set (B0). Format: docs/RUN_TABLES.md, "Tuning record"."""
+    plan = tuning_plan(feeder, cache_dir=results_root, extra_arms=extra_arms)
     tab = plan["hp_table"]
-    rows = matrix.tuning(feeder)
     by = {}
-    for r in rows:
+    for r in _rows(feeder, extra_arms):
         by.setdefault((r["draw"], r["arm"], r["hp_key"]), r)
     refs, arms = {}, {}
     for d in schedules.TP_DRAWS:
-        sched = schedules.generate(seeds.TP_CELL[feeder], d, schedules.cell_spec(seeds.TP_CELL[feeder], feeder, d))
+        sched = loader.schedule_of(matrix.to_runspec(by[(d, "U1", "")], tab, offline_dir))
         rr = {}
         for a in matrix.REFS:
             st, man, tr = loader.read_run(results_root, matrix.to_runspec(by[(d, a, "")], tab, offline_dir))
@@ -303,33 +345,34 @@ def evaluate(feeder: str, results_root, offline_dir, *, n_days: int = 30) -> dic
                 raise exc(f"tuning reference {a} on draw {d}: {st} (D-028 §5.4: the tuning of {feeder} stops)")
             rr[a] = _cost(tr, man, feeder)
         refs[d] = (sched, rr)
-    for a in matrix.TUNED[feeder]:
+    for a in tuned_arms(feeder, extra_arms):
         js, per = [], []
         for i in range(len(tab[feeder][a])):                         # admissible trials (screen, D-028 §4.3)
-            terms, bad = [], None
-            for d in schedules.TP_DRAWS:
-                spec = matrix.to_runspec(by[(d, a, f"trial{i}")], tab, offline_dir)
-                st, man, tr = loader.read_run(results_root, spec)
-                try:
-                    bad = _trial_failure(st, man)
-                except loader.IncompleteRunsError as e:
-                    raise loader.IncompleteRunsError(f"{a} trial{i} draw {d}: {e}") from None
-                if bad:
-                    break                                       # infeasible, counted, not replaced (D-028 §5.4)
-                sched, rr = refs[d]
-                terms.append(draw_terms(sched.entries, _cost(tr, man, feeder), rr["U1"], rr["B_nc"], tr["vm_flag"]))
-            J = math.inf if bad else j_tune(terms, n_days)
+            J, bad, terms = _score_trial(results_root, offline_dir, tab, by, refs, feeder, a, f"trial{i}", n_days)
             js.append(J); per.append(dict(trial=i, J_tune=J, infeasible=bad, draws=terms))
         sel = select(js)
         k_fail = sum(t["infeasible"] is not None for t in per)
         sel.update(n_infeasible=k_fail, infeasible_codes=sorted({t["infeasible"] for t in per if t["infeasible"]}),
                    flag=f"tuning failures: {k_fail}" if per and k_fail >= FAILURE_FLAG_FRAC * len(per) else None)
         sel["hp"] = tab[feeder][a][f"trial{sel['winner']}"] if sel["winner"] is not None else None
-        arms[a] = dict(selection=sel, trials=per, screen=plan["screen"][a])
+        arms[a] = dict(selection=sel, trials=per, screen=plan["screen"][a], tuned=True)
         if a == "B1":                                                   # FR B24/B25 §2.3: beside the winner
             arms[a]["selection_1547"] = select_1547(per, tab[feeder][a])
             arms[a]["winner_inside_1547"] = None if sel["hp"] is None else in_1547(sel["hp"])
-    out = dict(version=RECORD_VERSION, feeder=feeder, w_v=W_V, arms=arms)
+    for a in matrix.untuned_scored(feeder):                              # B0: one run per draw, no trials
+        J, bad, terms = _score_trial(results_root, offline_dir, tab, by, refs, feeder, a, "", n_days)
+        per = [dict(trial=0, J_tune=J, infeasible=bad, draws=terms)]
+        sel = select([J]); sel.update(n_infeasible=int(bad is not None), infeasible_codes=[bad] if bad else [],
+                                      flag=None, hp={} if sel["winner"] is not None else None, not_converged=False)
+        arms[a] = dict(selection=sel, trials=per, screen=None, tuned=False)
+    for a, v in arms.items():
+        sc = _score(v["selection"], v["trials"])
+        v["selection"].update(sc)
+        v["selection"]["terms"] = None if sc["m_i"] is None else {k: sc[k] for k in SCORE_KEYS}   # A5 reads this
+        if not v["tuned"]:
+            v["terms"] = v["selection"]["terms"]                                                 # B0 layout (A5)
+    out = dict(version=RECORD_VERSION, feeder=feeder, w_v=W_V, arms=arms,
+               scores={a: {k: v["selection"][k] for k in ("status", "J_tune") + SCORE_KEYS} for a, v in arms.items()})
     out["frozen_hp"] = frozen_hp(out)
     return out
 

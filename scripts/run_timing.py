@@ -87,10 +87,14 @@ def time_all(arms, method, a, hps, out):
                                            timing_only=True)
                 off_cpu = time.process_time() - t0
                 kw["offline_state"] = str(out / f"off_{f}_{arm}_{method}")
-            xs, hl, parts, load = [], [], [], []
+            xs, hl, parts, load, ticks = [], [], [], [], []
             for _ in range(a.repeats):
                 load.append(_loadavg())
-                r = run(RunSpec(f, c, seeds.TIMING_DRAW, 0, arm, days=a.days, hp=hp, **kw))
+                run_one._tick_wall = ticks                # prompt 2026-12-24 item 6: wall time per tick, timing draw only
+                try:
+                    r = run(RunSpec(f, c, seeds.TIMING_DRAW, 0, arm, days=a.days, hp=hp, **kw))
+                finally:
+                    run_one._tick_wall = None
                 xs.append(r["cpu_loop_s_per_day"]); hl.append(r["projection"] or {})
                 parts.append({k: v / max(r["days"], 1) for k, v in r["cpu_parts_s"].items()})
                 load.append(_loadavg())
@@ -99,12 +103,21 @@ def time_all(arms, method, a, hps, out):
                             median=statistics.median(xs), min=min(xs), max=max(xs), runs=xs, method=method,
                             offline_init_cpu_s=off_cpu, setup_cpu_s=r["cpu_setup_s"],
                             parts_median_s_per_day={k: statistics.median(p_.get(k, 0.0) for p_ in parts) for k in set().union(*parts)},
-                            loadavg_1min=load)
+                            loadavg_1min=load, **tick_wall_stats(ticks))
             health[key] = {k: sum(int(h.get(k, 0)) for h in hl) for k in ("calls", "cap_hits", "nonconverged", "kkt_restarts")}
             print(f"[{method}] {f:10s} {c:7s} {arm:4s} median {statistics.median(xs):.3f}  max {max(xs):.3f} CPU-s/day"
                   f"  cap_hits {health[key]['cap_hits']}  nonconv {health[key]['nonconverged']}"
                   + (f"  offline_init {off_cpu:.1f} CPU-s" if off_cpu is not None else ""), flush=True)
     return res, health
+
+
+def tick_wall_stats(ticks) -> dict:
+    """Median and p99 wall time per tick (s) over every tick of every repeat (single thread, draw 2000)."""
+    import numpy as np
+    x = np.asarray(ticks, float)
+    if x.size == 0:
+        return dict(wall_tick_median_s=None, wall_tick_p99_s=None, wall_tick_n=0)
+    return dict(wall_tick_median_s=float(np.median(x)), wall_tick_p99_s=float(np.percentile(x, 99)), wall_tick_n=int(x.size))
 
 
 def decide(health_w3: dict) -> tuple[str, list]:
