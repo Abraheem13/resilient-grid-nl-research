@@ -1,4 +1,4 @@
-# prereg/thresholds.yaml -- DRAFT (A1 v2.8, 2026-12-23). NOT FROZEN.
+# prereg/thresholds.yaml -- DRAFT (A1 v2.9, 2026-12-24; D-028 applied). NOT FROZEN.
 # Every pre-registered number the code reads, with the section of prereg/preregistration.md that fixes it.
 # Values are copied from that text; none is new. Seven fields are null PLACEHOLDERS (one more null, the escalation ceiling, is null by rule), filled at the freeze (never before,
 # never after seeing results) and recorded in the SHA-256 manifest (preregistration.md A17 C-1, C-5). Every null below,
@@ -163,6 +163,7 @@ statistics:              # A10.2-A10.4
     joint_best: "every arm whose paired CI vs the point-best arm includes 0 (count printed)"
     exact_budget_metrics: ranked_exactly   # S, U, mult-adds
     cpu_time: {statistic: production_median, joint_best_within_pct: 10}
+    extra_rows: [B1-1547, screen_rejections_per_arm_and_feeder, tuning_failures_per_arm]   # D-028 2.3, 4.3, 5.4
 
 families:                # D-027 item 3 and its §3 addendum; apply_family refuses any other roster. C = the cell's comparator (statistics.comparator_set)
   # test types: tost (90 % CI inside +-margin), vm_ni (upper 95 % limit <= +1 VM in statistics vm_unit), difference (95 % CI excludes 0), tost_half_ceiling (E)
@@ -251,23 +252,74 @@ families:                # D-027 item 3 and its §3 addendum; apply_family refus
   not_tested: [OC-7, OC-10, OC-12, OC-13, Tab_S-ALL]
   holm_sizes: {F2: 12, F3: 4, F4: 20, F5: 35}
 
+abstract:                # D-028 1 and 5 (5 wins); preregistration.md A13 item 6
+  n_comparisons: 6       # F2 slots: 33-i, 33-ii, 33-iii, MV-mix background, (ii), (iii); written into the template now
+  estimator: N3
+  comparator: statistics.comparator_set   # "best tuned non-oracle method, adaptive and droop included"
+  cost_classes: {a: T_after_holm_tost_and_vm_ni, c: loss_O-3, b: everything_else}   # partition: a + b + c = 6
+  k: subset_of_a_with_O-2_flag
+  d: {overlay: true, rule: A10.2_item_9_ci_form, triggers: [item_2_win_pattern, ci90_N3_minus_U1_below_0, ci90_N3_minus_every_arm_of_C_below_0], point_estimate_only: excluded,
+      y: point_estimate_of_N3_gain_over_C_pct_Jnc, audit_wording: {passed: audited, failed: "exploratory; audit failed in [f]", not_run: "exploratory; not audited"}}   # a loss cannot enter d
+  vm_classes: {m1: "NI: upper 95 % <= +1 under every procedure and passes Holm in F2", m3: "harm: lower > +1 under every procedure", m2: everything_else}   # partition: m1 + m2 + m3 = 6
+  escalated_cell: code_from_F_comparator_same_slot
+  droop_sentence: {x: B0_minus_B1_cost_pct_Jnc_signed, v: B0_minus_B1_vm_per_day_signed, if_F4_test_fails_holm: "(not significant)"}
+  zero_count_clause: deleted
+  word_limit_wc_w: 200
+  only_allowed_cut: '"on average"'
+
 tuning:                  # A7 items 4-6, 11-12
   trials_per_tuned_dim: 8
   trials_min: 32         # rounded up to a power of 2
   trials: {d_le_4: 32, d_5_to_8: 64}   # B1 (5 dims) and N0-N3 get 64 (D-026 item 6; A7 F-1)
-  tuned_dims: {B1: 5, B2: 3, B3: 4, B4: 4, B5: 3, B6: 4, B9: 4, B10: 4, N0: 5, N1: 8, N2: 5, N3: 8}
+  tuned_dims: {B1: 5, B2: 3, B3: 4, B4: 4, B5: 3, B6: 4, B8: 2, B9: 4, B10: 4, N0: 5, N1: 8, N2: 5, N3: 8}   # 13 tuned arms (TP-1); B8 tuned at L = 30 min (src/cvvbench/protocol/budget.py TUNED_DIMS, runner/matrix.py TUNED)
+  reuse: {B7: B8_L30, B8_Linf: B8_L30}   # L swept, not tuned (A6 tuning schedules 1.4); no own trials (A10 F-5)
+  candidate_screen:      # D-028 4.3 item 2: every arm that has an admissibility screen (B1 at present)
+    order: sobol
+    seed: fixed_before_freeze
+    rejected_candidate: skip_take_next_sobol_point   # screen runs before the trial is simulated
+    until: parity_count  # trials.d_le_4 / trials.d_5_to_8 admissible trials
+    max_draws_factor: 4  # 256 for B1
+    cap_reached: {run_with: fewer_trials, shortfall: disclosed}   # all_trials_infeasible rule still applies
+    log: every_rejection # A8 tuning driver
+    report: rejections_per_arm_and_feeder_in_Tab_S-ALL
+  tuning_failures:       # D-028 5.4
+    retry: once
+    learning_or_baseline_arm: {after_retry: [SOLVER_FAIL, CRASH], j_tune: .inf, counts_toward_parity: true, replaced: false, log: true,
+                               report: per_arm_in_Tab_S-ALL, flag_if_share_ge: 0.10, flag_label: "tuning failures: k"}
+    reference_arm:       # any arm J_tune normalises against
+      failure: stops_tuning_of_every_dependent_arm
+      fix: amendment_procedure_D-027_item_5
+      rerun: full_same_seeds
+      partial_reuse: false
+  j_tune_mask:           # D-028 5.5
+    family_i_ticks: "outside [t, max(end, t + W)) of every entry"
+    same_function_as: metrics.background_mask   # MV-mix background endpoint
+    unit_test: both_masks_from_one_function_equal_on_fixture_with_overlapping_entries
   not_converged_flag: best_trial_in_last_quarter
-  b1_droop_ranges:       # D-026 item 6, widened per AGENT_REPORTS/phase4/A3_1547_ranges.md (rule: widen where the standard's range is wider)
+  b1_name: "tuned piecewise-linear local Volt/VAR droop"   # D-028 2.2; "IEEE 1547-type" / "standard-compliant" only if the winner lies inside the transcribed ranges (checked by A1, printed in the caption)
+  b1_droop_ranges:       # D-026 item 6, widened per AGENT_REPORTS/phase4/A3_1547_ranges.md (rule: widen where the standard's range is wider); kept by D-028 2.1
     delta_db: [0.0, 0.03]
     delta_s_minus_delta_db: [0.01, "0.18 - delta_db"]   # delta_s <= 0.18 (ruled 0.08 / 0.10, widened)
     delta_s_max: 0.18
     gamma_r_per_min: [0.05, 1.0]
-    delta_c_pu: [-0.05, 0.05]   # curve centre V_c = v_ref + delta_c (ruled +-0.03, widened)
+    V_c_abs_pu: [0.95, 1.05]    # curve centre, absolute, both feeders (D-028 4.3 item 1); replaces v_ref +- 0.05
+    delta_c_pu: "V_c - v_ref"   # case33bw (v_ref 1.0): [-0.05, 0.05]; mvrural_x2 (v_ref 1.025): [-0.075, 0.025]
     T_v_s: {off: .inf, range: [300, 5000]}   # autonomous V_ref adaptation; inf = off (mapped as R-25)
     untuned_reference: A7_curve   # 0.92 / 0.98 / 1.02 / 1.08 p.u.; T_v = inf; gamma_r = 0.5
-    admissibility_screen: every_V_c
+    admissibility_screen:  # D-028 4.1-4.2; applied before the trial runs, over the whole space
+      finite_T_v: admissible_adaptive   # src/cvvbench/control/droop.py; replaces the old screen
+      T_v_inf: admissible
+      dead_band_patterns: all           # patterns=True in both screens
+      cost_cpu_h: 1.2                   # charged to C
     source_note: "checked against secondary sources that transcribe IEEE 1547-2018 Table 8; the standard itself was not consulted"
-    outside_standard_kept: [delta_s_minus_delta_db_below_0.02, gamma_r_below_0.785]   # enlarge the droop's space; disclosed; FR to confirm (A3 §3)
+    outside_standard_kept: [delta_s_minus_delta_db_below_0.02, gamma_r_below_0.785]   # enlarge the droop's space; disclosed (D-028 2.1)
+    transcribed_ranges: {delta_db: [0.0, 0.03], delta_s_minus_delta_db_min: 0.02, delta_s_max: 0.18, V_c_abs_pu: [0.95, 1.05], T_v_s: [300, 5000], gamma_r_per_min: [0.785, 1.0]}   # A3 table; gamma_r from OLRT 1-90 s at a 1-min tick
+  b1_1547:               # D-028 2.3: pre-specified descriptive secondary row
+    selection: lowest_j_tune_among_the_same_64_admissible_trials_inside_transcribed_ranges   # tuning draws; no new trials
+    test_runs_only_if: b1_winner_outside_transcribed_ranges   # else B1-1547 = B1, one footnote
+    status: descriptive  # Tab. S-ALL and the droop paragraph; no Holm family (F4 stays 20)
+    budget: {charged_to: C, if_C_would_exceed_cap: dropped_before_any_ladder_step_and_disclosed}
+    if_no_trial_in_subspace: "no compliant trial among 64"   # no row, no re-tuning
   w_v_pct_Jnc_per_violation_minute: 1.0   # J_tune only
   offline_passes: {exact_accumulators: 1, iterative_components: 3}
   schedules_document: AGENT_REPORTS/phase4/A6_tuning_schedules.md   # as approved with changes by FR (D-022)

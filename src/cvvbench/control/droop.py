@@ -147,9 +147,9 @@ def _slope_sets(k: np.ndarray, patterns: bool):
     return [k * np.array([(i >> j) & 1 for j in range(m)], float) for i in range(2 ** m)]   # all 2^m, incl. 0
 
 
-def admissible(vertices: np.ndarray, qmax: np.ndarray, P: DroopParams, patterns: bool = False) -> bool:
-    """A6 §4.2 screen (unchanged; T_v = inf): max_v ||(1 - g) I - g K X_v||_2 < 1, K = diag(k_q). With patterns=True
-    every dead-band pattern K_S = diag(k_i s_i), s in {0, 1}^m, is checked as well (A6-B1-2)."""
+def admissible(vertices: np.ndarray, qmax: np.ndarray, P: DroopParams, patterns: bool = True) -> bool:
+    """A6 §4.2 screen (T_v = inf): max_v ||(1 - g) I - g K_S X_v||_2 < 1 over EVERY dead-band pattern
+    K_S = diag(k_i s_i), s in {0, 1}^m (default, D-028 §4.2). patterns=False is the pre-D-028 full-slope check only."""
     k = qmax / (P.d_s - P.d_db); m = len(k); g = P.gamma_r
     I = np.eye(m)
     return max(np.linalg.norm((1 - g) * I - g * (ks[:, None] * Xv), 2)
@@ -166,7 +166,7 @@ def augmented(Xv: np.ndarray, ks: np.ndarray, g: float, a: float) -> np.ndarray:
 C_GRID = np.geomspace(1e-3, 1e3, 61)
 
 
-def admissible_adaptive(vertices: np.ndarray, qmax: np.ndarray, P: DroopParams, patterns: bool = False,
+def admissible_adaptive(vertices: np.ndarray, qmax: np.ndarray, P: DroopParams, patterns: bool = True,
                         c_grid: np.ndarray = C_GRID):
     """D-026 screen for T_v < inf: there is ONE scale c > 0 (from a fixed grid) with
     max_v ||D_c A_v D_c^-1||_2 < 1, D_c = diag(I_m, c I_m). This is a contraction of (q_c, L) in a fixed weighted norm

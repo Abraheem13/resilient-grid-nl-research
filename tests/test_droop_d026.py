@@ -166,8 +166,8 @@ def test_widened_box_and_curve_centre_band():
 
 
 def test_screen_on_wider_box_scalar_jury():
-    """On the widened box the scalar screen equals the Jury condition: wider d_s only lowers k_q, d_c does not enter
-    the incremental map. Grid over the whole D-026/A3 box, synthetic scalar sensitivities."""
+    """On the widened box the full-slope scalar screen equals the Jury condition; the all-pattern screen (D-028 default)
+    is sufficient and stricter. Wider d_s only lowers k_q; d_c does not enter the incremental map."""
     qm = np.array([0.3])
     for d_db in (0.0, 0.03):
         for d_s in (d_db + 0.01, 0.10, 0.18):
@@ -178,12 +178,13 @@ def test_screen_on_wider_box_scalar_jury():
                             P = droop.DroopParams(d_db=d_db, d_s=d_s, gamma_r=g, v_ref=1.0, d_c=d_c, T_v_s=T)
                             k = 0.3 / (d_s - d_db); a = k * x; al = P.alpha
                             rho = max(abs(np.linalg.eigvals(droop.augmented(np.array([[x]]), np.array([k]), g, al)))) 
-                            ok, _ = droop.admissible_adaptive(np.array([[[x]]]), qm, P)
+                            ok, _ = droop.admissible_adaptive(np.array([[[x]]]), qm, P)           # all patterns
+                            ok_full, _ = droop.admissible_adaptive(np.array([[[x]]]), qm, P, patterns=False)
                             if ok:
-                                assert rho < 1.0                                         # sufficiency
+                                assert rho < 1.0 and ok_full                             # sufficiency; patterns stricter
                             jury = 4 - 2 * g * (1 + a) - 2 * al + g * al > 1e-3 and abs((1 - g) * (1 - al) - g * a) < 1 - 1e-3
                             if jury:
-                                assert ok, (d_db, d_s, g, T, x)                          # not conservative in 1-D
+                                assert ok_full, (d_db, d_s, g, T, x)                     # full slope: not conservative in 1-D
                             dc0 = droop.admissible_adaptive(np.array([[[x]]]), qm,
                                                             droop.DroopParams(d_db=d_db, d_s=d_s, gamma_r=g, v_ref=1.0,
                                                                               T_v_s=T))[0]

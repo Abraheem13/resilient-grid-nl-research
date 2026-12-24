@@ -3,7 +3,7 @@
 Steps, per feeder (TP-1 = case33bw, TP-2 = mvrural_x2), per tuned arm (matrix.TUNED):
   1. trial i = Sobol point i of seeds.sobol_points(feeder, arm, d, T) (frozen ROOT, key (F, TP-n, 0, 300 + arm));
      `hp_from_unit(arm, u)` maps it to hyper-parameters by the ranges of configs/methods/arms.yaml (A6, generated
-     from the code), dimensions in the file's order. B1 uses control.droop.hp_from_unit (its w_s rule).
+     from the code), dimensions in the file's order. B1 uses control.droop.hp_from_unit (its w_s and absolute V_c rules, v_ref of the feeder).
   2. the trial runs on the tuning draws 1000-1002 (seed 0, 30 days), with its own offline state (offline arms,
      re-initialised per trial from the REC recording, `prepare_offline`) and the REC Gamma_0 (F_IV arms);
      the references B_nc and U1 run once per draw.
@@ -33,7 +33,7 @@ import yaml
 
 from ..data import schedules, seeds
 from ..protocol import metrics as M
-from . import checkpoint, matrix, offline
+from . import checkpoint, loader, matrix, offline
 
 W_V = 1.0                     # % J_nc per violation-minute, tuning only (A6 §1.4, ratified)
 INFEASIBLE = ("CERT_BREACH", "ESTIMATOR_FAIL")   # KR-5 event or estimator failure -> J_tune = +inf
@@ -79,7 +79,7 @@ def _map_dim(spec, u: float):
     raise ValueError(f"unknown sampling {spec!r}")
 
 
-def hp_from_unit(arm: str, u) -> dict:
+def hp_from_unit(arm: str, u, feeder: str | None = None) -> dict:
     """One point u in [0, 1)^d -> the arm's hp, by configs/methods/arms.yaml `sampling` (order of `ranges`)."""
     u = np.asarray(u, float); dec = _arm_decl(arm); rng = dec["ranges"]
     if u.shape != (len(rng),) or len(rng) != int(dec["tuned_dims"]):
@@ -88,7 +88,9 @@ def hp_from_unit(arm: str, u) -> dict:
         raise ValueError("Sobol point outside [0, 1)")
     if arm == "B1":
         from ..control import droop
-        return droop.hp_from_unit(u)
+        if feeder is None:
+            raise ValueError("B1 needs the feeder: its curve-centre band is absolute (droop.hp_from_unit v_ref)")
+        return droop.hp_from_unit(u, v_ref=M.v_ref_for(feeder))
     return {k: _map_dim(v, float(x)) for (k, v), x in zip(rng.items(), u)}
 
 
@@ -96,7 +98,7 @@ def trial_hps(feeder: str, arm: str) -> dict:
     """{'trial<i>': hp} for the first T Sobol points of the arm, before any screen (needs the frozen ROOT)."""
     T = matrix.n_trials(arm); d = int(_arm_decl(arm)["tuned_dims"])
     pts = seeds.sobol_points(feeder, arm, d, T)
-    return {f"trial{i}": hp_from_unit(arm, pts[i]) for i in range(T)}
+    return {f"trial{i}": hp_from_unit(arm, pts[i], feeder) for i in range(T)}
 
 
 # ------------------------------------------------------------------------------------------ 1b. stability screens
@@ -135,7 +137,7 @@ def screened_trials(feeder: str, arm: str, *, cache_path=None) -> dict:
     trials, idx, log = {}, {}, []
     j = 0
     while len(trials) < T and j < SCREEN_CAP * T:
-        hp = hp_from_unit(arm, pts[j]); key = f"{j}:{offline.hp_sha(hp)}"
+        hp = hp_from_unit(arm, pts[j], feeder); key = f"{j}:{offline.hp_sha(hp)}"
         if key not in cache:
             cache[key] = SCREENS[arm](feeder, hp)
         r = cache[key]; log.append(dict(sobol_index=j, ok=r["ok"], c=r["c"]))
@@ -176,7 +178,8 @@ B1_1547 = dict(w_s_min=0.02, gamma_r_min=0.785)
 
 
 def in_1547(hp: dict) -> bool:
-    return (hp["d_s"] - hp["d_db"]) >= B1_1547["w_s_min"] and hp["gamma_r"] >= B1_1547["gamma_r_min"]
+    tol = 1e-12                                 # bounds are inclusive; d_s - d_db is a float difference
+    return (hp["d_s"] - hp["d_db"]) >= B1_1547["w_s_min"] - tol and hp["gamma_r"] >= B1_1547["gamma_r_min"] - tol
 
 
 def select_1547(trials: list, hps: dict) -> dict:
@@ -282,7 +285,6 @@ def _cost(tr: dict, man: dict, feeder: str) -> np.ndarray:
 
 def evaluate(feeder: str, results_root, offline_dir, *, n_days: int = 30) -> dict:
     """Read the tuning run folders and compute every trial's J_tune, the winners and the B7/B8 reuse."""
-    from . import loader
     plan = tuning_plan(feeder, cache_dir=results_root)
     tab = plan["hp_table"]
     rows = matrix.tuning(feeder)

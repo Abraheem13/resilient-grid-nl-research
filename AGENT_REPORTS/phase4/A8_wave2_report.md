@@ -433,6 +433,54 @@ tests/test_wave2.py                                                      44 pass
 - No real tuning or evaluation run (blinding). `prepare_offline` and `run_trials` are exercised only up to the refusal path.
 - I have not checked that `thresholds.yaml` holds the D-027 keys (A1 is writing them).
 
+## 15. Droop screen, D-028 gaps, A1 v2.9 (A8 parts)
+
+**Header.** A8, 2026-12-24. Prompts:
+- `_prompts/2026-12-23_droop_screen.md`;
+- `_prompts/2026-12-23_FR_D028_gaps.md`;
+- `_prompts/2026-12-23_A1_v29.md` (A8 sections).
+
+Rulings: `FR_ruling_B24_B25.md` §2.3, §4, §5.4, §5.5.
+
+Constraints held: synthetic folders only, no SHA256SUMS in prereg/, no git in the repository.
+
+### 15.1 Changes
+| Item | Where | What |
+|---|---|---|
+| Screen before every B1 trial | `runner/tuning.py` `screen_b1`, `SCREENS`, `screened_trials` | `droop.admissible_adaptive` over W.V, at Q = 0.44 S, with every dead-band pattern. Same path for every screened arm |
+| Rejection rule (§4.3) | same; `seeds.sobol_points(extend=4)` | A rejected point is skipped and the next Sobol point is taken, until T admissible, with at most 4T drawn. A shortfall is recorded. Every rejection is logged (index, ok, c). Results are cached by hp hash |
+| Trial failures (§5.4) | `tuning._trial_failure`, `TuningStopped` | SOLVER_FAIL or CRASH after the retry makes the trial infeasible. It counts and is not replaced. A failure before the retry is an error. 10 % or more failures give the flag "tuning failures: k". A failed B_nc or U1 stops the feeder's tuning |
+| Family (i) mask (§5.5) | `tuning.day_windows` | Uses `metrics.background_mask`. A test checks that it is one function, with equal masks on overlapping entries |
+| B1-1547 (§2.3) | `tuning.select_1547`, `in_1547` | Chosen from the same admissible trials (w_s ≥ 0.02, γ_r ≥ 0.785, inclusive). Recorded beside the winner, with `winner_inside_1547`. If none qualify: "no compliant trial among n" |
+| B1 map | `tuning.hp_from_unit(arm, u, feeder)` | Follows A6's new `droop.hp_from_unit(u, v_ref=)`. The feeder is required for B1 |
+| freeze.py (D-028 A8 item 2) | `scripts/freeze.py` `git_state` | Refuses modified, staged, untracked or ignored files under src/, configs/, scripts/, prereg/ and the lock files. Bytecode and its own SHA256SUMS are exempt. Writes `# commit <id>` |
+| Screen cost (§4.2) | `costing.screen_cost` | 33 CPU-s per candidate × 64 per feeder = 1.17 CPU-h, charged to C. C is now 181.5 (central) and 190.2 (conservative) |
+| test_d022 | `tests/test_d022.py` | Expects 64 trials for B1 |
+
+### 15.2 Review of A6's two checkpoint lines in run_one.py
+- **Save:** `droop=dP.state_dict()`. **Load:** `dP.load_state_dict(s.get("droop") or {})`.
+- Both are correct:
+  - L is saved as `droop/L`.
+  - An empty dict for the other arms flattens to nothing and loads as a no-op.
+  - `dP` is built before the resume.
+- New test: B1 with finite T_v on the timing draw (3 days, killed after day 2, resumed) gives a bit-identical traj hash.
+
+### 15.3 Tests (nice 10)
+```
+tests/test_a10_fix.py                                                       20 passed in 64.54s
+tests/test_runner.py test_d023.py test_costing.py test_post_freeze.py       30 passed in 142.08s
+tests/test_data.py test_equal_start.py test_golden.py test_d022.py test_droop_d026.py   62 passed, 1 failed
+tests/test_wave2.py                                                         44 passed in 77.17s
+```
+- **The one failure is A6's** `test_droop_d026.py::test_screen_on_wider_box_scalar_jury` (point (0.0, 0.01, 0.05, 300, 0.2)).
+  - It uses only `control/droop.py`, which is A6's file; I did not edit it.
+  - A6 must look at it before the screen counts are trusted.
+- The freeze test now uses git only inside its temporary copy.
+
+### 15.4 Open
+1. A6's failing scalar-jury test (above).
+2. The B1-1547 bounds are coded in `tuning.B1_1547`. A key in thresholds.yaml would be better (A1).
+
 ## 10. Sources
 
 A1 v2.3 §A6.2, §A6.3, §A7, §A8; A5 report §3.3, §14.9(c) and code `certC2.py`, `certC3.py`, `mvr_cert2.py`, `sim2.py` (l. 72–82), `run_g2b.py` (l. 9); A6 wave-1 report §4 (IR-1…IR-3), A6 spec §2.3, §3.5, §6.2; A7 G1 `fam12.py`, `fam3.py` and pickles; `gate3/A7_addendum_year_length.md`; FR D-020, D-022 (`FR_ruling_tuning_schedules.md`), D-023 (`FR_ruling_outcome_rules.md` §3 P-14, §4, RL-6, RL-11); I-070 prompt; `phase3/pilot_code/a8p3_v2/budget_v4.py`; `A6_tuning_schedules.md` §1–§4, §6; `protocol/metrics.py` (`tick_violation`, `run_metrics`); ISSUE_TRACKER I-064; coordinator messages on D-021, D-022 and I-064.

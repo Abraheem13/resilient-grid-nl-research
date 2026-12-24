@@ -305,7 +305,8 @@ No table assumes 299. The budget therefore stands as long as A8 confirms that th
   - B1 now has 64 trials.
   - B7 needs no TP runs; its frozen hp = B8 L30's.
   - B1's hp comes from `droop.hp_from_unit(sobol point, v_ref=feeder v_ref)`.
-- **For FR:**
+- **Ruled by FR (D-028 §4):** (a) the adaptive screen is accepted; (b) dead-band patterns are used in both screens, and `patterns=True` is now the default in `droop.py`; rejected candidates are replaced (A8). Question (c) is open for B-25.
+- **For FR (as asked before D-028):**
   - (a) Is the adaptive screen (`admissible_adaptive`) accepted in place of "the same screen", given the counterexample?
   - (b) Should slope patterns be used in both screens (A6-B1-2)?
   - (c) Should the two values outside the standard (A3 §3) be kept?

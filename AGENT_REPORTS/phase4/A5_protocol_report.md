@@ -448,3 +448,61 @@ How to read the table:
 - **This is not a 33-i prediction.** The 33-i SE scale is unmeasured (A1 §A10.4 "unverified").
 
 Tests: 70 pass (`tests/test_protocol_*.py`).
+
+## 10. A10/A7 findings, D-027 and D-028 §5 applied (prompts `2026-12-23_A10_findings_fix.md`, `_A7_findings_fix.md`, `_D027_apply.md`, `_A1_v29.md`, A5 sections)
+
+**Code (A5 files only).** `stats.py`, `outcomes.py`, `metrics.py`, `tables.py` and the new driver `protocol/analysis.py`. New tests are `tests/test_protocol_analysis.py` and `tests/synth_runs.py`, a synthetic generator whose truth is known. **87 protocol tests pass.**
+
+| Finding / rule | Fix |
+|---|---|
+| A10 F-1 | One ceiling format, `stats.g2_ceiling` → {mean, lo, hi, t_lo, t_hi, …}. `check_ceiling` refuses a ceiling without a CI, and also refuses the old keys `boot_lo`/`boot_hi`. The ceiling now feeds `e_half_ceiling` directly (test: E reads "pass", where before it was skipped). |
+| A10 F-2, F-3 | `vm`, `ceiling`, `vs_u1` (evaluation data) and `vs_R` are mandatory, under the same procedure list as cost; a missing one raises. Win pattern (i) and item 9 (ii) use the **evaluation** gap (vs_u1 − Δ). The tuning gap sets only the TOST margin. |
+| A10 F-4 / D-027 §1 | `stats.intervals(p, rng, B, procs, expected_draws)`: the procedure list is fixed per cell from `statistics.procedures`. A missing draw raises. The balance check raises unless the imbalance is explained by recorded failed pairs. `draw_t` is added for whole-run ratios (df 2, computed on per-draw estimates). |
+| A7 B-2 (a) / D-027 §8 | `two_stage_bootstrap` draws **one seed vector per draw** and shares it across windows (vectorised). Coverage test: ≥ 0.88; the old code gave 0.66. |
+| A7 B-2 (b) | MV-mix background uses BlockRatio with block7 + block28 + draw_t. `run_metrics` now returns the day-level sums `day_num`, `day_den`, `day_kept`, `day_VM` and `day_VI`. |
+| D-027 §2, §7, §9 | C⁻ and the reference set are read from yaml. `NEVER_REFERENCE` is asserted. Choosing the comparator: the lowest tuning score wins, and ties go to the C⁻ order. In an escalated cell the comparator comes from `escalated_cell` (F⁻). Test: N3 or B7 ranked first in tuning is never chosen. |
+| D-027 §3 / A10 B-1 | `apply_family(tests, family, roster)` covers F2–F5 and E. It refuses a missing roster or any key mismatch. Holm is implemented for F3, F4 and F5 (`difference_test`, two-sided, max p over procedures). `ofo_droop_wording` encodes the §3 addendum (MV-mix needs W on all three cost endpoints, and no VM/VI L). The driver reads the A1 rosters: 12 / 4 / 20 / 35 / 5. |
+| D-027 §4 | Failed runs: pairs are dropped and the count is printed. CERT_BREACH gives "not shown (certificate breach)". If ≥ 10 % of runs fail, a whole draw is lost, or the comparator fails, the code reads "inconclusive (run failures: k)". A run missing from the tables (not a failure row) raises. |
+| A10 item 4 | `analysis.check_constants()` compares every code constant with thresholds.yaml and currently returns []. A test asserts this and shows that a changed margin is detected. |
+| A7 m-1, m-2 | `metrics.back_to_back_count` and `background_near_entry_share` are descriptive and appear in `run_metrics` for MV-mix background. |
+| D-028 §5.1, §5.2 | `outcomes.abstract_counts(F2 output, audits)` returns [a] [b] [c] [k] [d] [f] [m1]–[m3], [x] and [y], plus the two filled clauses. Tests check that both partitions sum to 6 (enforced) and that [d] overlaps a T. A point-only trigger is not counted in [d]. |
+
+**End-to-end, synthetic** (`test_protocol_analysis.py`, B = 999). Six known-truth cases pass:
+
+| Case | Result |
+|---|---|
+| No gap | T in all 6 cost slots and NI in all 6 VM slots; the 3-draw rows carry "3 schedule draws; draw-level t, df 2" |
+| True gain in 33-ii | "exceeds prediction" plus the audit |
+| True harm in 33-iii | L |
+| VM harm in MV-mix (ii) | L, and the VM test reads harm |
+| One missing draw | an error, if the runs are absent; "inconclusive (run failures: 10)", if they are failure rows |
+| N3 ranked first in tuning | never chosen as the comparator |
+
+Tab. S-ALL marks also run end to end.
+
+**Rates at the boundary** (`scratchpad/a5p4/rates_d027.py` → `rates_d027_{w5,w3,r3}.txt`).
+- **Design:** R = 400, B = 1,000; ruled rules, with every procedure required. Window noise 0.05, run SD 0.05, VM draw SD = 3 × the cost draw SD.
+- **Scenarios:** false T is measured at Δ = +0.25; false L at Δ = 0; false NI at ΔVM = +1.
+
+| Cell type | Draw SD | False T | False L | False NI | True null: T / inconclusive |
+|---|---|---|---|---|---|
+| 5-draw windows (33-ii, 33-iii) | 0 / 0.02 / 0.05 / 0.10 | 0.025 / 0.030 / 0.043 / 0.052 | 0 | 0.010 / 0.015 / 0.040 / 0.018 | 1.00 / 1.00 / 1.00 / 0.94 (inconclusive 0.06 at 0.10) |
+| 3-draw windows (MV-mix (ii), (iii)) | same | 0.007 / 0.037 / 0.050 / 0.060 | 0 | 0 / 0.018 / 0.015 / 0.010 | 1.00 / 1.00 / 0.94 / 0.45 (inconclusive **0.06 at 0.05, 0.55 at 0.10**) |
+| 3-draw whole run (33-i, MV-mix background) | same | 0.013 / 0.018 / 0.043 / 0.052 | 0 | 0 / 0.010 / 0.018 / 0.020 | 1.00 / 1.00 / 0.95 / 0.44 (inconclusive **0.05 at 0.05, 0.56 at 0.10**) |
+
+How to read the table:
+- **False T** is at or below 0.05 within Monte-Carlo error (SE 0.011). Two values sit at the edge: 0.060 for the 3-draw windows and 0.052 for the 5-draw windows and the 3-draw whole run, both at draw SD 0.10.
+- **False NI** is ≤ 0.04.
+- **False L at Δ = 0 is 0 by construction.** L needs every 95 % CI above 0 and no tie.
+- **Under a true null, the 3-draw cells become "inconclusive" more than half the time at a draw SD of 0.10**, as FR §1.2 (b) expected.
+
+**Issues for FR / A8 / A1 (not settled in code):**
+1. **A8: whole-run cells need a day table** `days.csv` (`analysis.DAY_COLS`: run_id, metric_cell, day, num, den, kept, VM, VI). RUN_TABLES v1 has only the run-level `primary`, so the block bootstraps and the per-day VM unit cannot be formed from it. `metrics.run_metrics` already returns the fields.
+2. **A8/FR: the comparator interface.** The driver takes `tuning = {matrix cell: {arm: {J, excess}}}`. Which J_tune term ranks C⁻ per cell is not fixed. A6 §74 says "the cell's tuning windows", while the tuning record is per feeder, with m_i, m_ii and m_iii. MV-mix uses one C for all three endpoints.
+3. **A1/A8: arm names.** The roster has B8_30min and B8_inf in 33-iii but plain B8 in 33-ii. The driver maps variants L30 and Linf to the suffixes, and a mismatch raises.
+4. **FR: [x] for a VM-only loss.** A slot that is L through VM harm has a cost point near 0, which enters the [x] range. Also, in the "outperformed" rule, "VM and VI both 0" is detected only as exact zeros.
+5. **My readings:**
+   - The [a]/[b]/[c] class is taken from the code before the item-9 relabel ("exceeds prediction"), so that [d] can overlap T, as §5.2 says.
+   - When [a] = 0, the first clause present carries "of 6 comparisons".
+   - The droop sentence's [±x]/[±v] (4 cells, one number) is not filled.
+6. **Holm resolution needs B ≥ 999.** A bootstrap p cannot fall below 1/(B+1). Production uses B = 10,000.

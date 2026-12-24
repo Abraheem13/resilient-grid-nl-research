@@ -523,7 +523,7 @@ def vm_class(t: dict) -> str:
 
 
 def _rng(v):
-    v = sorted(v)
+    v = sorted(round(float(x), 2) + 0.0 for x in v)          # no "-0.00"
     return f"{v[0]:.2f}" if len(v) == 1 or round(v[0], 2) == round(v[-1], 2) else f"{v[0]:.2f}–{v[-1]:.2f}"
 
 

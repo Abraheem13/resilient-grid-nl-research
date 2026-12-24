@@ -372,9 +372,15 @@ def test_hp_from_unit_against_independent_reference():
     assert p["eta_c"] == pytest.approx(math.sqrt(1e-3 * 1e-1))       # midpoint of [1/4, 1) -> geometric mean
     p = tuning.hp_from_unit("B10", np.array([0.5, 0.5, 0.2, 0.5]))
     assert math.isinf(p["h_cs"]) and p["kappa_cs"] == pytest.approx(0.5)
-    b1 = tuning.hp_from_unit("B1", np.array([0.5] * 5))
     cap = yaml.safe_load((REPO / "configs" / "methods" / "arms.yaml").read_text())["arms"]["B1"]["d_s_max"]
-    assert set(b1) == {"d_db", "d_s", "gamma_r", "d_c", "T_v_s"} and b1["d_s"] <= cap + 1e-15   # A6's map, A6's cap
+    from cvvbench.control import droop
+    for f in ("case33bw", "mvrural_x2"):
+        b1 = tuning.hp_from_unit("B1", np.array([0.5] * 5), f)
+        assert b1 == droop.hp_from_unit(np.array([0.5] * 5), v_ref=M.v_ref_for(f))     # A6's map with the feeder's v_ref
+        assert set(b1) == {"d_db", "d_s", "gamma_r", "d_c", "T_v_s"} and b1["d_s"] <= cap + 1e-15
+        assert 0.95 - 1e-12 <= M.v_ref_for(f) + b1["d_c"] <= 1.05 + 1e-12                 # absolute V_c band
+    with pytest.raises(ValueError):
+        tuning.hp_from_unit("B1", np.array([0.5] * 5))                                    # feeder required
     for bad in (np.array([0.5] * 4), np.array([0.5, 0.5, 1.0])):
         with pytest.raises(ValueError):
             tuning.hp_from_unit("B2" if len(bad) == 3 else "B1", bad)
@@ -471,7 +477,7 @@ def test_screen_b1_calls_adaptive_screen_with_all_patterns(monkeypatch):
     def spy(V, qm, P, patterns=False, **k):
         calls.update(V=np.shape(V), qm=qm, P=P, patterns=patterns); return False, None
     monkeypatch.setattr(droop, "admissible_adaptive", spy)
-    hp = droop.hp_from_unit(np.full(5, 0.5))
+    hp = droop.hp_from_unit(np.full(5, 0.5), v_ref=1.0)
     r = tuning.screen_b1("case33bw", hp)
     W = world.get("case33bw")
     assert r == dict(ok=False, c=None) and calls["patterns"] is True and calls["V"] == np.shape(W.V)
@@ -538,7 +544,7 @@ def test_b1_checkpoint_resume_bit_identical_with_adaptive_reference(tmp_path):
     """Review of A6's two checkpoint lines (D-026 L state): timing draw, classical arm, timing-only output."""
     from cvvbench.control import droop
     from cvvbench.runner.run_one import run
-    hp = droop.hp_from_unit(np.array([0.3, 0.4, 0.6, 0.5, 0.6]))
+    hp = droop.hp_from_unit(np.array([0.3, 0.4, 0.6, 0.5, 0.6]), v_ref=1.0)
     assert math.isfinite(hp["T_v_s"])
     sp = RunSpec("case33bw", "33-ii", seeds.TIMING_DRAW, 0, "B1", days=3, ckpt_days=1, hp=hp)
     full = run(sp)["traj_sha256"]
