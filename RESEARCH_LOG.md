@@ -114,3 +114,4 @@
 - Review of the analysis path found I-095, confirmed by running the code: two cases with a rule in the plan but no working path. Sent to A8, A5 and FR.
 - D-028 §9 logged. Orchestrator does not accept the fallback cut of 'on average' nor the dropped 'within' before the CI range (both change the meaning); cuts of the same length without a change of meaning proposed to FR.
 - D-028 §9.4 (20:53 UTC): 'within' restored, 'on average' protected; FR declined the short margin wording because the plan fixes the basis in the abstract; accepted. Template 199 words, 200 with a failed audit; recounted by orchestrator.
+- Plan v2.12 (draft, not frozen) with D-028 §9; orchestrator checked: abstract identical to the final template, rosters 12/4/20/35/5. Open: the slot [e] in the long form (FR).

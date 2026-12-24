@@ -1,4 +1,4 @@
-# prereg/thresholds.yaml -- DRAFT (A1 v2.11, 2026-12-24; D-028 incl. its 6-8 applied; the version to freeze once the timing values are in). NOT FROZEN.
+# prereg/thresholds.yaml -- DRAFT (A1 v2.12, 2026-12-24; D-028 incl. its 6-9 applied; the version to freeze once the timing values are in). NOT FROZEN.
 # Every pre-registered number the code reads, with the section of prereg/preregistration.md that fixes it.
 # Values are copied from that text; none is new. Seven fields are null PLACEHOLDERS (one more null, the escalation ceiling, is null by rule), filled at the freeze (never before,
 # never after seeing results) and recorded in the SHA-256 manifest (preregistration.md A17 C-1, C-5). Every null below,
@@ -119,7 +119,7 @@ statistics:              # A10.2-A10.4
     MV-mix_background: [block7, block28, draw_t_df2]       # whole run, background mask A9 P4 (c); seeds-only path removed
   draw_t: {estimate: per_draw_with_cell_estimator_then_paired_t, vm_two_sided_level: 0.95, t_0975_df2: 4.30, balance_check: assert, pooled_point_estimate: printed}
   three_draw_row_label: "3 schedule draws; draw-level t, df 2"   # every 3-draw row; MV-mix rows also carry 'conditional on the drawn schedules' (A10 M-4)
-  bca: reported_never_changes_a_code   # A10 minor
+  bca: {report: window_cells_only, block_cells: not_defined_no_jackknife, changes_a_code: never}   # A10 minor; D-028 9.3 item 7 (N10-a): 33-i and MV-mix background print 'not computed (block bootstrap)'
   comparator_set:                 # C-: label-free, non-oracle, non-NL arms of the cell's set (D-027 item 2)
     "33-ii": [B0, B1, B2, B3, B4, B5, B6, B9, B10]
     "33-iii": [B0, B1, B2, B4, B5, B6]
@@ -174,6 +174,10 @@ statistics:              # A10.2-A10.4
     nearest_sd: {grid: [0, 0.02, 0.05, 0.10], ties: up, above_max: "outside the simulated range"}
     rerun_with_every_procedure_flag: required   # A5 reruns the table; flag rate printed under both rules (D-028 8.10)
     false_L_under_run_effect: reported          # A7 m-b (seed SD 0.3), beside the table
+    worse_flag_null_rate:   # A5_protocol_report.md 13.4 (same seeds); every procedure (ruled) vs at least one (old)
+      every_procedure: {five_draw_windows: [0.018, 0.022, 0.022, 0.013], three_draw_windows: [0.003, 0.013, 0.020, 0.020], three_draw_whole_run: [0, 0.010, 0.030, 0.015]}
+      at_least_one: {five_draw_windows: [0.043, 0.048, 0.072, 0.058], three_draw_windows: [0.040, 0.120, 0.247, 0.142], three_draw_whole_run: [0.035, 0.122, 0.212, 0.177]}
+    false_L_run_sd_0_3: {five_draw_windows: [0, 0, 0, 0], three_draw_windows: [0.003, 0, 0.005, 0], three_draw_whole_run: [0, 0, 0.003, 0.007]}
     beside_inconclusive_count: "0.55-0.56 inconclusive under a true null at draw SD 0.10"
   holm_p: {bootstrap: percentile_from_own_resamples, draw_level: student_t, combine: max_over_procedures, normal_approximation: false}
   bootstrap_streams: "one per (cell, contrast, endpoint) tag from analysis_entropy"
@@ -287,36 +291,39 @@ abstract:                # D-028 1 and 5 (5 wins); preregistration.md A13 item 6
   n_comparisons: 6       # F2 slots: 33-i, 33-ii, 33-iii, MV-mix background, (ii), (iii); written into the template now
   estimator: N3
   comparator: statistics.comparator_set   # "best tuned non-oracle method, adaptive and droop included"
-  cost_classes: {a: T_after_holm_tost_and_vm_ni, c: every_slot_coded_L, b: everything_else}   # partition: a + b + c = 6 (D-028 6.2: c counts L whatever triggers it)
+  cost_classes: {a: T_after_holm_tost_and_vm_ni, c: every_slot_coded_L, e: no_feasible_configuration_NF, b: everything_else}   # partition: a + b + c + e = 6 (D-028 6.2, 9.1)
+  e: {text: "infeasible in [e]", e_zero: delete_clause, nf_slot_never_enters: [x, y, d], vm_slots: excluded_from_n_m}   # D-028 9.1
+  n_m: six_minus_e     # VM slots counted: "Violation-minutes: non-inferior in [m1] of [n_m]"
   c_prime: subset_of_c_L_through_vm_harm_alone   # these also enter m3; c' = 0 -> delete "; [c'] via violation-minutes"; c' = c -> "worse in [c] (via violation-minutes)"
   x: range_of_cost_point_estimates_over_cost_harm_losses_only   # c - c'; a VM-only slot's cost never enters x
   k: subset_of_a_with_worse_flag_under_every_procedure   # statistics.worse_flag
-  f: {subset_of: b, rule: failure_rule_slots, text: "([f] failed runs)", f_zero: delete_parenthesis}   # D-028 8.6; VM failure-rule slots go to m2
+  f: {subset_of: b, rule: failure_rule_slots, unit: comparisons, text: "([f] with run failures)", long_form_text: "([f] through run failures)", f_zero: delete_parenthesis}   # D-028 8.6, 9.3 item 2; VM failure-rule slots go to m2
   failure_rule_slot: "coded 'inconclusive (run failures)' under D-027 4 (>= 10 % of runs failed in either arm of the contrast)"
   failure_rule_slot_never_enters: [x, y, d, x1, x2, v, r]   # D-028 8.1, 8.2; its point estimate still triggers audit and escalation
   void_interval: raise           # never formatted as a number
-  in_all_6_if_d_gt_0: never      # "[n] of 6" instead (D-028 8.5)
-  singular: {d_eq_1: "1 was unexpectedly better", c_prime_eq_1: "1 via violation-minutes"}   # D-028 8.4
-  vm_all_non_inferior: "Violation-minutes were non-inferior in all 6."   # D-028 8.4 a
+  in_all_6_if_d_gt_0: never      # "[n] of 6", or "of [n_m]" for VM, for every count incl. the VM sentence (D-028 8.5, 9.3 item 4); "all 6" / "all [n_m]" only when d = 0 and one class covers every slot
+  singular: {d_eq_1: "1 was unexpectedly better", c_prime_eq_1: "1 via violation-minutes"}   # D-028 8.4; f needs none (9.3 item 2)
+  vm_all_non_inferior: "Violation-minutes: non-inferior in all [n_m]."   # D-028 8.4 a with the 9 template wording; A1 reading, for FR to confirm
   range_token: "x1–x2, en dash, no spaces"   # every range placeholder
   d: {overlay: true, rule: A10.2_item_9_ci_form, triggers: [item_2_win_pattern, ci90_N3_minus_U1_below_0, ci90_N3_minus_every_arm_of_C_below_0], point_estimate_only: excluded,
-      y: point_estimate_of_N3_gain_over_C_pct_Jnc, audit_wording: {passed: audited, failed: "exploratory; audit failed in [f_a]", not_run: "exploratory; not audited"}}   # a loss cannot enter d; [f_a] = A1's name for 5.1's "[f]" (clash with 8.6 [f])
+      y: point_estimate_of_N3_gain_over_C_pct_Jnc, audit_wording: {passed: "exploratory, audited", failed: "exploratory; [f_a] audit-failed", not_run: "exploratory; not audited"}}   # a loss cannot enter d; [f_a] confirmed (D-028 9.3 item 8, 9.4); 5.1's "audit failed in [f]" withdrawn
   vm_classes: {m1: "NI: upper 95 % <= +1 under every procedure and passes Holm in F2", m3: "harm: lower > +1 under every procedure", m2: everything_else}   # partition: m1 + m2 + m3 = 6
   escalated_cell: code_from_F_comparator_same_slot
   droop_sentence:        # D-028 6.1; supersedes the 1.1 item 4 rule
     slots: [{cell: "33-i", cost: J_exc, vm: VM}, {cell: "33-ii", cost: J_exc_W, vm: VM}, {cell: "33-iii", cost: J_post, vm: VM}, {cell: MV-mix, cost: J_exc_background, vm: VM_background}, {cell: MV-mix, cost: J_exc_W_ii, vm: VM_ii}, {cell: MV-mix, cost: J_post_iii, vm: VM_iii}]   # the six F4 B0 - B1 slots (families.F4 endpoint names)
     x1_x2: min_and_max_of_signed_point_estimates_B0_minus_B1_pct_Jnc_over_the_n_d_slots   # each on its slot's own endpoint; printed as is; negative = controller cost less than droop
     n_d: six_slots_minus_failure_rule_slots
-    n_d_zero: 'clause after "cost)," reads "the droop comparison failed (run failures)."'
+    n_d_zero: 'clause after "cost)," reads "the droop comparison failed (run failures)."; if every slot left out is NF: "the droop comparison failed (no feasible droop configuration)."'   # D-028 9.2
+    nf_b1_slot: like_failure_rule_slot   # never in x1, x2, v, r
     v: count_of_slots_vm_reduction_significant_after_holm_F4   # 95 % CI upper < 0 under every procedure
     r: count_of_slots_vm_increase_significant_after_holm_F4    # 95 % CI lower > 0 under every procedure
-    v_zero: "fell in none"
+    v_zero: "fell in none of [n_d]"   # D-028 9.3 item 3
     r_zero: delete_", rose in [r]"
     vi_and_per_slot_values: results_and_Tab_S-ALL_only
   zero_count_clause: deleted
-  word_limit_wc_w: 200   # template 200 with all clauses; 167 with all non-inferior and no failures (D-028 8)
+  word_limit_wc_w: 200   # template 199 with all clauses, 200 with the failed-audit form (D-028 9.4); every fill fits
   wording_pre_registered: {default: "pre-specified (hash-recorded)", with_public_deposit: "pre-registered (public time stamp [DOI], after the value gate was computed)", deposit: needs_user_go_ahead}   # D-028 8.8
-  only_allowed_cut: '"on average"'
+  only_allowed_cut: none   # D-028 9.4: "on average" is never cut; the D-019 marginal-average wording in the first Results sentence is mandatory
 
 tuning:                  # A7 items 4-6, 11-12
   trials_per_tuned_dim: 8
@@ -381,6 +388,14 @@ tuning:                  # A7 items 4-6, 11-12
   j_tune_family_weights: equal
   mixture_max_redraws: 100       # then the block has no visit; logged
   all_trials_infeasible: no_feasible_configuration   # excluded from comparator choice; counts as not beating it
+  no_feasible_configuration:   # D-028 9.1, 9.2; per feeder (KR-5, ESTIMATOR_FAIL or a 5.4 run failure in every trial)
+    slots: kept_with_p_1        # cost and VM tests; family sizes unchanged (F2 12, F3 4, F4 20, F5 35)
+    code: NF                    # own class: not T, not L, not inconclusive; printed "no feasible configuration"
+    n3_affected_slots: {case33bw: ["33-i", "33-ii", "33-iii"], mvrural_x2: [MV-mix background, MV-mix ii, MV-mix iii]}
+    n3_nf: {intersection_union_statement: not_made, item9_and_escalation: cannot_fire, results: "our nested-learning estimator had no feasible configuration on [feeder] in tuning ([reason counts])", reported_as: failure_of_the_method}
+    f3_long_form: "[g] of 4 differences were significant ([e3] not run: no feasible configuration)"
+    f5_vm_slot: printed_no_feasible_configuration
+    evaluation_rows: none       # launcher and analysis from the same function; B7 and B8(inf) follow B8
   untuned_comparator_runs: {arms: [B0], rule: every_arm_of_a_comparator_set_with_0_trials, per: tuning_draw_and_feeder, seed: 0, days: 30, hyper_parameters: none, trials: 0}   # so that B0 can be ranked (orchestrator finding 2026-12-24)
   sparse_density_check: {top_trials: 4, episode_days: 90, draw: 1003, events_per_year: 12, use: reported_only}
   sparse_density_episode: {start_day: "U{0..276}", switch_days_per_config: 6, events: 3, configs: uniform}   # S-T (RL-10)
@@ -402,7 +417,7 @@ budget:                  # A6.2, A6.3, A12
   secondaries: outside_C_first_misfit_ends_list   # against 250 CPU-h and the remaining wall time
   escalation: {funded: outside_cap, ceiling_cpu_h: null, bound: KR-6, every_triggered_runs: true,
                rl15_order_if_kr6_projection_fails: ["33-iii", "33-i", "MV-mix"], not_fitting: triggered_not_run_next_considered,
-               worst_case_in_checkpoint_projection: all_three, mv_mix_first_tunes: [B3, B7, B8, B9, B10, N0, N1, N2]}   # D-025 §3
+               worst_case_in_checkpoint_projection: all_three, mv_mix_first_tunes: [B3, B7, B8, B9, B10, N0, N1, N2], mv_mix_trigger: any_of_three_slots}   # D-025 §3; D-028 9.3 item 1
   timing_statistic: median_of_3_runs_per_arm_7_days   # C includes offline_init, Step 0 and D4
   escalation_costs_cpu_h_central: {"33-iii": 24.8, "33-i": 20.4, "MV-mix": 39.3, all_three: 84.5}   # A8 12.4; re-costed at the checkpoint
   expected_core_cpu_h: {central: 179.6, conservative: 188.4, checkpoint: null}   # A8 12.2, learning arms on pilot priors (up to ~19 CPU-h more); checkpoint fixes C
