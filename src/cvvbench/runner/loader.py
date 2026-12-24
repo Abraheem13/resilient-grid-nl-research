@@ -11,6 +11,7 @@ from __future__ import annotations
 import csv
 import functools
 import json
+import math
 import pathlib
 
 import numpy as np
@@ -344,28 +345,42 @@ def read_tables(out_dir) -> dict:
 
 # ------------------------------------------------------------------------------------------ arms.csv (A5 `extras`)
 ARM_COLS = ("feeder", "cell", "arm", "mult_adds", "memory_S", "writes_U", "wall_median", "wall_p99", "tuning_cpu_h",
-            "offline_cpu_h", "D4_projection_active", "D4_delta_out", "D4_delta_out_max", "D4_n")
+            "offline_cpu_h", "D4_projection_active", "D4_delta_out", "D4_delta_out_max", "D4_n",
+            "mult_adds_est", "mult_adds_common", "proj_mult_adds_per_iter")          # I-090 (A6): parts of mult_adds
 EXTRA_METRICS = ("mult_adds", "memory_S", "writes_U", "wall_median", "wall_p99", "tuning_cpu_h", "offline_cpu_h",
                  "D4_projection_active", "D4_delta_out")
-NO_ESTIMATOR = ("B_nc", "B1")       # no Estimator.budget(): S and U are not declared for them (A6)
+NO_ESTIMATOR = ("B_nc", "B1")       # no Estimator: S, U and mult-adds come from protocol.budget directly (I-090, A6)
 
 
 def budget_of(feeder: str, arm: str, hp: dict | None, m: int, label_latency=None) -> dict:
-    """memory S, writes U (per hour) and mult-adds of one arm from its declared budget (= Estimator.budget():
-    protocol.budget.formula with the frozen hp and the feeder's knobs; B0 / U2 from their own budget()).
-    mult-adds: Budget.flops_per_tick is not declared by any arm (0 = undeclared): None."""
+    """memory S, writes U (per hour) and mult-adds per tick of one arm from its declared budget (= Estimator.budget():
+    protocol.budget.formula / mult_adds with the frozen hp and the feeder's knobs; B0 / U2 S and U from their own
+    budget()). mult_adds = mult_adds_est (learner-specific) + mult_adds_common (dither/box + OFO step; B1: droop law);
+    proj_mult_adds_per_iter = |V| m^2 per Wolfe major iteration of Pi_H (data-dependent, not in mult_adds; its cost
+    is in the measured wall time). B1: S = 7 + 2m (A6 §4.2), U = 0; B_nc: all 0 (I-090)."""
     from types import SimpleNamespace
     from ..protocol import budget as BU
     from . import run_one
     hp = hp or {}
-    if arm in NO_ESTIMATOR:
-        return dict(memory_S=None, writes_U=None, mult_adds=None)
+    k = BU.KNOBS[feeder]; C2 = int(hp.get("C2", 15))
+    tv = hp.get("T_v_s", math.inf)
+    mk = dict(m=m, N_b=k["N_b"], K=k["K"], k_w=k["k_w"][C2], C2=C2, K_GP=k["K_GP"], C_GP=k["C_GP"], d_a=k["d_a"],
+              W_pe=int(hp.get("W_pe", 15)), n_e=BU.LIB_ENTRIES_MAX[feeder], scale=bool(hp.get("scale", True)),
+              output=str(hp.get("output", "mixture")), scale_fit=bool(hp.get("scale_fit", True)),
+              C_key=int(hp.get("C_key", 15)), finite_T_v=tv is not None and math.isfinite(float(tv)),
+              n_vert=BU.N_VERTICES[feeder])
+    ma = BU.mult_adds(arm, **mk)
+    mad = dict(mult_adds=int(round(ma["est"])) + int(round(ma["common"])), mult_adds_est=int(round(ma["est"])),
+               mult_adds_common=int(round(ma["common"])), proj_mult_adds_per_iter=int(ma["proj_per_iter"]))
+    if arm == "B_nc":
+        return dict(memory_S=0, writes_U=0.0, **mad)
+    if arm == "B1":
+        return dict(memory_S=BU.B1_PARAMS + 2 * m, writes_U=0.0, **mad)
     cls = run_one.estimator_class(arm)
     if arm in ("B0", "U2"):
         ctx = SimpleNamespace(m=m, X0=np.zeros((m, m)))
         b = cls(dict(hp), ctx, None).budget()
-        return dict(memory_S=int(b.persistent_floats), writes_U=float(b.writes_per_hour), mult_adds=b.flops_per_tick or None)
-    k = BU.KNOBS[feeder]; C2 = int(hp.get("C2", 15))
+        return dict(memory_S=int(b.persistent_floats), writes_U=float(b.writes_per_hour), **mad)
     kw = dict(m=m, N_b=k["N_b"] if getattr(cls, "uses_library", False) else 1, K=k["K"], k_w=k["k_w"][C2], C2=C2,
               K_GP=k["K_GP"], C_GP=k["C_GP"], d_a=k["d_a"])
     if arm == "B3":
@@ -374,7 +389,7 @@ def budget_of(feeder: str, arm: str, hp: dict | None, m: int, label_latency=None
         L = label_latency
         kw.update(L=0 if (L is None or not np.isfinite(float(L))) else int(L), scale=bool(hp.get("scale", True)))
     S_, U_, _ = BU.formula(arm, **kw)
-    return dict(memory_S=int(S_), writes_U=float(U_), mult_adds=None)
+    return dict(memory_S=int(S_), writes_U=float(U_), **mad)
 
 
 def tuning_cpu_h(feeder: str, results_root, offline_dir, extra_arms=()) -> dict:
