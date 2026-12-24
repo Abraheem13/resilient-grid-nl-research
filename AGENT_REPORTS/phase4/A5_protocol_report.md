@@ -592,3 +592,132 @@ How to read the table:
 **Not tried here:**
 - a day with every tick masked (kept = 0); it is harmless in the sums, but whole-run runs with zero J_nc would raise by design;
 - the loader path, which is A8's `tests/test_e2e_tables.py`.
+
+## 13. A10 recheck N-1, FR B24/B25 §8.1–§8.6 and §8.10–§8.12, A7 recheck (prompt `2026-12-24_A10_recheck_fixes.md`, A5 part and addenda 1–3)
+
+### 13.1 The hashed G2 input file (for A8: name and format, settled)
+- **File:** `configs/analysis/g2_inputs.yaml`, inside the hashed code tree (`manifest.code_tree_sha` covers `configs/`). SHA-256 now `16d8d7dd2ea744082962607d4b47860fa6c7ea290f6a3f68505048cfa2f32dcc`. It is the only file in `configs/analysis/`.
+- **Generator:** `python -m cvvbench.protocol.g2_inputs <folder with the G2 pickles> [--check]` (`src/cvvbench/protocol/g2_inputs.py`). Nothing is typed by hand. The rule is in the file:
+  - the ceiling is the best non-oracle no-learning arm, chosen by the unit's own mean, minus `oracle_bank`, as a per-window mean in % J_nc; the 33-iii unit takes the family-best arm;
+  - the CI is a 95 % cluster bootstrap with B 2,000 and `default_rng(0)`; clusters are taken in order of first appearance;
+  - the t-interval is over cluster means;
+  - the VM ceiling is the same arm pair, in VM-minutes per window.
+- **Format `cvvbench.g2_inputs/1`:**
+  - `ceilings: {metric cell: {mean, lo, hi, t_lo, t_hi, n, n_clusters, arm, vm_mean, vm_max, source, unit, cluster, weighting}}`;
+  - `other_weightings: {"33-ii": {pooled_windows: {…}, equal_config_weights: {…}}}`;
+  - `sources: {file: {sha256, windows}}`;
+  - `rule`.
+  - `g2_inputs.load()` returns (ceilings, other_weightings, path, sha256). `g2_inputs.means()` gives the means that `Contrast.other_weightings` takes. `vm_mean ≥ 1` sets `Contrast.vm_ceiling_ge1`.
+- **Values (3 decimals) and sources:**
+
+  | Metric cell | Arm | mean [boot CI] | t-interval | n / clusters | Source (SHA-256 prefix) |
+  |---|---|---|---|---|---|
+  | 33-ii (one seed per configuration, primary) | lib_ML | 0.187 [0.028, 0.473] | [−0.210, 0.584] | 120 / 5 | `resK2_ii_iii_rb0.25_ab0.15_box.pkl` (d89ff17e) |
+  | 33-ii pooled windows | IMM | 0.349 [0.057, 0.482] | [−0.062, 0.480] | 216 / 5 | same |
+  | 33-ii equal configuration weights | lib_ML | 0.181 [0.028, 0.454] | [−0.198, 0.560] | 216 / 5 | same |
+  | 33-ii-T5 | IMM | 0.524 [0.373, 0.713] | [0.340, 0.708] | 120 / 24 days | same |
+  | 33-iii (entry unit f31 c35) | lib_ML | 0.077 [0.050, 0.114] | [0.027, 0.126] | 48 / 6 days | same |
+  | 33-i (proxy, A5 §14.6) | B0_X0 | −0.006 [−0.011, −0.001] | [−0.012, −0.000] | 96 / 24 days | `resK2_i_rb0.25_ab0.15_box.pkl` (8b7002e3) |
+  | MV-mix (ii) | B0_X0 | 0.025 [−0.001, 0.058] | [−0.016, 0.065] | 168 / 7 | `resK2_mvr_x2_rb0.25_ab0.15_box.pkl` (c2ebd4b7) |
+  | MV-mix (iii) | IMM | 0.365 [0.228, 0.536] | [0.208, 0.521] | 2,136 / 89 | same |
+  | MV-mix background | cheb_centre | −0.003 [−0.004, −0.003] | [−0.004, −0.003] | 24 / 24 days | `mres_x2_v1_i_ii_iii.pkl` (da526b0d), G2 v1 |
+
+- Every value equals the plan to the printed digit (§A4 rows 2–6, §A10.1 weightings), except MV-mix background (issue N1-a). The VM ceiling is 0 in every unit.
+- **Test:** `tests/test_protocol_g2_inputs.py`.
+  - It compares the file with `g2_inputs.PLAN` (the plan's values).
+  - When the pickles are present, it checks their SHA-256 and regenerates the file **byte-identically**.
+  - It also checks that a ceiling without its CI is refused.
+
+### 13.2 Analysis refuses other inputs after the freeze (`analysis.Analysis`, `FrozenInputError`)
+- **Signature:** `Analysis(data, cfg, tuning, ceilings=None, *, other_weightings=None, entropy=None, B=None, audits=None, b1_1547_status=None, g2_file=None)`. The `escalated` argument is **removed**.
+- **When `manifest.frozen()` is true, the driver refuses:**
+  - ceilings or weightings that differ from the file (values passed in must be equal to it);
+  - any other `g2_file`;
+  - an entropy other than `stats.frozen_entropy()`;
+  - a B other than the thresholds.yaml B (`load_config` now returns `B`, and checks that the three bootstrap B are equal);
+  - an audit dict.
+- `out["inputs"]` records the G2 path and SHA-256, the entropy source and B. Before the freeze, `ceilings=None` reads the file.
+- **Escalated cells come from the rule (`Analysis._escalation_rule`, §A6.3 point form, on the core data):**
+  - It applies to a cell whose C⁻ is not already F⁻ (33-i, 33-iii, MV-mix).
+  - **Triggered** when N3's pooled point estimate is below every arm of R⁻ in any of the cell's F2 cost slots.
+  - Triggered, with the F⁻ arms in the tables: **escalated**. The comparator is re-selected from F⁻, and `comparator_R` is kept.
+  - Triggered, with no F⁻ runs: "triggered, not run (no escalation runs in the tables)". The code comes from the R comparator, with a flag.
+  - **Errors:** F⁻ runs present without the trigger; some F⁻ arms missing; F⁻ arms without tuning scores.
+  - `out["escalation"]` gives the per-slot point estimates and the status.
+- **Audits are read from the audit's result file.** `read_audits(path)` takes JSON in format `cvvbench.audits/1`: `{"audits": {metric cell: {a_no_label_leak, b_budget_flags_reported, c_audit_estimate, d_not_below_u1_beyond_ci}}}`.
+  - The driver computes (c) with `outcomes.reproduces` and the status with `outcomes.audit`. A cell missing from the file reads "not run".
+- **For A8 (`scripts/analyse.py`):**
+  - pass the file's ceilings and other_weightings unchanged, or none;
+  - pass no entropy and no B;
+  - `audits=<results>/audit/audits.json` when it exists;
+  - `b1_1547_status={feeder: matrix.b1_1547_status(record)}`;
+  - the escalation rows can now be loaded: the driver decides the escalation itself, so the refusal "escalated cells … not connected yet" can go.
+
+### 13.3 Rulings implemented
+- **§8.1 (N-2).**
+  - `droop_clause` drops failure-rule slots; `n_d` = the slots left; "fell in [v] of [n_d]"; with n_d = 0, "the droop comparison failed (run failures)."
+  - The learner clause never takes a failure-rule slot into [x] or [y].
+  - A void interval (`stats.is_void`) is never formatted: `droop_clause` and `abstract_counts` raise, and `difference_test` labels it "no value (run failures)".
+- **§8.2 (N-3).** A failure-rule slot stays in [b], counts in [f] and never enters [d]. The flag reads "item 9 on k of N draws; slot under the failure rule; not counted". The audit and escalation still run on the point estimate.
+- **§8.3 (N-4).**
+  - `Analysis.draw_sd` takes the SD (n − 1) of the per-draw estimates of the row's own contrast.
+  - It picks the nearest simulated SD (ties upward) and prints that rate from `statistics.simulated_rates`. Above 0.10 it prints "outside the simulated range".
+  - The rate is printed on every T row, in 5-draw and 3-draw cells.
+- **§8.4, §8.5.**
+  - The VM sentence reads "non-inferior in all 6".
+  - Singular "1 was unexpectedly better".
+  - When [d] > 0, every count reads "[n] of 6", in both clauses (`outcomes._count`).
+- **§8.6.**
+  - [f] = failure-rule slots, written "inconclusive in [b] ([f] failed runs)".
+  - The audit-failure count is renamed `f_audit`.
+  - VM failure slots go to [m2], as before.
+- **§8.10 (A7 N-1).**
+  - `c.worse` needs every procedure.
+  - Every T row prints "worse under j of J procedures".
+  - The abstract keeps [k]; `k_any` gives [k′].
+- **§8.12 (A7 N-4).** `F2_beside[slot]` holds:
+  - the evaluation-draw rank of every C⁻ arm, scored by the A6 §1.4 terms as (arm − U1) point estimates; arms under the failure rule are not ranked;
+  - if another arm is best on the evaluation draws, N3's contrast with it under every procedure, labelled "comparator chosen on evaluation draws; descriptive, not the pre-specified test";
+  - the code is still taken from the frozen comparator.
+- **A7 N-3 (D-027 item 9).** In an escalated cell, `F2_beside[slot]["r_comparator"]` holds the full contrast against the R comparator. It sits outside every family and is labelled "R-comparator contrast; descriptive, outside every family".
+- **§8.11 (B1-1547).**
+  - `VARIANT_ARM["1547"]` maps to arm `B1_1547`.
+  - `Analysis.b1_1547` gives B0 − B1-1547 (cost and VM) on the six droop slots, with 95 % CIs under every procedure, outside every family, labelled descriptive.
+  - The §8.7 clause is taken from the rows, or from `b1_1547_status` ("same configuration", "no tuning trial …", "not run (wall time)").
+  - In Tab. S-ALL the column is shown and marked "descriptive (B1-1547)", never best.
+- **N-10 (BCa).** `Analysis.bca` computes the BCa 95 % of every bootstrap cost procedure in window cells (`stats.bca_ci`; jackknife over draws in 5-draw cells, over windows in 3-draw cells) and reports it beside each F2 row. It never changes a code. Whole-run (block) cells print "not computed (block bootstrap)" (issue N10-a).
+- **"Same difference in every run".** `stats.same_difference` covers zero spread at a non-zero constant (`outcomes.SAME_DIFF`). `identical` now means zero spread at 0 only. Both flags are used in contrasts, NI and difference tests.
+
+### 13.4 Rate table with both flag rules, and false L under a run effect (A7 m-b) [SYNTHETIC; `scratchpad/a5p4/rates_d028.py` → `rates_d028_{w5,w3,r3}.txt`; R 400, B 1,000; same seeds as `rates_d027.py`]
+- False T, false L and false NI repeat the D-027 table exactly (same seeds), so `simulated_rates` is unchanged. MC SE ≈ 0.011.
+
+  | Cell type | draw SD | false T | "worse" flag under the null: every procedure (ruled) | at least one (old) | false L at run SD 0.3 |
+  |---|---|---|---|---|---|
+  | 5-draw windows | 0 / 0.02 / 0.05 / 0.10 | 0.025 / 0.030 / 0.043 / 0.052 | 0.018 / 0.022 / 0.022 / 0.013 | 0.043 / 0.048 / 0.072 / 0.058 | 0 / 0 / 0 / 0 |
+  | 3-draw windows | same | 0.007 / 0.037 / 0.050 / 0.060 | 0.003 / 0.013 / 0.020 / 0.020 | 0.040 / 0.120 / 0.247 / 0.142 | 0.003 / 0 / 0.005 / 0 |
+  | 3-draw whole run | same | 0.013 / 0.018 / 0.043 / 0.052 | 0 / 0.010 / 0.030 / 0.015 | 0.035 / 0.122 / 0.212 / 0.177 | 0 / 0 / 0.003 / 0.007 |
+
+- **The every-procedure flag stays ≤ 0.030**, at or near the nominal one-sided 2.5 %. The old single-procedure flag reaches 0.12–0.25 in the 3-draw cells, which agrees with A7's 12 % at draw SD 0.02.
+- **False L under a run SD of 0.3:** ≤ 0.007 in every cell type, consistent with A7's 1 in 25.
+
+### 13.5 Tests and state
+- **New tests:**
+  - `tests/test_protocol_g2_inputs.py`: 4 tests.
+  - `tests/test_protocol_analysis.py`: freeze binding; escalation by rule with the R contrast and its errors; beside rows (rank, best-on-evaluation contrast, draw SD, BCa, B1-1547 contrast and S-ALL column); the B1-1547 clause without rows and the draw-SD rule; failure-rule slots in the abstract and the droop clause; audits from the file; known truth through the driver (null: all six T; N3 +0.35: never T; the driver estimate equals the tables' mean; B1 best in tuning gives the B1 comparator).
+  - `tests/test_protocol_outcomes.py`: worse needs every procedure, with j of J and k/k′; zero-spread flags; no "all 6" when d > 0; a void interval is never a number.
+  - `tests/synth_runs.py` gains `extra_arms` and the `_1547` variant.
+- **Run:** `pytest tests/test_protocol_*.py tests/test_e2e_tables.py` gives **118 passed** (final run). Earlier, with `tests/test_b1_1547_analyse.py` added, it gave 125 passed and 1 failed (A8's dry run, "format None" on the copied file, while A8 was editing). Re-run alone, it **passes** (1 passed, 109 s).
+
+### 13.6 Issue list (not settled in code)
+- **N1-a.** The MV-mix background ceiling is G2 v1 (i): whole-day windows, uncertified controller, not the §A9 background mask, and not re-run under the box. By the rule it is −0.003 [−0.004, −0.003] (cheb_centre); the plan prints 0.000. A1 should print the value. No code changes: it is N-I and below the floor.
+- **N1-b.** The 33-i ceiling is the proxy (§14.6), not the pre-registered 33-i cell. This is as ruled, and the file names it in `unit`.
+- **N1-c.** MV-mix has three F2 slots and one escalation. I trigger the escalation when **any** slot meets the point form. This is the stricter direction (more checks against N3). FR to confirm.
+- **N1-d.** The audit file carries the audit-seed estimate for (c). The analysis should compute it from audit-run tables (role `audit`, branch `audit`, seeds 0–4) once A8's loader reads them; until then the file is the input.
+- **N1-e.** `eligible` is never set by the driver, so every cell is non-eligible (0 of 15 under the rule). If a cell ever became eligible, K0 would have to be an input from the hashed G2 or G1 file.
+- **§8-a.** "([f] failed runs)" with f = 1 reads "1 failed runs". The template was printed as ruled; FR to give a singular form.
+- **§8-b.** With v = 0 the droop sentence reads "fell in none of [n_d]" (`v_zero`, combined with §8.1). FR to confirm.
+- **§8-c.** "[n] of 6" for d > 0 is applied to the VM sentence too ("every count"). FR to confirm.
+- **§8-d.** If every B1-1547 slot falls under the failure rule, the clause reads "the B1-1547 comparison failed (run failures)". Not ruled.
+- **§8-e.** If the feeders have mixed B1-1547 statuses (rows on one, "= B1" on the other), the clause is taken from the rows and the per-feeder status is printed. Not ruled.
+- **N-9 (A6's file; report only).** `budget.TUNED_DIMS` lists B7: 2, but `thresholds.yaml tuning.tuned_dims` omits B7 because B7 reuses B8's winner. Either budget.py drops B7 or carries a comment that B7's 2 dimensions are B8's.
+- **N10-a.** BCa is not defined for the day-level block bootstrap (no jackknife). Either A1 writes "BCa reported for window cells", or BCa is dropped there.

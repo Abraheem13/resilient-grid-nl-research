@@ -185,13 +185,33 @@ def _check_ladder(lad) -> dict:
     return dict(seeds=n, mv_months=m)
 
 
+MV_6M_DAYS = 183                 # ladder step (iii): MV-mix days 0-182 (thresholds schedules.ladder_mv_mix_6_months)
+
+
+def check_mv_6_months(th: dict | None = None) -> dict:
+    """A7 m-c: the 6-month MV-mix of matrix and schedules is the one in thresholds.yaml (profile days, fault count,
+    days per (ii) configuration), so the two cannot drift. Raises AssertionError on any difference."""
+    import dataclasses
+    if th is None:
+        th = yaml.safe_load((ARMS_YAML.parents[2] / "prereg" / "thresholds.yaml").read_text())
+    want = th["schedules"]["ladder_mv_mix_6_months"]
+    cs = dataclasses.replace(schedules.cell_spec("MV-mix", "mvrural_x2", 0), days=MV_6M_DAYS)
+    dpc, n_ev = schedules._scaled(cs)
+    got = dict(profile_days=[0, MV_6M_DAYS - 1], faults=n_ev, days_per_ii_config=dpc)
+    assert cs.placement == "year", f"MV-mix placement {cs.placement}: profile day 0 is not episode day 0"
+    for k in ("profile_days", "faults", "days_per_ii_config"):
+        w, g = want[k], got[k]
+        assert (list(w) if isinstance(w, list) else w) == g, f"6-month MV-mix {k}: thresholds {w}, code {g}"
+    return got
+
+
 def escalation(cell: str, ladder: dict) -> list:
     """Reduced-arm escalation (A1 §A6.3): the arms of set F not already run in the cell, with the SAME seeds and MV-mix
     episode length as the core (A7 F-2: `ladder` is the recorded step, e.g. recorded_ladder(); no defaults). MV-mix:
     F's arms without TP-2 tuning (B3, B8, B9, B10, N0-N2) are first tuned on TP-2 by the frozen rule (tuning draws
     only); B7 reuses B8's winner."""
     lad = _check_ladder(ladder)
-    n_seeds, mv_days = lad["seeds"], (schedules.YEAR_DAYS if lad["mv_months"] == 12 else 183)
+    n_seeds, mv_days = lad["seeds"], (schedules.YEAR_DAYS if lad["mv_months"] == 12 else MV_6M_DAYS)
     done = {a for a, _ in (_plain(SET_R) + ([("B7", 0), ("B8", L30), ("B8", "inf")] if cell == "33-iii" else []))}
     draws = range(5) if cell in ("33-ii", "33-iii") else range(3)
     rows = []
@@ -275,12 +295,65 @@ def escalation_plan(triggered, est_cpu_h: dict, wall_available_h: float, workers
                 rl15_applied=True, outside_cap=True)
 
 
+# ------------------------------------------------------------- B1-1547 (FR B24/B25 §2.3, §8.11; A7 recheck N-2)
+B1_1547_VARIANT = "1547"         # run-table variant; arm id B1_1547 (loader.VARIANT_SUFFIX)
+B1_1547_HP = "B1_1547"           # key of its hp in the frozen hp table (tuning.frozen_hp)
+B1_1547_ROLE = "b1_1547"
+NOT_RUN_WALL = "not run (wall time)"   # only if the KR-6 wall projection fails with B1-1547 outside the cap
+# FR §8.11: B1-1547 is charged to C and runs with the core; only if C would otherwise exceed 250 CPU-h does it go
+# outside the cap and to the end of the order (costing.ladder decides; run_order(..., b1_1547_last=True)).
+RUN_ORDER = ("core", B1_1547_ROLE, "safety_pair", "secondary_T", "secondary_2", "secondary_3", "escalation_tuning",
+             "escalation", "audit")
+
+
+def b1_1547_status(record: dict) -> str:
+    """One feeder's tuning record -> 'rows' (B1's winner outside the transcribed ranges and a compliant trial exists),
+    'B1-1547 = B1' (winner inside: one footnote, no rows), the 'no compliant trial among N' text, or 'B1 not tuned'."""
+    b1 = (record.get("arms") or {}).get("B1")
+    if b1 is None or b1["selection"].get("hp") is None:
+        return "B1 not tuned"
+    if b1.get("winner_inside_1547") is True:
+        return "B1-1547 = B1"
+    sel = b1.get("selection_1547") or {}
+    if sel.get("hp") is None:
+        return sel.get("status") or "no compliant trial"
+    if b1.get("winner_inside_1547") is not False:
+        raise ValueError("tuning record: winner_inside_1547 missing")
+    return "rows"
+
+
+def b1_1547_rows(records: dict, n_seeds: int = 10, mv_months: int = 12) -> list:
+    """The frozen generator of the B1-1547 evaluation rows (FR §8.11): the B1 rows of every core cell (33-i, 33-ii,
+    33-iii, MV-mix) with variant '1547' and role 'b1_1547', with the same draws, seeds and MV months as B1 (paired),
+    none in escalated cells; only for a feeder whose record has status 'rows' (winner_inside_1547 False).
+    records: {feeder: tuning record}; n_seeds / mv_months: the recorded ladder step."""
+    trig = {f for f, rec in records.items() if b1_1547_status(rec) == "rows"}
+    if not trig:
+        return []
+    lad = _check_ladder(dict(seeds=n_seeds, mv_months=mv_months))
+    mv_days = schedules.YEAR_DAYS if lad["mv_months"] == 12 else MV_6M_DAYS
+    return [dict(r, variant=B1_1547_VARIANT, cell_role=B1_1547_ROLE)
+            for r in core(lad["seeds"], mv_days) if r["cell_role"] == "core" and r["arm"] == "B1" and r["feeder"] in trig]
+
+
+def run_order(rows: list, b1_1547_last: bool = False) -> list:
+    """Rows in the run order (stable within a role). b1_1547_last: B1-1547 outside the cap (costing.ladder), last."""
+    order = [r for r in RUN_ORDER if not (b1_1547_last and r == B1_1547_ROLE)] + ([B1_1547_ROLE] if b1_1547_last else [])
+    bad = sorted({str(r.get("cell_role")) for r in rows} - set(order))
+    if bad:
+        raise ValueError(f"cell roles without a run-order rank: {bad}")
+    return sorted(rows, key=lambda r: order.index(r.get("cell_role")))
+
+
 def to_runspec(row: dict, hp_table: dict, offline_dir: str | None = None) -> RunSpec:
     """Materialise a row: hp from the frozen table hp_table[feeder][arm] (B_nc/B0/U2/U1: {}), offline state path
     <offline_dir>/<feeder>/<arm> for the offline arms; U2 on MV-mix gets refresh = 15."""
     names = {f.name for f in fields(RunSpec)}
     kw = {k: v for k, v in row.items() if k in names}
-    hp = dict(hp_table.get(row["feeder"], {}).get(row["arm"], {}))
+    hp_arm = B1_1547_HP if row.get("variant") == B1_1547_VARIANT else row["arm"]
+    if hp_arm == B1_1547_HP and B1_1547_HP not in hp_table.get(row["feeder"], {}):
+        raise KeyError(f"{row['feeder']}: no B1-1547 hp in the frozen table (b1_1547_status is not 'rows')")
+    hp = dict(hp_table.get(row["feeder"], {}).get(hp_arm, {}))
     if row["arm"] == "U2" and row["cell"] == "MV-mix":
         hp.setdefault("refresh", 15)
     if row.get("hp_key"):                                  # tuning trial / S-T top-j: hp_table[feeder][arm][hp_key]
@@ -344,7 +417,9 @@ def generate(decision_path: str | None, n_seeds: int = 10, mv_months: int = 12, 
         raise ValueError("secondaries: 'T', 2, 3")
     if n_seeds not in (10, 8, 5) or mv_months not in (12, 6):
         raise ValueError("ladder: seeds in {10, 8, 5}, MV-mix months in {12, 6} (A1 §A6.3)")
-    mv_days = schedules.YEAR_DAYS if mv_months == 12 else 183
+    if mv_months == 6:
+        check_mv_6_months()
+    mv_days = schedules.YEAR_DAYS if mv_months == 12 else MV_6M_DAYS
     rows = core(n_seeds, mv_days, tuple(secondaries), method)
     tun = [dict(r, projection=method) for f in TUNED for r in tuning(f)]
     return dict(version=VERSION, source="A1 v2.3 §A6.2, §A6.3, §A8.1; A6_tuning_schedules.md (D-022)", projection=method,

@@ -84,16 +84,29 @@ def screen_cost(candidates_per_feeder: dict | None = None) -> dict:
     return dict(cpu_h=h, loop_setup_cpu_h=h, offline_cpu_h=0.0, runs=0, longest_run_h=0.0)
 
 
+def b1_1547_cost(tab, n_seeds: int = 10, mv_months: int = 12) -> dict:
+    """FR B24/B25 §8.11: B1-1547 rows, costed as if triggered on every feeder that tunes B1 (worst case; the rows
+    exist only if B1's winner is outside the ranges)."""
+    trig = {f: dict(arms=dict(B1=dict(selection=dict(hp={}), winner_inside_1547=False, selection_1547=dict(hp={}))))
+            for f in matrix.TUNED if "B1" in matrix.TUNED[f]}
+    return cost(matrix.b1_1547_rows(trig, n_seeds, mv_months), tab)
+
+
 def C(tab, n_seeds: int = 10, mv_months: int = 12) -> dict:
-    mv_days = schedules.YEAR_DAYS if mv_months == 12 else 183
+    """C = core + safety pair + tuning + screen + B1-1547 (charged to C, FR §8.11). cpu_h_without_b1_1547 is the C
+    that applies if B1-1547 must go outside the cap (ladder)."""
+    mv_days = schedules.YEAR_DAYS if mv_months == 12 else matrix.MV_6M_DAYS
     core = matrix.core(n_seeds, mv_days)
     tun = [r for f in matrix.TUNED for r in matrix.tuning(f)]
     parts = {"evaluation": cost([r for r in core if r["cell_role"] == "core"], tab),
              "safety_pair": cost([r for r in core if r["cell_role"] == "safety_pair"], tab),
              "tuning": cost(tun, tab),
-             "screen": screen_cost()}
+             "screen": screen_cost(),
+             "b1_1547": b1_1547_cost(tab, n_seeds, mv_months)}
     esc = {c: cost(matrix.escalation(c, dict(seeds=n_seeds, mv_months=mv_months)), tab) for c in matrix.ESCALATION_ORDER}
     return dict(cpu_h=sum(p["cpu_h"] for p in parts.values()), parts=parts,
+                cpu_h_without_b1_1547=sum(p["cpu_h"] for k, p in parts.items() if k != "b1_1547"),
+                longest_run_h_without_b1_1547=max(p["longest_run_h"] for k, p in parts.items() if k != "b1_1547"),
                 longest_run_h=max(p["longest_run_h"] for p in parts.values()),
                 escalations={c: e["cpu_h"] for c, e in esc.items()},
                 escalations_cpu_h=sum(e["cpu_h"] for e in esc.values()))
@@ -117,14 +130,23 @@ def ladder(tab, n_workers: int, cap: float = matrix.CAP_CPU_H, wall_cap: float =
     steps = []
     for k, label, kw in LADDER:
         c = C(tab, **kw)
-        w = wall_h(c["cpu_h"], n_workers, c["longest_run_h"])
-        ok = c["cpu_h"] <= cap and w <= wall_cap
-        steps.append(dict(step=k, action=label, **kw, C_cpu_h=c["cpu_h"], wall_h=w,
+        w = wall_h(c["cpu_h"], n_workers, c["longest_run_h"])          # B1-1547 is in the wall time either way
+        if c["cpu_h"] <= cap:
+            b15, c_cap = "in C", c["cpu_h"]
+        else:                                                           # FR §8.11: outside the cap, runs last
+            b15, c_cap = "outside the cap, runs last (KR-6)", c["cpu_h_without_b1_1547"]
+        ok = c_cap <= cap and w <= wall_cap
+        if not ok and b15 != "in C" and c_cap <= cap:                  # FR §8.9: the first item not run under KR-6
+            w_wo = wall_h(c["cpu_h_without_b1_1547"], n_workers, c["longest_run_h_without_b1_1547"])
+            if w_wo <= wall_cap:
+                b15, w, ok = matrix.NOT_RUN_WALL, w_wo, True
+        steps.append(dict(step=k, action=label, **kw, C_cpu_h=c_cap, C_with_b1_1547_cpu_h=c["cpu_h"], b1_1547=b15,
+                          wall_h=w,
                           escalations_cpu_h=c["escalations_cpu_h"],
                           wall_with_all_escalations_h=wall_h(c["cpu_h"] + c["escalations_cpu_h"], n_workers, c["longest_run_h"]),
                           fits=ok))
         if ok:
-            return dict(step=k, action=label, steps=steps)
+            return dict(step=k, action=label, b1_1547=b15, steps=steps)
     return dict(step=5, action="KR-6 applies (redirect); no cap raise inside the ladder", steps=steps)
 
 

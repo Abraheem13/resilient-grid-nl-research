@@ -374,6 +374,7 @@ def evaluate(feeder: str, results_root, offline_dir, *, n_days: int = 30, extra_
     out = dict(version=RECORD_VERSION, feeder=feeder, w_v=W_V, arms=arms,
                scores={a: {k: v["selection"][k] for k in ("status", "J_tune") + SCORE_KEYS} for a, v in arms.items()})
     out["frozen_hp"] = frozen_hp(out)
+    out["cpu_h"] = loader.tuning_cpu_h(feeder, results_root, offline_dir, extra_arms)   # Tab. S-ALL tuning CPU-h
     return out
 
 
@@ -383,6 +384,8 @@ def frozen_hp(record: dict) -> dict:
     if "B8" in hp:
         for a in matrix.REUSES_B8:
             hp[a] = hp["B8"]
+    if matrix.b1_1547_status(record) == "rows":                         # FR B24/B25 §8.11: only outside the ranges
+        hp[matrix.B1_1547_HP] = record["arms"]["B1"]["selection_1547"]["hp"]
     return hp
 
 

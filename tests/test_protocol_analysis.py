@@ -100,9 +100,6 @@ def test_n3_ranked_first_in_tuning_is_never_the_comparator():
     an2 = A.Analysis(SR.make(CFG), CFG, SR.tuning(CFG, scores={"33-iii": {"B5": 0.5}}), SR.CEILINGS,
                      entropy=S.STATS_ENTROPY, B=B)
     assert an2.comparator["33-iii"] == "B5"
-    an3 = A.Analysis(SR.make(CFG), CFG, SR.tuning(CFG, scores={"33-iii": {"B3": 0.1, "B9": 1.5, "B10": 1.5}}), SR.CEILINGS,
-                     entropy=S.STATS_ENTROPY, B=B, escalated=("33-iii",))          # D-027 §9: F- in an escalated cell
-    assert an3.comparator["33-iii"] == "B3"
     for t, _ in out["F2"]:
         if isinstance(t, O.Contrast):
             assert set(t.vs_R) == set(CFG["comparator_set"][A.MATRIX_CELL[t.cell]])   # reference set from the yaml
@@ -207,8 +204,8 @@ def test_zero_violation_minutes_everywhere_through_the_driver():
     assert all(x["code"] == "no difference shown" and x["all_zero"] and x["p"] == 1.0 for x in vm4)
     assert all(x["code"] == "NI" for x, _ in out["F5"])
     ab = out["abstract"]
-    assert (ab["a"], ab["m1"], ab["v"], ab["r"]) == (6, 6, 0, 0) and ab["vm_clause"] == "Violation-minutes were non-inferior."
-    assert ab["droop_clause"].endswith("violation-minutes fell in none.")
+    assert (ab["a"], ab["m1"], ab["v"], ab["r"]) == (6, 6, 0, 0) and ab["vm_clause"] == "Violation-minutes were non-inferior in all 6."
+    assert ab["droop_clause"].endswith("violation-minutes fell in none of 6.")
     assert out["wording_ofo_droop"]["33-i"].endswith("the claim rests on cost alone)")
     col = an.s_all_column("33-ii", "VM")
     nonref = [v for v in col["marks"].values() if v != "reference"]
@@ -266,3 +263,161 @@ def test_arm_with_every_run_failed_and_tuning_ties():
     assert out["abstract"]["b"] >= 1 and not out["holm_resolution"]["ok"] and out["holm_resolution"]["needed"]["F5"] == 1399
     tie = SR.tuning(CFG, scores={"33-iii": {"B4": 0.5, "B2": 0.5}})        # equal J: the C- order decides
     assert A.Analysis(SR.make(CFG), CFG, tie, SR.CEILINGS, entropy=S.STATS_ENTROPY, B=99).comparator["33-iii"] == "B2"
+
+
+# ------------------------------------------------------- A10 recheck N-1: the freeze binds the analysis inputs
+@pytest.fixture
+def frozen(monkeypatch):
+    monkeypatch.setattr(A.manifest, "frozen", lambda: True)
+    monkeypatch.setattr(S, "frozen_entropy", lambda: 4242)
+
+
+def test_after_freeze_inputs_come_from_the_frozen_sources(frozen, tmp_path):
+    from cvvbench.protocol import g2_inputs as G
+    data, tun = SR.make(CFG), SR.tuning(CFG)
+    an = A.Analysis(data, CFG, tun)                                   # everything from the files
+    fc, fo, _, sha = G.load()
+    assert an.ceilings == fc and an.entropy == 4242 and an.B == CFG["B"] == 10000
+    assert an.inputs["g2"]["sha256"] == sha and an.inputs["entropy"] == "frozen"
+    assert an.other == {"33-ii": (fo["33-ii"]["pooled_windows"]["mean"], fo["33-ii"]["equal_config_weights"]["mean"])}
+    A.Analysis(data, CFG, tun, fc, other_weightings=fo, entropy=4242, B=10000)       # equal values are accepted
+    for kw, msg in ((dict(entropy=S.STATS_ENTROPY), "entropy"), (dict(B=999), "B = 999"),
+                    (dict(audits={"33-ii": "passed"}), "audit's result file")):
+        with pytest.raises(A.FrozenInputError, match=msg):
+            A.Analysis(data, CFG, tun, **kw)
+    with pytest.raises(A.FrozenInputError, match="ceilings differ"):
+        A.Analysis(data, CFG, tun, SR.CEILINGS)
+    with pytest.raises(A.FrozenInputError, match="other weightings"):
+        A.Analysis(data, CFG, tun, other_weightings={"33-ii": (0.5,)})
+    p = tmp_path / "g2.yaml"; p.write_text(G.PATH.read_text())
+    with pytest.raises(A.FrozenInputError, match="only"):
+        A.Analysis(data, CFG, tun, g2_file=p)
+
+
+def test_before_freeze_none_reads_the_file():
+    an = A.Analysis(SR.make(CFG), CFG, SR.tuning(CFG), entropy=S.STATS_ENTROPY, B=B)
+    assert an.ceilings["33-ii"]["mean"] == pytest.approx(0.187, abs=5e-4) and an.inputs["g2"]["path"]
+
+
+# ------------------------------------------------- escalation from the point-form rule, never an argument (N-1)
+ESC = {"33-iii": ["B3", "B9", "B10"]}
+
+
+def test_escalation_follows_from_the_rule_and_prints_the_r_contrast():
+    d = {("33-iii", "N3"): -1.0}
+    tun = SR.tuning(CFG, scores={"33-iii": {"B3": 0.1, "B9": 1.5, "B10": 1.5}})
+    an = A.Analysis(SR.make(CFG, delta=d), CFG, tun, SR.CEILINGS, entropy=S.STATS_ENTROPY, B=B)
+    assert an.escalation["33-iii"]["status"].startswith("triggered, not run") and an.comparator["33-iii"] == "B0"
+    an, out = run(SR.make(CFG, delta=d, extra_arms=ESC), tun)
+    assert an.escalated == {"33-iii"} and an.comparator["33-iii"] == "B3" and out["comparator_R"] == {"33-iii": "B0"}
+    rc = out["F2_beside"]["33-iii"]["r_comparator"]
+    assert rc["vs"] == "B0" and rc["label"].startswith(A.R_LABEL)
+    c = f2(out)[("33-iii", "tost")]
+    assert c.vs == "B3" and set(c.vs_R) == set(CFG["comparator_set"]["escalated_cell"])
+    assert any("code from the F comparator B3" in f for f in c.flags)
+    with pytest.raises(ValueError, match="did not trigger"):                  # F- runs without the trigger
+        A.Analysis(SR.make(CFG, delta={("33-iii", "N3"): +0.5}, extra_arms=ESC), CFG, tun, SR.CEILINGS,
+                   entropy=S.STATS_ENTROPY, B=B)
+    with pytest.raises(ValueError, match="have no runs"):
+        A.Analysis(SR.make(CFG, delta=d, extra_arms={"33-iii": ["B3"]}), CFG, tun, SR.CEILINGS,
+                   entropy=S.STATS_ENTROPY, B=B)
+
+
+# -------------------------------------- FR §8.12 rank on the evaluation draws; §8.3 draw SD; §8.11 B1-1547; N-10
+SL = ("33-i", "33-ii", "33-iii", "MV-mix:background", "MV-mix:ii", "MV-mix:iii")
+
+
+def test_beside_rows_rank_draw_sd_bca_and_b1_1547():
+    data = SR.make(CFG, delta={("33-ii", "B4"): -0.3}, extra_arms={m: [A.B1_1547] for m in SL},
+                   rng=np.random.default_rng(3))
+    an, out = run(data)
+    b = out["F2_beside"]["33-ii"]
+    assert b["eval_rank"][0]["arm"] == "B4" and b["eval_rank"][0]["rank"] == 1 and an.comparator["33-ii"] == "B0"
+    assert b["eval_best"]["vs"] == "B4" and b["eval_best"]["label"].endswith(A.EVAL_BEST_LABEL)
+    c = f2(out)[("33-ii", "tost")]
+    assert c.vs == "B0" and any(A.EVAL_BEST_LABEL in f for f in c.flags)           # code still from B0
+    for mc in SL:
+        bb = out["F2_beside"][mc]
+        assert bb["simulated"]["text"].startswith("measured draw SD") and np.isfinite(bb["draw_sd"])
+        kinds = set(bb["bca"].values())
+        assert (kinds == {"not computed (block bootstrap)"}) if mc in A.WHOLE_RUN else all(isinstance(v, tuple) for v in kinds)
+    for t, _ in out["F2"]:
+        if isinstance(t, O.Contrast) and t.code == "T":
+            assert any(f.startswith("measured draw SD") for f in t.flags)
+            assert any(f.startswith("worse under ") and f.endswith(f"of {len(t.cost)} procedures") for f in t.flags)
+    bt = out["b1_1547"]
+    assert set(bt["slots"]) == set(SL) and bt["clause"].startswith("the best droop within the standard's ranges gave")
+    assert all(r["cost"]["label"].endswith("descriptive, outside every family") for r in bt["slots"].values())
+    col = an.s_all_column("33-ii", "cost")
+    assert col["marks"][A.B1_1547] == "descriptive (B1-1547)" and A.B1_1547 in col["point"]
+
+
+def test_b1_1547_clause_without_rows_and_draw_sd_rule():
+    an = A.Analysis(SR.make(CFG), CFG, SR.tuning(CFG), SR.CEILINGS, entropy=S.STATS_ENTROPY, B=B,
+                    b1_1547_status={"case33bw": "B1-1547 = B1", "mvrural_x2": "B1-1547 = B1"})
+    assert an.b1_1547(list(SL))["clause"] == A.B1_1547_CLAUSE["same"]
+    an.b1_1547_status = {"case33bw": "rows"}
+    with pytest.raises(ValueError, match="no B1_1547 runs"):
+        an.b1_1547(list(SL))
+    def p(sd):                                                     # per-draw means with sample SD exactly `sd`
+        x = np.array([-1.0, 0.0, 1.0]) * sd
+        return S.Paired({d: np.full((2, 3), v) for d, v in enumerate(x)})
+    for sd, g in ((0.0, 0.0), (0.01, 0.02), (0.035, 0.05), (0.075, 0.10), (0.03, 0.02)):
+        assert an.draw_sd("MV-mix:ii", p(sd))[1]["nearest"] == g, sd             # 0.01 and 0.035: ties go up
+    assert an.draw_sd("MV-mix:ii", p(0.2))[1]["text"].endswith("outside the simulated range")
+    assert an.draw_sd("MV-mix:ii", p(0.05))[1]["false_T"] == CFG["simulated_rates"]["false_T"]["three_draw_windows"][2]
+
+
+# ---------------------------------------------- FR §8.1, §8.2, §8.6: failure-rule slots never give a number
+def test_failure_rule_slots_in_abstract_and_droop_clause():
+    fl = {("33-ii", "N3"): [(4, s, "SOLVER_FAIL") for s in range(10)],            # whole draw lost: failure rule
+          ("33-i", "B1"): [(0, s, "SOLVER_FAIL") for s in range(10)]}
+    _, out = run(SR.make(CFG, delta={("33-ii", "N3"): -0.3}, fail=fl, rng=np.random.default_rng(5)))
+    ab = out["abstract"]
+    assert ab["f"] == 1 and ab["failed_slots"] == ["33-ii"] and ab["classes"]["33-ii"] == "b"
+    assert "33-ii" not in ab["d_cells"] and "(1 failed runs)" in ab["cost_clause"]          # §8.2: never in [d]
+    c = f2(out)[("33-ii", "tost")]
+    assert any(f.startswith("item 9 on 4 of 5 draws; slot under the failure rule; not counted") for f in c.flags)
+    assert ab["n_d"] == 5 and ab["droop_failed_slots"] == ["33-i"] and ab["droop_clause"].endswith("of 5.")
+    allb1 = {(m, "B1"): [(d, s, "SOLVER_FAIL") for d in CFG["draws"][A.MATRIX_CELL[m]] for s in range(10)] for m in SL}
+    _, out2 = run(SR.make(CFG, fail=allb1, rng=np.random.default_rng(6)))
+    assert out2["abstract"]["n_d"] == 0 and out2["abstract"]["droop_clause"] == "the droop comparison failed (run failures)."
+
+
+# ---------------------------------------------------------- audits from the audit's result file (N-1)
+def test_audits_read_from_the_result_file(tmp_path):
+    import json
+    data = SR.make(CFG, delta={("33-ii", "N3"): -0.3}, rng=np.random.default_rng(5))
+    an = A.Analysis(data, CFG, SR.tuning(CFG), SR.CEILINGS, entropy=S.STATS_ENTROPY, B=B)
+    est = an.paired("33-ii", "N3", an.comparator["33-ii"], "cost")[0].estimate()
+    a = dict(a_no_label_leak=True, b_budget_flags_reported=True, c_audit_estimate=0.9 * est, d_not_below_u1_beyond_ci=True)
+    p = tmp_path / "audit.json"; p.write_text(json.dumps(dict(format=A.AUDIT_FORMAT, audits={"33-ii": a})))
+    _, out = run(data, audits=p)
+    assert out["audits"]["33-ii"] == "passed" and "exploratory, audited" in out["abstract"]["cost_clause"]
+    p.write_text(json.dumps(dict(format=A.AUDIT_FORMAT, audits={"33-ii": dict(a, c_audit_estimate=0.2 * est)})))
+    _, out = run(data, audits=p)
+    assert out["audits"]["33-ii"] == "failed" and "audit failed in 1" in out["abstract"]["cost_clause"]
+    p.write_text(json.dumps(dict(format="x", audits={})))
+    with pytest.raises(ValueError, match="format"):
+        run(data, audits=p)
+
+
+# ------------------------------------------------ known truth through the driver (A7 recheck §3; codes, not shape)
+def test_known_truth_codes_through_the_driver():
+    for seed in (11, 12):                                               # truth: N3 = every arm
+        _, out = run(SR.make(CFG, rng=np.random.default_rng(seed)))
+        cs = [t for t, _ in out["F2"] if isinstance(t, O.Contrast)]
+        assert all(c.code == "T" and abs(c.cost[0].estimate) < 0.06 for c in cs)       # ~3 SE at draw SD 0.02
+        assert out["abstract"]["k"] <= out["abstract"]["k_any"] and out["abstract"]["a"] == 6
+    data = SR.make(CFG, delta={("MV-mix:ii", "N3"): 0.35}, seed_sd=0.3, rng=np.random.default_rng(13))
+    an, out = run(data)                                                 # truth: N3 worse by 0.35 > margin 0.25
+    c = f2(out)[("MV-mix:ii", "tost")]
+    assert c.code != "T"
+    comp = an.comparator["MV-mix"]
+    raw = np.mean([np.mean([w["x"] for w in data.win[(r["run_id"], "MV-mix:ii")]])
+                   - np.mean([w["x"] for w in data.win[(data.runs[("MV-mix:ii", comp)][k]["run_id"], "MV-mix:ii")]])
+                   for k, r in data.runs[("MV-mix:ii", "N3")].items()])
+    assert c.cost[0].estimate == pytest.approx(raw, abs=1e-12)        # the driver's estimate is the tables' mean
+    tun = SR.tuning(CFG, scores={"33-i": {"B1": 0.5}, "MV-mix": {"B1": 0.5}})
+    an = A.Analysis(SR.make(CFG), CFG, tun, SR.CEILINGS, entropy=S.STATS_ENTROPY, B=B)
+    assert an.comparator["33-i"] == an.comparator["MV-mix"] == "B1" and an.comparator["33-iii"] == "B0"

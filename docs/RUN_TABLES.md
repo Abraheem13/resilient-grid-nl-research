@@ -131,6 +131,25 @@ that A5 raises "no value" for it. Where each column is measured:
 | `D4_projection_active` | traces, `d4` column 4 (1 if Π_𝓗 changed the estimate at that D4 tick), mean over D4 ticks of all runs of the cell. Before the freeze: synthetic data only |
 | `D4_delta_out`, `D4_delta_out_max`, `D4_n` | traces, `d4` column 2: ‖X_true − Π_𝓗(X_true)‖₂/‖X₀‖₂, mean and max over D4 ticks; D4_n the tick count |
 
+## Results folder and `scripts/analyse.py` (A10 recheck N-1)
+After the freeze the analysis runs only as `python scripts/analyse.py <results> --out <new folder>`. There is no
+other option. It checks the lock (SHA256SUMS, code tree, code constants), reads the frozen run matrix, and generates
+the B1-1547 rows (`matrix.b1_1547_rows`) and, if A5's point-form rule triggers, the escalation rows (`matrix.escalation`).
+It then writes `tables/` (runs, windows, days, arms, completeness), `codes.json`, `abstract.json`, `s_all.json` and
+`manifest.json` (sha256 of every input and output; status `complete`, `incomplete: ...` or `refused: ...`). Layout:
+- `runs/`: evaluation run folders (`pool.run_dir`);
+- `tuning/`: tuning run folders (read at tuning time only);
+- `offline/`: offline states and the REC Γ₀;
+- `tuning_record/<feeder>.json`: `tuning.write_record` (winners, terms, `cpu_h`, B1-1547 selection);
+- `timing/timing.json`: the timing checkpoint;
+- `audits/audits.json`: the audit's result file, if the audits ran.
+
+## B1-1547 rows (FR B24/B25 §8.11)
+Variant `1547`, arm id `B1_1547`, role `b1_1547`. These are the B1 rows of every core cell, with the same draws, seeds
+and MV months as B1. They are generated only if `winner_inside_1547` is False, and never in escalated cells. Their hp
+is `frozen_hp["B1_1547"]`. They are charged to C. Only if C would otherwise exceed 250 CPU-h do they go outside the
+cap, and then they run last; if the KR-6 wall projection then fails, they read "not run (wall time)" (`costing.ladder`).
+
 ## Pairing (A5)
 - Arms are paired within (feeder, metric_cell, draw, seed) on the same `w`. The same draw has the same schedule, so the window lists agree. The loader asserts this.
 - A contrast arm A − arm B is `x_A − x_B` per window.

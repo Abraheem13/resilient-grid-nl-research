@@ -529,7 +529,7 @@ def test_abstract_partitions_sum_to_six_and_d_overlaps():
     assert r["classes"]["MV-mix:iii"] == "c"                 # cost fine, VM harm: a loss under O-3 (x = its cost, 0.00)
     assert r["classes"]["MV-mix:ii"] == "b" and (r["a"], r["b"], r["c"]) == (3, 1, 2)
     assert (r["m1"], r["m2"], r["m3"]) == (4, 1, 1) and r["k"] == 1
-    assert "1 were unexpectedly better (0.00 %; exploratory, audited)" in r["cost_clause"]
+    assert "1 was unexpectedly better (0.00 %; exploratory, audited)" in r["cost_clause"]
     assert "(1 statistically worse)" in r["cost_clause"]
     assert "worse in 2 (1.00 %; 1 via violation-minutes)" in r["cost_clause"]       # D-028 §6.2: VM-only out of [x]
     assert r["c_vm"] == 1 and r["x"] == [1.0]
@@ -547,7 +547,7 @@ def test_abstract_all_non_inferior_and_slot_count_enforced():
     r = O.abstract_counts(out)
     assert (r["a"], r["b"], r["c"], r["d"]) == (6, 0, 0, 0)
     assert r["cost_clause"] == "our nested-learning estimator was non-inferior at 0.25 % of the no-control cost in all 6 comparisons."
-    assert r["vm_clause"] == "Violation-minutes were non-inferior."
+    assert r["vm_clause"] == "Violation-minutes were non-inferior in all 6."
     with pytest.raises(ValueError):
         O.abstract_counts(out[:-1])
 
@@ -566,9 +566,59 @@ def test_abstract_vm_only_losses_and_droop_clause():
     O.apply_family(f4, "F4", [O.test_key(t) for t in f4])
     q = O.abstract_counts(out, f4=f4)
     assert (q["x1"], q["x2"], q["v"], q["r"]) == (-1.2, -0.3, 2, 1)
-    assert q["droop_clause"] == "the nominal-model controller changed cost -1.20–-0.30 %; violation-minutes fell in 2, rose in 1."
+    assert q["droop_clause"] == "the nominal-model controller changed cost -1.20–-0.30 %; violation-minutes fell in 2 of 6, rose in 1."
     none = [t for t in f4 if t["metric"] != "VM"] + [d(0.0, "VM", c) for c in SLOTS]
     O.apply_family(none, "F4", [O.test_key(t) for t in none])
-    assert O.droop_clause(none)["clause"].endswith("violation-minutes fell in none.")
+    assert O.droop_clause(none)["clause"].endswith("violation-minutes fell in none of 6.")
     with pytest.raises(ValueError):
         O.droop_clause(f4[:5])
+
+
+# ------------------------------------------------------------------------------- FR B24/B25 §8.1-§8.6, §8.10
+def test_worse_flag_needs_every_procedure_and_prints_j_of_J():
+    one = C([iv(0.05, 0.03), iv(0.05, 0.06, df=4, proc="draw_t")])          # 95 % CI excludes 0 under 1 of 2
+    assert one.code == "T" and not one.worse and one.worse_any and one.worse_j == 1
+    assert "worse under 1 of 2 procedures" in one.flags and not one.label.startswith("T: statistically worse")
+    both = C([iv(0.05, 0.03), iv(0.05, 0.04, df=4, proc="draw_t")])
+    assert both.worse and both.worse_j == 2 and "worse under 2 of 2 procedures" in both.flags
+    nil = C([iv(0.0, 0.05), iv(0.0, 0.06, df=4, proc="draw_t")])
+    assert "worse under 0 of 2 procedures" in nil.flags and not nil.worse_any
+    w1 = [iv(0.05, 0.03, proc="two_stage"), iv(0.05, 0.06, df=4, proc="draw_t")]
+    w2 = [iv(0.05, 0.03, proc="two_stage"), iv(0.05, 0.04, df=4, proc="draw_t")]
+    ok = [iv(0.0, 0.05, proc="two_stage"), iv(0.0, 0.06, df=4, proc="draw_t")]
+    cs = [O.decide(K(s, "N3-vs-B6", c, vm=[iv(0.0, 0.2, proc="two_stage"), iv(0.0, 0.2, df=4, proc="draw_t")]))
+          for s, c in zip(SLOTS, [w1, w2, ok, ok, ok, ok])]
+    r = O.abstract_counts(O.apply_family(cs, "F2", f2_roster(cs)))
+    assert (r["k"], r["k_any"]) == (1, 2) and "(1 statistically worse)" in r["cost_clause"]
+
+
+def test_zero_spread_flags():
+    c5 = S.Interval("hier_boot", 0.5, (0.5, 0.5), (0.5, 0.5), 0.0, None, np.full(10, 0.5))
+    c0 = S.Interval("hier_boot", 0.0, (0.0, 0.0), (0.0, 0.0), 0.0, None, np.zeros(10))
+    assert O.difference_test("33-ii", "B0", "B1", "VM", [c5])["flags"] == [O.SAME_DIFF]
+    assert O.difference_test("33-ii", "B0", "B1", "VM", [c0])["flags"] == [O.IDENTICAL]
+    assert O.vm_noninferiority("33-ii", [c5], "N3-vs-B0")["flags"] == [O.SAME_DIFF]
+    assert O.SAME_DIFF in O.difference_test("33-ii", "B0", "B1", "VM", [c5])["label"]
+    assert not S.identical(c5) and S.same_difference(c5) and S.identical(c0) and not S.same_difference(c0)
+
+
+def test_d_positive_never_writes_all_6_and_void_is_never_a_number():
+    u1 = {"33-ii": [bt(-0.10, 0.03)]}
+    out = _f2([[bt(0.0, 0.05)]] * 6, u1=u1)
+    r = O.abstract_counts(out, audits={"33-ii": "passed"})
+    assert r["d"] == 1 and "in 6 of 6 comparisons" in r["cost_clause"] and "all 6" not in r["cost_clause"]
+    assert r["vm_clause"] == "Violation-minutes were non-inferior in 6 of 6."
+    def d(ivs, metric, cell, **kw):
+        return O.difference_test(cell, "B0", "B1", metric, ivs, **kw)
+    void = [S.void_interval("hier_boot")]
+    f4 = ([d([bt(-0.5, 0.05)], "cost", c) for c in SLOTS[:5]] + [d(void, "cost", SLOTS[5])]
+          + [d([bt(0.0, 0.05)], m, c) for c in SLOTS for m in ("VM", "VI")])
+    O.apply_family(f4, "F4", [O.test_key(t) for t in f4])
+    with pytest.raises(ValueError, match="void interval"):
+        O.droop_clause(f4)                                               # a void slot outside the failure rule
+    f4b = ([d([bt(-0.5, 0.05)], "cost", c) for c in SLOTS[:5]] + [d(void, "cost", SLOTS[5], failure_rule_hit=True, run_failures=30)]
+           + [d([bt(0.0, 0.05)], m, c) for c in SLOTS for m in ("VM", "VI")])
+    O.apply_family(f4b, "F4", [O.test_key(t) for t in f4b])
+    q = O.droop_clause(f4b)
+    assert q["n_d"] == 5 and q["failed_slots"] == ["MV-mix:iii"] and q["clause"].endswith("fell in none of 5.")
+    assert "no value (run failures)" in f4b[5]["label"]

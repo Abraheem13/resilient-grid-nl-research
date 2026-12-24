@@ -525,6 +525,42 @@ Synthetic data and the timing draw only. No learner on tuning or evaluation draw
 - **O-16d.** D4 projection-active share: I read it as "Π_𝓗 changed the estimate", counted only at D4 ticks. Should it be counted over all ticks? A1 to confirm.
 - **O-16e.** A6's `test_droop_d026::test_screen_on_wider_box_scalar_jury` was failing earlier and has not been rerun here (A6's code).
 
+## 17. A10 recheck N-1 (scripts/analyse.py), A7 N-2 (B1-1547 rows), A7 m-c, I-090 test fix
+Synthetic data and a TEMPORARY frozen copy only. No git. The repository's prereg/ was not written (asserted).
+
+### Items
+- **`scripts/analyse.py`** is the only entry point after the freeze. Its only arguments are `results` and `--out`; a test asserts this, so no option can change a number. Steps:
+  1. Lock: SHA256SUMS, code tree, `check_constants`; thresholds and run_matrix must be listed; the output folder must be new.
+  2. Tuning records: sha256 logged.
+  3. Frozen hp, then the core rows and the B1-1547 rows.
+  4. Loader, tables on disk, read back, Analysis. G2 file, entropy, B and audits come from A5's frozen binding.
+  5. A5's point-form escalation rule. If it triggers, `matrix.escalation` rows are added and the analysis runs a second pass; the decision must not change between passes.
+  6. Codes and abstract.
+  7. arms.csv and Tab. S-ALL.
+  8. `manifest.json` with every input and output hash.
+  - Missing, stale or incomplete runs give `incomplete: ...` and no codes.
+- **Dry run** (`tests/test_b1_1547_analyse.py`): temporary copy, dummy entropies, B = 199 in both the thresholds and the code constant, 2 seeds, A5's real `g2_inputs.yaml`. Result: `complete`. An audit hook on `open` shows that no file outside the hashed tree and the results folder was read.
+- **B1-1547:**
+  - Rows come from `matrix.b1_1547_rows(records)`: every core cell, paired with B1, none in escalated cells, only if `winner_inside_1547` is False.
+  - hp comes from `frozen_hp["B1_1547"]`; loader variant `1547` maps to arm `B1_1547`.
+  - Cost is charged to C: 3.63 CPU-h, 160 runs. C is now 185.1 central and 193.9 conservative.
+  - `costing.ladder` applies FR §8.11: outside the cap and last only if C > 250, then "not run (wall time)" if the wall projection fails. `matrix.run_order` handles the ordering.
+- **m-c:** `matrix.check_mv_6_months` matches thresholds (days 0-182, 6 faults, 12 days per config). It is called by `generate(mv_months=6)` and fails on any drift (tested).
+- **I-090:** I applied A6's exact assertions in `test_e2e_tables.py` and removed the synthetic fill.
+- **Tuning record:** it now carries `cpu_h` per arm, so the analysis never re-plans tuning.
+
+### Tests (nice 10, parallel)
+- b1_1547_analyse: 8 passed.
+- e2e_tables: 8 passed.
+- a10_fix + d022 + costing + d023: 50 passed.
+- runner + post_freeze + wave2: 56 passed.
+- data + equal_start + golden + protocol_analysis: 62 passed.
+
+### Open issues
+- **O-17a.** The escalation-triggered path is not covered by the dry run: `matrix.escalation` needs seeds in {10, 8, 5}, while the dry run uses 2.
+- **O-17b.** Closed: `analysis.VARIANT_ARM` (A5) already maps `"1547"` to `"_1547"`, the same as `loader.VARIANT_SUFFIX`.
+- **O-17c.** A production launcher must use the results layout above (docs/RUN_TABLES.md).
+
 ## 10. Sources
 
 A1 v2.3 §A6.2, §A6.3, §A7, §A8; A5 report §3.3, §14.9(c) and code `certC2.py`, `certC3.py`, `mvr_cert2.py`, `sim2.py` (l. 72–82), `run_g2b.py` (l. 9); A6 wave-1 report §4 (IR-1…IR-3), A6 spec §2.3, §3.5, §6.2; A7 G1 `fam12.py`, `fam3.py` and pickles; `gate3/A7_addendum_year_length.md`; FR D-020, D-022 (`FR_ruling_tuning_schedules.md`), D-023 (`FR_ruling_outcome_rules.md` §3 P-14, §4, RL-6, RL-11); I-070 prompt; `phase3/pilot_code/a8p3_v2/budget_v4.py`; `A6_tuning_schedules.md` §1–§4, §6; `protocol/metrics.py` (`tick_violation`, `run_metrics`); ISSUE_TRACKER I-064; coordinator messages on D-021, D-022 and I-064.

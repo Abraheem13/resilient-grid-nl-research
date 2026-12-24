@@ -174,7 +174,8 @@ def load_tables(root, rows: list, specs: list, *, frozen_code: str | None = None
                 d4={k: _d4_summary(v) for k, v in d4.items()})
 
 
-VARIANT_SUFFIX = {"L30": "_30min", "Linf": "_inf"}     # = protocol.analysis.VARIANT_ARM (A1 roster names)
+VARIANT_SUFFIX = {"L30": "_30min", "Linf": "_inf", "1547": "_1547"}   # = protocol.analysis.VARIANT_ARM (A1 roster
+#                                                       names B8_30min, B8_inf; B1_1547 = "B1-1547", A7 N-2)
 
 
 def arm_id(row: dict) -> str:

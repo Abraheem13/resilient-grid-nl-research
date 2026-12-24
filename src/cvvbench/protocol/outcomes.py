@@ -141,9 +141,13 @@ class Contrast:
     vs: str = ""
     run_failures: int = 0            # D-027 §4: failed runs (after one re-run) of this arm or the comparator here
     failure_rule_hit: bool = False   # >= 10 % of an arm's runs failed, a whole draw lost, or the comparator failed
+    draws_used: int = 0              # draws with evaluable pairs (printed for a failure-rule slot, FR §8.2)
+    draws_total: int = 0
     per_procedure: list = field(default_factory=list)
     code: str = ""
-    worse: bool = False              # T with the 95 % CI excluding 0 against the arm (O-2)
+    worse: bool = False              # T with the 95 % CI excluding 0 against the arm under EVERY procedure (FR §8.10)
+    worse_j: int = 0                 # procedures showing the O-2 flag ("worse under j of J procedures", FR §8.10)
+    worse_any: bool = False          # T flagged under at least one procedure (the long form's [k'])
     audit: bool = False              # item 9 audit (a)-(d) to run (point form, D-023 O-1)
     escalation: bool = False         # reduced-arm escalation (§A6.3) triggered (point form of (iii))
     label: str = ""
@@ -316,22 +320,28 @@ def decide(c: Contrast) -> Contrast:
     raw = [_one(c, k, margin) for k in range(len(c.cost))]
     c.per_procedure = ["T" if p == "T*" else p for p in raw]
     code = c.per_procedure[0] if len(set(c.per_procedure)) == 1 else "inconclusive"
-    c.worse = code == "T" and "T*" in raw
+    c.worse_j = sum(p == "T*" for p in raw)
+    c.worse = code == "T" and c.worse_j == len(raw)              # FR §8.10 (A7 N-1): every procedure
+    c.worse_any = code == "T" and c.worse_j > 0
+    if code == "T":                                              # every T row prints the count (FR §8.10 item 1)
+        c.flags.append(f"worse under {c.worse_j} of {len(raw)} procedures")
     if c.worse:
-        c.flags.append(FLAG_WORSE + " (95 % CI excludes 0 against the arm, inside the margin)")
+        c.flags.append(FLAG_WORSE + " (95 % CI excludes 0 against the arm under every procedure, inside the margin)")
     if len(set(c.per_procedure)) > 1:
         c.flags.append("procedures disagree (§A10.2 item 7)")
     if any(S.required_margin(iv) > margin for iv in c.cost):
         c.flags.append("required margin exceeds the tie margin (§A10.4 rule)")
     if any(_vm_state(c, k) == "not_shown" for k in range(len(c.cost))):
         c.flags.append("VM non-inferiority not shown")
-    if all(S.identical(iv) for iv in c.cost):
-        c.flags.append(IDENTICAL + " (cost)")
-    if all(S.identical(iv) for iv in c.vm):
-        c.flags.append(IDENTICAL + " (VM)")
+    for name, ivs in (("cost", c.cost), ("VM", c.vm)):
+        f = _zero_flag(ivs)
+        if f:
+            c.flags.append(f"{f} ({name})")
     if any(iv.ci95[0] > 0 for iv in c.vm):
         c.flags.append("statistically more violation-minutes than B0 (95 % CI lower limit > 0)")
     trig = _item9(c); c.item9 = list(trig)
+    if c.failure_rule_hit and trig:                # FR §8.2: never in [d]; audit and escalation still run (point form)
+        c.flags.append(f"item 9 on {c.draws_used} of {c.draws_total} draws; slot under the failure rule; not counted")
     c.base_code = (f"inconclusive (run failures: {c.run_failures})" if c.failure_rule_hit else code)
     if trig and not c.eligible:
         c.flags.append("item 9 (unexpected finding, audit required): " + "; ".join(trig))
@@ -373,13 +383,23 @@ def vm_noninferiority(cell: str, vm: list, contrast: str = "", arm: str = "", vs
         code = "not shown (certificate breach)"
     if failure_rule_hit:
         code = f"inconclusive (run failures: {run_failures})"
-    flags = [IDENTICAL] if all(S.identical(iv) for iv in vm) else []
+    flags = [_zero_flag(vm)] if _zero_flag(vm) else []
     return dict(cell=cell, contrast=contrast, arm=arm, vs=vs, test="vm_ni", holds=code == "NI", per_procedure=per,
                 code=code, p=max(S.p_ni(iv) for iv in vm), exploratory=False, flags=flags)
 
 
 METRIC_TESTS = {"cost": "diff_cost", "VM": "diff_VM", "VI": "diff_VI"}
 IDENTICAL = "identical in every run"
+SAME_DIFF = "same difference in every run"          # constant non-zero difference (A10 recheck, A5 item)
+
+
+def _zero_flag(ivs) -> str:
+    """IDENTICAL if every procedure has zero spread at 0; SAME_DIFF if zero spread at a constant non-zero value."""
+    if ivs and all(S.identical(iv) for iv in ivs):
+        return IDENTICAL
+    if ivs and all(S.same_difference(iv) for iv in ivs):
+        return SAME_DIFF
+    return ""
 
 
 def difference_test(cell: str, arm: str, vs: str, metric: str, ivs: list, failure_rule_hit: bool = False,
@@ -394,12 +414,14 @@ def difference_test(cell: str, arm: str, vs: str, metric: str, ivs: list, failur
     if failure_rule_hit:
         code = f"inconclusive (run failures: {run_failures})"
     zero = all(iv.estimate == 0 and iv.ci95[0] == 0 and iv.ci95[1] == 0 for iv in ivs)
-    ident = all(S.identical(iv) for iv in ivs)
+    zf = _zero_flag(ivs)
+    void = failure_rule_hit and any(S.is_void(iv) for iv in ivs)
+    body = ("no value (run failures)" if void else "; ".join(
+        f"{iv.estimate:+.3f} [{iv.ci95[0]:+.3f}, {iv.ci95[1]:+.3f}] ({iv.procedure})" for iv in ivs))
     return dict(cell=cell, arm=arm, vs=vs, test=METRIC_TESTS[metric], metric=metric, ivs=ivs, code=code,
-                p=max(S.p_diff(iv) for iv in ivs), all_zero=zero, exploratory=False, flags=[IDENTICAL] if ident else [],
-                label=f"{arm} − {vs}, {metric}: " + "; ".join(
-                    f"{iv.estimate:+.3f} [{iv.ci95[0]:+.3f}, {iv.ci95[1]:+.3f}] ({iv.procedure})" for iv in ivs)
-                + (f" ({IDENTICAL})" if ident else ""))
+                p=max(S.p_diff(iv) for iv in ivs), all_zero=zero, exploratory=False, flags=[zf] if zf else [],
+                failure_rule_hit=bool(failure_rule_hit), run_failures=int(run_failures),
+                label=f"{arm} − {vs}, {metric}: " + body + (f" ({zf})" if zf else ""))
 
 
 def test_key(t) -> tuple:
@@ -524,29 +546,59 @@ def _rng(v):
     return f"{v[0]:.2f}" if len(v) == 1 or round(v[0], 2) == round(v[-1], 2) else f"{v[0]:.2f}–{v[-1]:.2f}"
 
 
+def _fail_slot(t) -> bool:
+    """FR §8.1: a slot coded 'inconclusive (run failures)' under D-027 §4."""
+    if isinstance(t, Contrast):
+        return bool(t.failure_rule_hit)
+    return bool(t.get("failure_rule_hit")) or str(t.get("code", "")).startswith("inconclusive (run failures")
+
+
+def _number(ivs, what):
+    """FR §8.1: a void interval is never formatted as a number."""
+    if any(S.is_void(iv) for iv in ivs):
+        raise ValueError(f"{what}: void interval (no evaluable runs) cannot be printed as a number (FR §8.1)")
+    return float(ivs[0].estimate)
+
+
 def droop_clause(f4: list) -> dict:
-    """D-028 §6.1: the six F4 B0 - B1 slots. [x1]-[x2] = min and max of the six signed cost point estimates (% of
-    the no-control cost, each on its slot's endpoint); [v] / [r] = slots with a significant VM fall / rise after
-    Holm F4 (code W / L). Requires apply_family(..., 'F4') first."""
+    """D-028 §6.1 with FR §8.1: the six F4 B0 - B1 slots. A slot under the failure rule never enters [x1], [x2], [v]
+    or [r]; [n_d] = the slots left. [x1]-[x2] = min and max of their signed cost point estimates (% of the no-control
+    cost, each on its slot's endpoint); [v] / [r] = slots with a significant VM fall / rise after Holm F4 (W / L).
+    n_d = 0: 'the droop comparison failed (run failures).' Requires apply_family(..., 'F4') first."""
     ts = [t for t in f4 if isinstance(t, dict) and t.get("arm") == "B0" and t.get("vs") == "B1"]
     cost = [t for t in ts if t["metric"] == "cost"]; vm = [t for t in ts if t["metric"] == "VM"]
     if len(cost) != N_SLOTS or len(vm) != N_SLOTS:
         raise ValueError(f"F4 needs {N_SLOTS} B0 - B1 cost and VM slots, got {len(cost)} and {len(vm)}")
     if any("holm_pass" not in t for t in cost + vm):
         raise ValueError("apply Holm F4 first")
-    est = sorted(round(float(t["ivs"][0].estimate), 2) + 0.0 for t in cost)
+    vm_of = {t["cell"]: t for t in vm}
+    failed = sorted({t["cell"] for t in cost + vm if _fail_slot(t)})
+    keep = [t for t in cost if t["cell"] not in failed]
+    n_d = len(keep)
+    if n_d == 0:
+        return dict(x1=None, x2=None, v=0, r=0, n_d=0, failed_slots=failed,
+                    clause="the droop comparison failed (run failures).")
+    est = sorted(round(_number(t["ivs"], f"droop {t['cell']}"), 2) + 0.0 for t in keep)
     x1, x2 = est[0], est[-1]
-    v = sum(t["code"] == "W" for t in vm); r = sum(t["code"] == "L" for t in vm)
-    rng = f"{x1:+.2f}" if x1 == x2 else f"{x1:+.2f}–{x2:+.2f}"          # template "[x1]–[x2] %"
-    txt = (f"the nominal-model controller changed cost {rng} %; violation-minutes fell in {v if v else 'none'}"
-           + (f", rose in {r}" if r else "") + ".")
-    return dict(x1=x1, x2=x2, v=v, r=r, clause=txt)
+    v = sum(vm_of[t["cell"]]["code"] == "W" for t in keep); r = sum(vm_of[t["cell"]]["code"] == "L" for t in keep)
+    rng = f"{x1:+.2f}" if x1 == x2 else f"{x1:+.2f}–{x2:+.2f}"          # one token, en dash, no spaces (FR §8)
+    txt = (f"the nominal-model controller changed cost {rng} %; violation-minutes fell in "
+           f"{v if v else 'none'} of {n_d}" + (f", rose in {r}" if r else "") + ".")
+    return dict(x1=x1, x2=x2, v=v, r=r, n_d=n_d, failed_slots=failed, clause=txt)
+
+
+def _count(n: int, d: int, unit: str = "") -> str:
+    """'all 6 <unit>' or '<n> of 6 <unit>'; never 'all 6' when [d] > 0 (FR §8.5)."""
+    u = f" {unit}" if unit else ""
+    return f"all {N_SLOTS}{u}" if n == N_SLOTS and d == 0 else f"{n} of {N_SLOTS}{u}"
 
 
 def abstract_counts(f2: list, audits: dict | None = None, f4: list | None = None) -> dict:
-    """Counts [a] [b] [c] [k] [d] [f] [m1] [m2] [m3] (+ [x], [y]) from Holm-F2 output (`apply_family(..., 'F2')`),
-    and the two filled abstract clauses (FR_ruling_B24_B25 §1, §5). audits: {metric cell: 'passed' | 'failed' |
-    'not run'} for the [d] comparisons (D-019 audit (a)-(d)); a missing entry reads 'not run'."""
+    """Counts [a] [b] [c] [c'] [k] [k'] [d] [f] [m1] [m2] [m3] (+ [x], [y]) from Holm-F2 output, and the filled
+    abstract clauses (FR_ruling_B24_B25 §1 as amended by §5, §6, §8). audits: {metric cell: 'passed' | 'failed' |
+    'not run'} for the [d] comparisons (D-019 audit (a)-(d)); a missing entry reads 'not run'.
+    FR §8: a failure-rule slot stays in [b] and is counted in [f] ([f] subset of [b]); it never enters [x], [y] or [d];
+    [k] needs every procedure (§8.10), [k'] = at least one (long form and Results only)."""
     cs = [t for t, _ in f2 if isinstance(t, Contrast) and not t.exploratory]
     vms = [t for t, _ in f2 if not isinstance(t, Contrast)]
     if len(cs) != N_SLOTS or len(vms) != N_SLOTS:
@@ -554,59 +606,61 @@ def abstract_counts(f2: list, audits: dict | None = None, f4: list | None = None
     cls = {c.cell: cost_class(c) for c in cs}
     n = {k: sum(v == k for v in cls.values()) for k in "abc"}
     k = sum(c.worse for c in cs if cls[c.cell] == "a")
-    D = [c for c in cs if c.item9 and cls[c.cell] != "c"]                # CI form only; a loss never counts
+    k_any = sum(c.worse_any for c in cs if cls[c.cell] == "a")
+    fails = [c.cell for c in cs if c.failure_rule_hit]
+    f = len(fails)
+    assert all(cls[x] == "b" for x in fails)
+    D = [c for c in cs if c.item9 and cls[c.cell] != "c" and not c.failure_rule_hit]   # CI form; §8.2
     audits = audits or {}
     au = {c.cell: audits.get(c.cell, "not run") for c in D}
-    f = sum(v == "failed" for v in au.values())
+    f_audit = sum(v == "failed" for v in au.values())
     m = {x: sum(vm_class(t) == x for t in vms) for x in ("m1", "m2", "m3")}
     L = [c for c in cs if cls[c.cell] == "c"]
     vm_only = [c for c in L if not all(iv.ci95[0] > 0 for iv in c.cost)]   # D-028 §6.2: cost harm not shown
     cp = len(vm_only)
-    x = [c.cost[0].estimate for c in L if c not in vm_only]               # [x]: cost-harm losses only
-    y = [-c.cost[0].estimate for c in D]
+    x = [_number(c.cost, c.cell) for c in L if c not in vm_only]          # [x]: cost-harm losses only
+    y = [-_number(c.cost, c.cell) for c in D]
     assert n["a"] + n["b"] + n["c"] == N_SLOTS and sum(m.values()) == N_SLOTS
-    # ---- clauses (§1.1 items 3, 5: zero-count clauses deleted; 'in all 6' when one outcome covers every slot)
+    d = len(D)
     U = "0.25 % of the no-control cost"
     parts = []
     if n["a"]:
-        a_txt = f"in all {N_SLOTS} comparisons" if n["a"] == N_SLOTS else f"in {n['a']} of {N_SLOTS} comparisons"
-        parts.append(f"non-inferior at {U} {a_txt}" + (f" ({k} statistically worse)" if k else ""))
+        parts.append(f"non-inferior at {U} in {_count(n['a'], d, 'comparisons')}" + (f" ({k} statistically worse)" if k else ""))
     if n["b"]:
-        parts.append(f"inconclusive in {'all ' + str(N_SLOTS) + ' comparisons' if n['b'] == N_SLOTS else n['b']}"
-                     + (f" of {N_SLOTS} comparisons" if not parts and n["b"] < N_SLOTS else ""))
+        first = not parts
+        cnt = _count(n["b"], d, "comparisons") if first or n["b"] == N_SLOTS else str(n["b"])
+        parts.append(f"inconclusive in {cnt}" + (f" ({f} failed runs)" if f else ""))
     if n["c"]:
+        first = not parts
+        cnt = _count(n["c"], d, "comparisons") if first or n["c"] == N_SLOTS else str(n["c"])
         paren = ("(via violation-minutes)" if cp == n["c"] else
                  f"({_rng(x)} %" + (f"; {cp} via violation-minutes)" if cp else ")"))
-        parts.append(f"worse in {'all ' + str(N_SLOTS) + ' comparisons' if n['c'] == N_SLOTS else n['c']}"
-                     + (f" of {N_SLOTS} comparisons" if not parts and n["c"] < N_SLOTS else "") + f" {paren}")
+        parts.append(f"worse in {cnt} {paren}")
     cost_txt = ", ".join(parts)
     if D:
-        if f:
-            aw = f"exploratory; audit failed in {f}"
+        if f_audit:
+            aw = f"exploratory; audit failed in {f_audit}"
         elif any(v != "passed" for v in au.values()):
             aw = "exploratory; not audited"
         else:
             aw = "exploratory, audited"
-        cost_txt += f"; {len(D)} were unexpectedly better ({_rng(y)} %; {aw})"
-    if m["m1"] == N_SLOTS:
-        vm_txt = "Violation-minutes were non-inferior."
-    else:
-        vp = []
-        if m["m1"]:
-            vp.append(f"non-inferior in {m['m1']} of {N_SLOTS}")
-        if m["m2"]:
-            vp.append(f"inconclusive in {'all ' + str(N_SLOTS) if m['m2'] == N_SLOTS else m['m2']}"
-                      + (f" of {N_SLOTS}" if not vp and m["m2"] < N_SLOTS else ""))
-        if m["m3"]:
-            vp.append(f"higher in {'all ' + str(N_SLOTS) if m['m3'] == N_SLOTS else m['m3']}"
-                      + (f" of {N_SLOTS}" if not vp and m["m3"] < N_SLOTS else ""))
-        vm_txt = "Violation-minutes were " + ", ".join(vp) + "."
-    out = dict(n=N_SLOTS, a=n["a"], b=n["b"], c=n["c"], c_vm=cp, k=k, d=len(D), f=f, m1=m["m1"], m2=m["m2"],
-               m3=m["m3"], x=x, y=y, classes=cls, d_cells=[c.cell for c in D], audits=au,
+        cost_txt += f"; {d} {'was' if d == 1 else 'were'} unexpectedly better ({_rng(y)} %; {aw})"   # FR §8.4 (b)
+    vp = []
+    if m["m1"]:
+        vp.append(f"non-inferior in {_count(m['m1'], d)}")                           # FR §8.4 (a), §8.5
+    if m["m2"]:
+        vp.append(f"inconclusive in {_count(m['m2'], d) if not vp or m['m2'] == N_SLOTS else m['m2']}")
+    if m["m3"]:
+        vp.append(f"higher in {_count(m['m3'], d) if not vp or m['m3'] == N_SLOTS else m['m3']}")
+    vm_txt = "Violation-minutes were " + ", ".join(vp) + "."
+    out = dict(n=N_SLOTS, a=n["a"], b=n["b"], c=n["c"], c_vm=cp, k=k, k_any=k_any, d=d, f=f, failed_slots=fails,
+               f_audit=f_audit, m1=m["m1"], m2=m["m2"], m3=m["m3"], x=x, y=y, classes=cls,
+               d_cells=[c.cell for c in D], audits=au,
                cost_clause=f"our nested-learning estimator was {cost_txt}.", vm_clause=vm_txt)
     if f4 is not None:
         dc = droop_clause(f4)
-        out.update(x1=dc["x1"], x2=dc["x2"], v=dc["v"], r=dc["r"], droop_clause=dc["clause"])
+        out.update(x1=dc["x1"], x2=dc["x2"], v=dc["v"], r=dc["r"], n_d=dc["n_d"], droop_failed_slots=dc["failed_slots"],
+                   droop_clause=dc["clause"])
     return out
 
 

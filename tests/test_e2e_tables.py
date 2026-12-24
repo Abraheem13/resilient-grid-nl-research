@@ -53,10 +53,10 @@ def _arm_spec(name):
 UNCERTIFIED = ("B1", "B_nc")      # droop and no control: not projected onto H, violations allowed
 
 
-def _write(root, spec, base, amp, m=3, own=0.0, zero_vm=False):
+def _write(root, spec, base, amp, m=3, own=0.0, zero_vm=False, code="c" * 64):
     d = pool.run_dir(root, spec); d.mkdir(parents=True, exist_ok=True)
     man = dict(spec=spec.canonical(), run_id=manifest.run_id(spec.canonical()), status="OK", ofo=dict(rho=RHO, v_ref=1.0),
-               code_tree_sha256="c" * 64, traj_sha256="t" * 64, energised_buses=dict(min=1, max=1))
+               code_tree_sha256=code, traj_sha256="t" * 64, energised_buses=dict(min=1, max=1))
     import json
     (d / "manifest.json").write_text(json.dumps(man))
     v_ref = M.v_ref_for(spec.feeder)
@@ -152,13 +152,8 @@ def _e2e(tmp_path, zero_vm):
     assert len(ra) == len(rows_a) and {r["arm"] for r in ra} == set(arms_)
     d4r = next(r for r in ra if r["arm"] == "N3" and r["cell"] == "33-ii")
     assert d4r["D4_projection_active"] == pytest.approx(0.5) and d4r["D4_delta_out"] == pytest.approx(0.004 * 0.8)
-    ex = loader.extras_from_arms(ra)
-    with pytest.raises(ValueError, match="mult_adds"):                 # not declared by any arm (A6): never filled
-        an.s_all_full(ex)
-    for r in ra:                                                        # SYNTHETIC fill, to run the rest of the path
-        for k in ("mult_adds", "memory_S", "writes_U"):
-            if not np.isfinite(r[k]):
-                r[k] = 1.0
+    assert all(np.isfinite(r[k]) for r in ra for k in ("mult_adds", "memory_S", "writes_U"))   # I-090: declared for
+    #                                                                   every arm (A6), so no synthetic fill any more
     full = an.s_all_full(loader.extras_from_arms(ra))
     assert set(full) == set(A.MATRIX_CELL) and all(set(v) == set(A.SALL_METRICS) for v in full.values())
     return out, full
@@ -239,18 +234,25 @@ def test_offline_and_tuning_cpu_from_folders(tmp_path, fake_root, monkeypatch):
 
 
 def test_budget_of_matches_estimator_budget():
-    """S and U from loader.budget_of equal protocol.budget.formula / the reference arms' own budget(); B1 and B_nc
-    have no declared budget, and mult-adds are undeclared for every arm."""
+    """S and U from loader.budget_of equal protocol.budget.formula / the reference arms' own budget(); mult-adds are
+    A6's declared counts (protocol.budget.mult_adds, I-090), est + common."""
     from cvvbench.protocol import budget as BU
     k = BU.KNOBS["case33bw"]
     b = loader.budget_of("case33bw", "N3", {"C2": 15}, 6)
     S_, U_, _ = BU.formula("N3", m=6, N_b=k["N_b"], K=k["K"], k_w=k["k_w"][15], C2=15, K_GP=k["K_GP"], C_GP=k["C_GP"], d_a=k["d_a"])
-    assert (b["memory_S"], b["writes_U"], b["mult_adds"]) == (S_, U_, None)
-    assert loader.budget_of("case33bw", "B0", {}, 6) == dict(memory_S=36, writes_U=0.0, mult_adds=None)
+    assert (b["memory_S"], b["writes_U"]) == (S_, U_)
+    ma = BU.mult_adds("N3", m=6, N_b=k["N_b"], K=k["K"], k_w=k["k_w"][15], C2=15, n_e=BU.LIB_ENTRIES_MAX["case33bw"])
+    assert b["mult_adds"] == round(ma["est"]) + round(ma["common"]) and b["mult_adds_est"] == round(ma["est"])
+    assert loader.budget_of("case33bw", "B0", {}, 6) == dict(memory_S=36, writes_U=0.0, mult_adds=72, mult_adds_est=0,
+                                                             mult_adds_common=72, proj_mult_adds_per_iter=0)
     assert loader.budget_of("mvrural_x2", "U2", {"refresh": 15}, 6)["writes_U"] == pytest.approx(60 * 36 / 15)
     assert loader.budget_of("case33bw", "B8", {"scale": True}, 6, None)["memory_S"] == \
         BU.formula("B8", m=6, N_b=k["N_b"], L=0, scale=True)[0]
-    assert loader.budget_of("case33bw", "B1", {}, 6) == dict(memory_S=None, writes_U=None, mult_adds=None)
+    assert loader.budget_of("case33bw", "B1", {}, 6) == dict(memory_S=19, writes_U=0.0, mult_adds=24, mult_adds_est=0,
+                                                             mult_adds_common=24, proj_mult_adds_per_iter=0)
+    assert loader.budget_of("case33bw", "B1", {"T_v_s": 600.0}, 6)["mult_adds"] == 30
+    assert loader.budget_of("case33bw", "B_nc", {}, 6) == dict(memory_S=0, writes_U=0.0, mult_adds=0, mult_adds_est=0,
+                                                               mult_adds_common=0, proj_mult_adds_per_iter=0)
 
 
 def test_tick_wall_timer_refused_outside_timing_draw(fake_root):

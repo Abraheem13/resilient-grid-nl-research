@@ -11,12 +11,14 @@ Synthetic data only before the freeze (blinding); after the freeze `entropy=None
 """
 from __future__ import annotations
 
+import pathlib
 from collections import defaultdict
 
 import numpy as np
 import yaml
 
 from ..runner import manifest
+from . import g2_inputs as G2
 from . import outcomes as O
 from . import stats as S
 from . import tables as TB
@@ -42,7 +44,16 @@ for _w, _mc in (("background", "MV-mix:background"), ("ii", "MV-mix:ii"), ("iii"
     for _m in ("VM", "VI"):
         ENDPOINT[("MV-mix", f"{_m}_{_w}")] = (_mc, _m)
 TEST = {"tost": "tost", "vm_ni": "vm_ni", "tost_half_ceiling": "half_ceiling"}
-VARIANT_ARM = {"L30": "_30min", "Linf": "_inf"}          # B8 variants (A1 roster names B8_30min, B8_inf)
+VARIANT_ARM = {"L30": "_30min", "Linf": "_inf", "1547": "_1547"}   # = runner.loader.VARIANT_SUFFIX (B8_30min,
+B1_1547 = "B1_1547"                                                # B8_inf; B1_1547, FR B24/B25 §8.11)
+DESCRIPTIVE_ARMS = (B1_1547,)          # shown in Tab. S-ALL, never marked, outside every family (FR §8.11)
+RANK_MC = {"33-i": ("33-i",), "33-ii": ("33-ii",), "33-iii": ("33-iii",),
+           "MV-mix": ("MV-mix:background", "MV-mix:ii", "MV-mix:iii")}      # A6 §1.4 ranking terms, on evaluation draws
+EVAL_BEST_LABEL = "comparator chosen on evaluation draws; descriptive, not the pre-specified test"   # FR §8.12
+R_LABEL = "R-comparator contrast; descriptive, outside every family"                               # D-027 item 9
+B1_1547_CLAUSE = {"same": "the best droop within the standard's ranges was the same configuration",
+                  "none": "no tuning trial lay within the standard's ranges",
+                  "wall": "the best droop within the standard's ranges was not run (wall time)"}   # FR §8.7
 DAY_COLS = ("run_id", "metric_cell", "day", "num", "den", "kept", "VM", "VI")   # proposed to A8 (whole-run cells)
 
 
@@ -75,10 +86,13 @@ def load_config(th: dict | None = None) -> dict:
         if len(rosters[f]) != n:
             raise ValueError(f"{f}: roster has {len(rosters[f])} entries, holm_sizes says {n}")
     fr = st["failed_runs"]["inconclusive_if"]
+    Bs = {int(st[k]["B"]) for k in ("bootstrap_5draw", "bootstrap_3draw", "bootstrap_33i")}
+    if len(Bs) != 1:
+        raise ValueError(f"bootstrap B differs between procedures {sorted(Bs)} (D-024 item 3: one B)")
     return dict(procedures=procs, draws={k: [int(x) for x in v] for k, v in dr["evaluation"].items()},
                 seeds=[int(s) for s in dr["evaluation_seed_ids"]], comparator_set=cset, rosters=rosters,
                 fail_share=float(fr["failed_share_of_arm_runs_in_cell_ge"]), fail_whole_draw=bool(fr["or_whole_draw_lost"]),
-                three_draw_label=st["three_draw_row_label"])
+                three_draw_label=st["three_draw_row_label"], B=Bs.pop(), simulated_rates=st.get("simulated_rates"))
 
 
 def _norm_entry(e: dict) -> dict:
@@ -219,21 +233,140 @@ class Data:
         return dict(failed=failed, k=len(failed), whole_draw=lost, cert_breach=cert)
 
 
+AUDIT_FORMAT = "cvvbench.audits/1"
+AUDIT_KEYS = ("a_no_label_leak", "b_budget_flags_reported", "c_audit_estimate", "d_not_below_u1_beyond_ci")
+
+
+def read_audits(path) -> dict:
+    """The audit's result file (A10 recheck N-1): JSON {"format": "cvvbench.audits/1", "audits": {metric cell:
+    {a_no_label_leak, b_budget_flags_reported, c_audit_estimate, d_not_below_u1_beyond_ci}}}. c_audit_estimate is
+    N3 - comparator on the audit seeds (branch `audit`, ids 0-4), same endpoint; the driver applies item 9 (c)
+    (`outcomes.reproduces`) and `outcomes.audit`. A cell absent from the file reads 'not run'."""
+    import json
+    import pathlib
+    doc = json.loads(pathlib.Path(path).read_text())
+    if doc.get("format") != AUDIT_FORMAT:
+        raise ValueError(f"{path}: audit file format {doc.get('format')!r}, expected {AUDIT_FORMAT}")
+    for mc, a in doc["audits"].items():
+        miss = [k for k in AUDIT_KEYS if k not in a]
+        if miss or mc not in MATRIX_CELL:
+            raise ValueError(f"{path}: audit of {mc} lacks {miss} or is not a metric cell")
+    return doc["audits"]
+
+
+def _same_ceiling(a: dict, b: dict) -> bool:
+    keys = ("mean", "lo", "hi", "t_lo", "t_hi")
+    return all(k in a and k in b and float(a[k]) == float(b[k]) for k in keys)
+
+
+class FrozenInputError(ValueError):
+    """After the freeze an analysis input differs from its frozen source (A10 recheck N-1)."""
+
+
 class Analysis:
-    def __init__(self, data: Data, cfg: dict, tuning: dict, ceilings: dict, *, other_weightings: dict | None = None,
-                 entropy: int | None = None, B: int = S.B_MAIN, escalated: tuple = (), audits: dict | None = None):
+    def __init__(self, data: Data, cfg: dict, tuning: dict, ceilings: dict | None = None, *,
+                 other_weightings: dict | None = None, entropy: int | None = None, B: int | None = None,
+                 audits=None, b1_1547_status: dict | None = None, g2_file=None):
         """tuning: {matrix cell: {arm: dict(J=<score on the cell's tuning windows>, excess=<per-window-mean excess
-        over U1 on the tuning draws, % J_nc>)}}; ceilings: {metric cell: g2_ceiling dict}."""
-        self.d, self.cfg, self.tuning, self.ceilings = data, cfg, tuning, ceilings
-        self.other = other_weightings or {}
-        self.entropy, self.B, self.escalated = entropy, B, set(escalated)
-        self.audits = audits or {}                   # D-019 audit results of item-9 comparisons (D-028 §5.1)
-        self.comparator = {c: self.select_comparator(c) for c in tuning}
+        over U1 on the tuning draws, % J_nc>)}}.
+        Inputs bound by the freeze (A10 recheck N-1). After the freeze (manifest.frozen()):
+          ceilings / other_weightings: read from configs/analysis/g2_inputs.yaml (g2_inputs.load); values passed
+            here must equal the file, else FrozenInputError; g2_file must be the default path;
+          entropy: None or statistics.analysis_entropy (stats.frozen_entropy); B: None or thresholds.yaml B;
+          audits: the audit's result file (path, `read_audits`) or None; a dict is refused;
+          escalated cells: never an argument; they follow from the point-form rule on the core data (`escalation`).
+        Before the freeze (synthetic work) ceilings / audits may be passed as dicts; None reads the file."""
+        self.d, self.cfg, self.tuning = data, cfg, tuning
+        self.frozen = manifest.frozen()
+        self.inputs = {}
+        self._bind(ceilings, other_weightings, entropy, B, audits, g2_file)
+        self.b1_1547_status = dict(b1_1547_status or {})
         self._fail = {}
+        self.escalated = set()
+        self.comparator = {c: self.select_comparator(c) for c in tuning}      # first pass: the cell's own C-
+        self.comparator_R = dict(self.comparator)
+        self.escalation = self._escalation_rule()                             # §A6.3 point form, from the data
+        self.escalated = {c for c, e in self.escalation.items() if e["run"]}
+        for c in self.escalated:
+            self.comparator[c] = self.select_comparator(c)                    # re-selected from F- (D-027 item 9)
+
+    # ----- A10 recheck N-1: the freeze binds every input
+    def _bind(self, ceilings, other, entropy, B, audits, g2_file):
+        fz = self.frozen
+        if fz and g2_file is not None and pathlib.Path(g2_file).resolve() != G2.PATH:
+            raise FrozenInputError(f"after the freeze the G2 inputs come from {G2.PATH} only")
+        if ceilings is None or fz:
+            fc, fo, fp, fsha = G2.load(g2_file)
+            self.inputs["g2"] = dict(path=str(fp), sha256=fsha)
+            if ceilings is not None:
+                if set(ceilings) != set(fc) or not all(_same_ceiling(ceilings[k], fc[k]) for k in fc):
+                    raise FrozenInputError("ceilings differ from configs/analysis/g2_inputs.yaml (A10 recheck N-1)")
+            if other is not None and G2.means(other) != G2.means(fo):
+                raise FrozenInputError("other weightings differ from configs/analysis/g2_inputs.yaml (A10 recheck N-1)")
+            ceilings, other = fc, fo
+        else:
+            self.inputs["g2"] = dict(path=None, note="passed as an argument (pre-freeze, synthetic)")
+        self.ceilings = ceilings
+        self.other = G2.means(other)
+        if fz:
+            fe = S.frozen_entropy()
+            if entropy is not None and int(entropy) != fe:
+                raise FrozenInputError("entropy differs from statistics.analysis_entropy (A10 recheck N-1)")
+            if B is not None and int(B) != self.cfg["B"]:
+                raise FrozenInputError(f"B = {B} differs from thresholds.yaml B = {self.cfg['B']} (A10 recheck N-1)")
+            if isinstance(audits, dict):
+                raise FrozenInputError("audits are read from the audit's result file after the freeze (A10 recheck N-1)")
+            entropy = fe
+        self.entropy = entropy
+        self.B = int(self.cfg["B"] if B is None else B)
+        self.inputs.update(entropy="frozen" if fz else ("argument" if entropy is not None else "placeholder"), B=self.B)
+        self.audit_file = None
+        if audits is None or isinstance(audits, dict):
+            self.audits = dict(audits or {})                 # pre-freeze: {metric cell: 'passed' | 'failed' | 'not run'}
+        else:
+            self.audit_file = read_audits(audits); self.audits = None
+            self.inputs["audits"] = dict(path=str(audits), sha256=G2.sha256(audits))
 
     # ----- D-027 §2, §9
     def cset(self, cell: str) -> list:
         return self.cfg["comparator_set"]["escalated_cell" if cell in self.escalated else cell]
+
+    def _r_cset(self, cell):
+        return self.cfg["comparator_set"][cell]
+
+    def _escalation_rule(self) -> dict:
+        """§A6.3 reduced-arm escalation, point form (D-023 O-1): a cell whose C- is not already F- is escalated if
+        N3's point estimate is below every arm of its C- (= R-) in any of its F2 cost slots (MV-mix: 3 slots; issue
+        list). The F- arms then must be in the tables ('run'); none present = 'triggered, not run'; some = error.
+        F- runs in a cell without the trigger are an error: the escalation is never chosen by hand."""
+        F = self.cfg["comparator_set"]["escalated_cell"]; out = {}
+        slots = defaultdict(list)
+        for e in self.cfg["rosters"]["F2"]:
+            if e["test"] == "tost":
+                slots[MATRIX_CELL[e["cell"]]].append(e["cell"])
+        for cell in self.tuning:
+            R = self._r_cset(cell)
+            if set(R) == set(F) or cell not in slots:
+                continue
+            extra = [a for a in F if a not in R]
+            point = {}
+            for mc in slots[cell]:
+                est = {}
+                for r in R:
+                    est[r] = self._pe(mc, "N3", r)
+                point[mc] = dict(est=est, below_every=all(np.isfinite(v) and v < 0 for v in est.values()))
+            trig = any(v["below_every"] for v in point.values())
+            have = [a for a in extra if all((mc, a) in self.d.runs for mc in slots[cell])]
+            if not trig and have:
+                raise ValueError(f"{cell}: escalation runs {have} in the tables, but the point-form rule did not trigger")
+            if trig and have and len(have) != len(extra):
+                raise ValueError(f"{cell}: escalation triggered; F- arms {sorted(set(extra) - set(have))} have no runs")
+            if trig and have and any(a not in self.tuning[cell] for a in extra):
+                raise ValueError(f"{cell}: escalation triggered; F- arms lack tuning scores")
+            out[cell] = dict(triggered=trig, run=bool(trig and have), slots=point,
+                             status=("escalated (F- comparator)" if trig and have else
+                                     "triggered, not run (no escalation runs in the tables)" if trig else "not triggered"))
+        return out
 
     def select_comparator(self, cell: str) -> str:
         """Best arm of C- on the cell's tuning windows (lowest J; ties to the C- order). N3 can never be chosen."""
@@ -337,13 +470,129 @@ class Analysis:
                        vm=self.intervals(mc, arm, "B0", "VM"), vs_u1=self.intervals(mc, arm, "U1", "cost"),
                        vs_R={r: self.intervals(mc, arm, r, "cost") for r in self.cset(cell)},
                        ceiling=self.ceilings[mc], other_weightings=tuple(self.other.get(mc, ())),
-                       exploratory=exploratory, run_failures=k, failure_rule_hit=rule)
+                       vm_ceiling_ge1=float(self.ceilings[mc].get("vm_mean", 0.0)) >= 1.0,
+                       exploratory=exploratory, run_failures=k, failure_rule_hit=rule,
+                       draws_total=len(self.cfg["draws"][cell]))
+        p = None
+        if not any(S.is_void(iv) for iv in c.cost):
+            p, _ = self.paired(mc, arm, comp, "cost")
+            c.draws_used = len(p.draws)
         O.decide(c)
+        c.draw_sd, c.sim_rate = self.draw_sd(mc, p)                     # FR §8.3 (N-4): printed on every T row
+        c.bca = self.bca(mc, p, c.cost)                                 # A10 N-10: reported, never changes a code
         if len(self.cfg["draws"][cell]) == 3:
             c.flags.append(self.cfg["three_draw_label"])
             if cell == "MV-mix":
                 c.flags.append("conditional on the drawn schedules")
         return c
+
+    def _pe(self, mc, a, b, metric="cost") -> float:
+        """Pooled point estimate of (a - b) on the evaluable pairs; NaN when no pair is left (all runs failed)."""
+        ra, rb = self.d.runs[(mc, a)], self.d.runs[(mc, b)]
+        _, dropped = self._pair_fail(mc, a, b)
+        if not any(k in rb and k not in dropped and _ok(ra[k]) and _ok(rb[k]) for k in ra):
+            return float("nan")
+        return float(self.paired(mc, a, b, metric)[0].estimate())
+
+    # ----- FR §8.3: measured draw SD and the nearest simulated false-T rate
+    def draw_sd(self, mc: str, p):
+        if p is None or len(p.draws) < 2:
+            return float("nan"), dict(text="draw SD not defined (fewer than 2 draws with data)")
+        if isinstance(p, S.BlockRatio):
+            est = np.array([p.scale * (D.sum(1) / N.sum(1)).mean() for _, (D, N) in sorted(p.draws.items())])
+        else:
+            est = p.draw_means()
+        sd = float(est.std(ddof=1))
+        sr = self.cfg.get("simulated_rates")
+        if not sr:
+            return sd, dict(text=f"measured draw SD {sd:.3f}; no simulated rates configured")
+        nd = len(self.cfg["draws"][MATRIX_CELL[mc]])
+        key = "five_draw_windows" if nd == 5 else ("three_draw_whole_run" if mc in WHOLE_RUN else "three_draw_windows")
+        grid = [float(g) for g in sr["draw_sd"]]
+        if sd > max(grid) + 1e-12:
+            return sd, dict(key=key, text=f"measured draw SD {sd:.3f}; outside the simulated range")
+        dist = [abs(sd - g) for g in grid]; m = min(dist)
+        g = max(gr for gr, dd in zip(grid, dist) if dd - m <= 1e-12)          # ties go up
+        rate = float(sr["false_T"][key][grid.index(g)])
+        return sd, dict(key=key, nearest=g, false_T=rate,
+                        text=f"measured draw SD {sd:.3f}; simulated false-T rate {rate:.3f} at draw SD {g:g}")
+
+    def bca(self, mc: str, p, ivs) -> dict:
+        """BCa 95 % of every bootstrap cost procedure (stats.bca_ci; reported, never changes a code). Whole-run
+        (block) cells: no jackknife is defined for the block bootstrap; reported as not computed (issue list)."""
+        out = {}
+        if p is None:
+            return out
+        for iv in ivs:
+            if not iv.is_bootstrap or iv.boot is None:
+                continue
+            if isinstance(p, S.BlockRatio):
+                out[iv.procedure] = "not computed (block bootstrap)"
+            else:
+                jk = "draw" if len(self.cfg["draws"][MATRIX_CELL[mc]]) >= 5 else "window"
+                out[iv.procedure] = tuple(float(x) for x in S.bca_ci(p, iv.boot, .95, jackknife=jk))
+        return out
+
+    # ----- FR §8.12: evaluation-draw rank of every C- arm (descriptive)
+    def eval_rank(self, cell: str) -> list:
+        rows = []
+        for a in self.cset(cell):
+            if any(self.fail(mc, a)["rule"] or self.fail(mc, "U1")["rule"] for mc in RANK_MC[cell]):
+                rows.append(dict(arm=a, score=None, rank=None, note="not ranked (run failures)")); continue
+            sc = [self._pe(mc, a, "U1") for mc in RANK_MC[cell]]
+            rows.append(dict(arm=a, score=float(np.mean(sc)), rank=None, note=""))
+        ranked = sorted((r for r in rows if r["score"] is not None),
+                        key=lambda r: (r["score"], self.cset(cell).index(r["arm"])))
+        for i, r in enumerate(ranked):
+            r["rank"] = i + 1
+        return sorted(rows, key=lambda r: (r["rank"] is None, r["rank"] or 0))
+
+    def _beside(self, mc: str, cmp: str, label: str) -> dict:
+        ivs = self.intervals(mc, "N3", cmp, "cost")
+        if any(S.is_void(iv) for iv in ivs):
+            return dict(vs=cmp, label=f"N3 − {cmp}: no value (run failures); {label}")
+        cis = "; ".join(f"[{iv.ci95[0]:+.3f}, {iv.ci95[1]:+.3f}] ({iv.procedure})" for iv in ivs)
+        return dict(vs=cmp, estimate=float(ivs[0].estimate), ci95={iv.procedure: iv.ci95 for iv in ivs},
+                    label=f"N3 − {cmp} = {ivs[0].estimate:+.3f} {O.UNIT}, 95 % CI {cis}; {label}")
+
+    # ----- FR §8.11: B1-1547, descriptive, outside every family
+    def b1_1547(self, f4_slots: list) -> dict:
+        res = {}
+        for mc in f4_slots:
+            if (mc, B1_1547) not in self.d.runs:
+                continue
+            rule = self.fail(mc, B1_1547)["rule"] or self.fail(mc, "B0")["rule"]
+            r = {}
+            for metric in ("cost", "VM"):
+                ivs = self.intervals(mc, "B0", B1_1547, metric)
+                void = any(S.is_void(iv) for iv in ivs)
+                r[metric] = dict(failure_rule_hit=rule, estimate=None if void else float(ivs[0].estimate),
+                                 ci95=None if void else {iv.procedure: iv.ci95 for iv in ivs},
+                                 label=f"B0 − B1-1547, {metric}: " + ("no value (run failures)" if void else "; ".join(
+                                     f"{iv.estimate:+.3f} [{iv.ci95[0]:+.3f}, {iv.ci95[1]:+.3f}] ({iv.procedure})"
+                                     for iv in ivs)) + "; descriptive, outside every family")
+            res[mc] = r
+        st = self.b1_1547_status
+        keep = [r["cost"]["estimate"] for r in res.values() if not r["cost"]["failure_rule_hit"]
+                and r["cost"]["estimate"] is not None]
+        if res:
+            if keep:
+                v = sorted(round(x, 2) + 0.0 for x in keep)
+                rng = f"{v[0]:+.2f}" if v[0] == v[-1] else f"{v[0]:+.2f}–{v[-1]:+.2f}"
+                clause = f"the best droop within the standard's ranges gave {rng} % (descriptive)"
+            else:
+                clause = "the B1-1547 comparison failed (run failures)"          # not ruled: issue list
+        elif st and any(v == "rows" for v in st.values()):
+            raise ValueError("B1-1547: status 'rows' but no B1_1547 runs in the tables")
+        elif st and all(v == "B1-1547 = B1" for v in st.values()):
+            clause = B1_1547_CLAUSE["same"]
+        elif st and all(str(v).startswith("no compliant trial") for v in st.values()):
+            clause = B1_1547_CLAUSE["none"]
+        elif st and all(v == "not run (wall time)" for v in st.values()):
+            clause = B1_1547_CLAUSE["wall"]
+        else:
+            clause = None if not st else f"mixed B1-1547 status {st} (issue list)"
+        return dict(slots=res, status=st, clause=clause)
 
     def ni(self, mc: str, arm: str) -> dict:
         f = self.fail(mc, arm); rule, dropped = self._pair_fail(mc, arm, "B0")
@@ -359,6 +608,51 @@ class Analysis:
         r = O.e_half_ceiling(mc, self.intervals(mc, arm, comp, "cost"), self.ceilings[mc])
         r.update(arm=arm, vs=comp, test="half_ceiling", exploratory=True)
         return r
+
+    def _f2_beside(self, f2) -> dict:
+        """Printed beside each F2 row: draw SD and simulated rate (§8.3, T rows), evaluation-draw rank and the contrast
+        with the evaluation-draw best arm (§8.12), the R-comparator contrast in an escalated cell (D-027 item 9, A7
+        N-3), BCa (N-10), the escalation status."""
+        ranks, out = {}, {}
+        for c, _ in f2:
+            if not isinstance(c, O.Contrast):
+                continue
+            cell = MATRIX_CELL[c.cell]
+            if cell not in ranks:
+                ranks[cell] = self.eval_rank(cell)
+            b = dict(eval_rank=ranks[cell], draw_sd=c.draw_sd, simulated=c.sim_rate, bca=c.bca,
+                     escalation=self.escalation.get(cell, {}).get("status", "not applicable (C- is F-)"))
+            if c.code == "T":
+                c.flags.append(c.sim_rate["text"])
+            best = next((r["arm"] for r in ranks[cell] if r["rank"] == 1), None)
+            if best is not None and best != c.vs:
+                b["eval_best"] = self._beside(c.cell, best, EVAL_BEST_LABEL)
+                c.flags.append(b["eval_best"]["label"])
+            if cell in self.escalated:
+                rc = self.contrast(c.cell, c.arm, self.comparator_R[cell], exploratory=True)
+                b["r_comparator"] = dict(vs=rc.vs, code=rc.code, label=f"{R_LABEL}: {rc.label}")
+                c.flags.append(f"escalated cell: code from the F comparator {c.vs}; {b['r_comparator']['label']}")
+            elif self.escalation.get(cell, {}).get("triggered"):
+                c.flags.append("reduced-arm escalation triggered, not run: code from the R comparator")
+            out[c.cell] = b
+        return out
+
+    def _audit_status(self, f2) -> dict:
+        """{metric cell: 'passed' | 'failed' | 'not run'} for the F2 rows whose audit runs (point or CI trigger).
+        From the audit's result file (outcomes.audit, item 9 (a)-(d)); before the freeze a dict may be given."""
+        if self.audit_file is None:
+            return dict(self.audits)
+        st = {}
+        for c, _ in f2:
+            if not isinstance(c, O.Contrast) or not c.audit:
+                continue
+            a = self.audit_file.get(c.cell)
+            if a is None or a["c_audit_estimate"] is None:
+                st[c.cell] = "not run"; continue
+            v = O.audit(bool(a["a_no_label_leak"]), bool(a["b_budget_flags_reported"]),
+                        O.reproduces(c.cost[0].estimate, float(a["c_audit_estimate"])), bool(a["d_not_below_u1_beyond_ci"]))
+            st[c.cell] = "passed" if v == "exploratory" else "failed"
+        return st
 
     def _key(self, e):
         return (e["cell"], e["arm"], self.resolve(e["vs"], e["cell"]), e["test"])
@@ -387,8 +681,15 @@ class Analysis:
             else:
                 ex.append(self.diff(e["cell"], e["arm"], e["vs"], e["metric"]))
         out["E"] = O.apply_family(ex, "E", [self._key(e) for e in R["E"]])
-        out["abstract"] = O.abstract_counts(out["F2"], self.audits, [t for t, _ in out["F4"]])   # D-028 §5, §6
+        out["F2_beside"] = self._f2_beside(out["F2"])
+        out["audits"] = self._audit_status(out["F2"])
+        out["abstract"] = O.abstract_counts(out["F2"], out["audits"], [t for t, _ in out["F4"]])   # D-028 §5, §6; FR §8
         out["comparator"] = dict(self.comparator)
+        out["comparator_R"] = {c: self.comparator_R[c] for c in self.escalated}
+        out["escalation"] = self.escalation
+        out["b1_1547"] = self.b1_1547([e["cell"] for e in R["F4"] if e["arm"] == "B0" and e["vs"] == "B1"
+                                       and e["metric"] == "cost"])
+        out["inputs"] = dict(self.inputs)
         # bootstrap p >= 1/(B+1) (NI: 2/(B+1)): Holm over m tests can pass only if 2 m / (B + 1) <= alpha
         need = {f: int(np.ceil(2 * len(R[f]) / S.ALPHA)) - 1 for f in ("F2", "F3", "F4", "F5")}
         out["holm_resolution"] = dict(B=self.B, needed=need, ok=all(self.B >= n for n in need.values()))
@@ -449,10 +750,18 @@ class Analysis:
         return float(np.mean(v[np.isfinite(v)])) if np.isfinite(v).any() else float("nan")
 
     def s_all_column(self, mc: str, metric: str, extras: dict | None = None) -> dict:
+        col = self._s_all_column(mc, metric, extras)
+        for a in DESCRIPTIVE_ARMS:                     # FR §8.11: a descriptive column, never marked
+            if a in col.get("marks", {}):
+                col["marks"][a] = "descriptive (B1-1547)"
+        return col
+
+    def _s_all_column(self, mc: str, metric: str, extras: dict | None = None) -> dict:
         """One column of Tab. S-ALL: {metric, direction, kind, point, marks, note}. Raises if the metric has no data."""
         m = SALL_METRICS[metric]
         arms = self.d.arms(mc)
-        nonref = [a for a in arms if a not in TB.REFERENCE_ARMS and a.split("_")[0] not in TB.REFERENCE_ARMS]
+        nonref = [a for a in arms if a not in TB.REFERENCE_ARMS and a.split("_")[0] not in TB.REFERENCE_ARMS
+                  and a not in DESCRIPTIVE_ARMS]          # B1-1547: shown, never marked (FR §8.11)
         ref = tuple(a for a in arms if a not in nonref)
         if m["kind"] in ("exact", "cpu"):
             ex = (extras or {}).get(metric)

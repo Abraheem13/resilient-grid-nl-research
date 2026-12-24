@@ -29,6 +29,8 @@ def arms_of(cfg) -> dict:
 
 
 def _arm_cols(a):
+    if a.endswith("_1547"):
+        return a[:-5], "1547"
     if a.endswith("_30min"):
         return a[:-6], "L30"
     if a.endswith("_inf"):
@@ -37,7 +39,7 @@ def _arm_cols(a):
 
 
 def make(cfg, *, excess=0.2, delta=None, vm_delta=None, draw_sd=0.02, seed_sd=0.02, noise=0.05, vm_noise=0.3,
-         fail=None, drop=None, rng=None, sec_delta=None, vm_base=0.5) -> A.Data:
+         fail=None, drop=None, rng=None, sec_delta=None, vm_base=0.5, extra_arms=None) -> A.Data:
     """Per-window excess x = excess (all non-oracle arms) + delta[(mc, arm)] + arm x draw effect (draw_sd) +
     run effect (seed_sd, shared by the run's windows) + window noise; U1 x = 0. VM per window (window cells) or per
     day (whole-run cells) = 0.5 + vm_delta[(mc, arm)] + noise. fail: {(mc, arm): [(draw, seed, status)]};
@@ -47,6 +49,7 @@ def make(cfg, *, excess=0.2, delta=None, vm_delta=None, draw_sd=0.02, seed_sd=0.
     runs, wins, days = [], [], []
     for mc, arms in arms_of(cfg).items():
         cell = A.MATRIX_CELL[mc]
+        arms = list(arms) + list((extra_arms or {}).get(mc, ()))      # e.g. escalation F- arms, B1_1547
         for a in arms:
             de = {d: rng.normal(0, draw_sd) for d in cfg["draws"][cell]}
             fl = {(d, s): st for d, s, st in fail.get((mc, a), [])}

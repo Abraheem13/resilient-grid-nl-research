@@ -412,9 +412,24 @@ def void_interval(procedure: str, df: int | None = None) -> Interval:
     return Interval(procedure, 0.0, (-inf, inf), (-inf, inf), inf, df, None if df is not None else np.array([-inf, inf]))
 
 
-def identical(iv: Interval) -> bool:
-    """Zero spread: the paired values are identical in every run (e.g. 0 VM for both arms); se = 0 and a degenerate CI."""
+def zero_spread(iv: Interval) -> bool:
+    """se = 0 and a degenerate CI: the paired difference is the same in every run."""
     return iv.se == 0 or (iv.ci95[0] == iv.ci95[1] and iv.ci90[0] == iv.ci90[1])
+
+
+def identical(iv: Interval) -> bool:
+    """Zero spread AND zero difference: the arms are identical in every run (e.g. 0 VM for both arms)."""
+    return zero_spread(iv) and iv.estimate == 0
+
+
+def same_difference(iv: Interval) -> bool:
+    """Zero spread with a constant NON-zero difference (A10 recheck item: 'same difference in every run')."""
+    return zero_spread(iv) and iv.estimate != 0
+
+
+def is_void(iv: Interval) -> bool:
+    """The undefined interval of `void_interval` (no evaluable runs): never formatted as a number (FR §8.1)."""
+    return not np.isfinite(iv.se)
 
 
 def p_tost(iv: Interval, margin: float) -> float:
