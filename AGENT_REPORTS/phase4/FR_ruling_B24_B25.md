@@ -662,3 +662,10 @@ Both wordings are prepared now. **Default, used unless a public time stamp exist
    - **Mandatory sentence** wherever D1 or D2 are quoted: "These diagnostics describe estimate accuracy only; they were not tested, and the closed-loop value of any accuracy difference is bounded by the value gate and the F2 results."
    - **Banned as claims for D1 and D2:** "remembers", "retains", "forgets", "memory of regimes", "continual learning works" or "mitigates forgetting", and any causal link to cost or violation-minutes. Neutral variable names such as BWT/FWT are allowed.
    - **Favours:** the null. It blocks a selective "memory" claim for our nested-learning estimator from untested diagnostics.
+3. **Definitions (A5 §19.4; A8 §22.2; ruled 2026-12-25 17:25 UTC). All three confirmed.**
+   - **19-a, yes.** BWT_X/FWT_X use the estimate on the tick before entry e starts, not the one at the end of visit e−1. That is the estimate the controller enters regime j with.
+     - Methods sentence: "the entering estimate is taken on the tick before each visit starts, after any intervening base-configuration ticks".
+   - **19-b, yes.** The AC truth of regime j is the sensitivity at the mean operating point of configuration j, one matrix per regime, built as X0.
+     - Methods sentence: "accuracy is measured against one mean-operating-point sensitivity per configuration, not the time-varying true sensitivity".
+   - **O-22a, yes.** The instrument matrix is S_zz of the shared F_IV front-end. Arms without F_IV (B2, B3) print "not applicable", not a value.
+   - **Favours:** neither side (diagnostic definitions).
