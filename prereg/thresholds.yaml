@@ -1,4 +1,4 @@
-# prereg/thresholds.yaml -- DRAFT (A1 v2.12, 2026-12-24; D-028 incl. its 6-9 applied; the version to freeze once the timing values are in). NOT FROZEN.
+# prereg/thresholds.yaml -- DRAFT (A1 v2.13, 2026-12-25; D-028 incl. its 6-9.10 applied; the version to freeze once the timing values are in). NOT FROZEN.
 # Every pre-registered number the code reads, with the section of prereg/preregistration.md that fixes it.
 # Values are copied from that text; none is new. Seven fields are null PLACEHOLDERS (one more null, the escalation ceiling, is null by rule), filled at the freeze (never before,
 # never after seeing results) and recorded in the SHA-256 manifest (preregistration.md A17 C-1, C-5). Every null below,
@@ -355,6 +355,7 @@ tuning:                  # A7 items 4-6, 11-12
     cap_reached: {run_with: fewer_trials, shortfall: disclosed}   # all_trials_infeasible rule still applies
     log: every_rejection # A8 tuning driver
     report: rejections_per_arm_and_feeder_in_Tab_S-ALL
+  oscillation_in_tuning: {n_osc_gt_0: infeasible, arms: every_arm_alike_droop_included, report: per_arm_count}   # D-028 9.10 item 1; favours neither side
   tuning_failures:       # D-028 5.4
     retry: once
     learning_or_baseline_arm: {after_retry: [SOLVER_FAIL, CRASH], j_tune: .inf, counts_toward_parity: true, replaced: false, log: true,
@@ -413,6 +414,13 @@ tuning:                  # A7 items 4-6, 11-12
     evaluation_rows: none       # launcher and analysis from the same function; B7 and B8(inf) follow B8
   untuned_comparator_runs: {arms: [B0], rule: every_arm_of_a_comparator_set_with_0_trials, per: tuning_draw_and_feeder, seed: 0, days: 30, hyper_parameters: none, trials: 0}   # so that B0 can be ranked (orchestrator finding 2026-12-24)
   sparse_density_check: {top_trials: 4, episode_days: 90, draw: 1003, events_per_year: 12, use: reported_only}
+  s_t:                   # D-028 9.8 item 1, 9.9 item 1; analysis.st_rank, analysis.secondary_t, tuning.j_one, tuning.st_scores
+    ranking: {by: J_tune, order: ascending, ties: lower_trial_number_sobol_order, ranked: finite_J_tune_only, j: 4,
+              fewer_than_j_finite: {rows: fewer, print: "[k] finite of [T] trials"}}
+    score: "(1/3)(m_ii + m_iii + m_i) + w_v * VM / 90"   # one draw's J_tune term; equal family weights and w_v as D-022
+    final_failure: {after: one_retry, score: .inf, rank: last, shown_as: failed}   # corrected by FR 2026-12-25 16:44 UTC; never left out
+    caption: "the score rests on one draw and has no CI"
+    use: reported_only_never_changes_a_winner_comparator_or_code
   sparse_density_episode: {start_day: "U{0..276}", switch_days_per_config: 6, events: 3, configs: uniform}   # S-T (RL-10)
   no_fiv_arms_exempt_from_gamma0: [B_nc, B0, B1, B2, B3, U1, U2]   # D-024 item 5; configs/methods/arms.yaml fixed.no_fiv_arms
   recording: {cell: REC, draw: 1000, seed: 0, days: 36, day_rule: "10*r + U{0..9}, r = 0..35", gamma0: pooled_over_days, oe_day_rule: "e mod 36", E_off: 200}
@@ -434,8 +442,39 @@ budget:                  # A6.2, A6.3, A12
                rl15_order_if_kr6_projection_fails: ["33-iii", "33-i", "MV-mix"], not_fitting: triggered_not_run_next_considered,
                worst_case_in_checkpoint_projection: all_three, mv_mix_first_tunes: [B3, B7, B8, B9, B10, N0, N1, N2], mv_mix_trigger: any_of_three_slots}   # D-025 §3; D-028 9.3 item 1
   timing_statistic: median_of_3_runs_per_arm_7_days   # C includes offline_init, Step 0 and D4
+  timing_hp: {file: configs/timing_hp.json, learning_arms: [N0, N1, N2, N3], eta1_tilde: 3.0, eta1_tilde_is: top_of_range, other_values: defaults}
+  workstation_entry_point: {script: scripts/workstation.sh, commands: [setup, check, timing, run, status, analyse]}
   escalation_costs_cpu_h_central: {"33-iii": 24.8, "33-i": 20.4, "MV-mix": 39.3, all_three: 84.5}   # A8 12.4; re-costed at the checkpoint
   expected_core_cpu_h: {central: 179.6, conservative: 188.4, checkpoint: null}   # A8 12.2, learning arms on pilot priors (up to ~19 CPU-h more); checkpoint fixes C
+
+safety:                  # P6, KR-5, H1(a); D-028 9.10 (definition PENDING HOD APPROVAL); A6_tuning_schedules.md 10; control/oscillation.py
+  p6_columns: {n_br: "ticks with X~ not in H after projection", n_osc: events_of_sustained_coherent_set_point_oscillation, n_osc_ticks: ticks_in_those_events}
+  oscillation_detector: {signal: dither_free_set_point_q_c, W_increments: 30, energy_min: "W*m*(1e-4*Qbar)^2", r_hat_min: 0.97, r2max_min: 0.7, periods_ticks: [2, 6],
+                         event: maximal_run_of_oscillation_ticks, non_finite_fit: r_hat_0, thresholds_fixed: on_synthetic_loops_before_any_draw_2000_trace}
+  name_in_paper: "sustained coherent set-point oscillation observed"   # never "instability" or "certificate breach" for an unaudited event
+  event_report: [arm, cell, draw, event_ticks, r2max, r_hat]   # every event in a projected arm
+  event_audit: [spectral_radius_of_linearised_closed_loop_increment_map_from_logged_X_and_frozen_step, r_hat_refit_120_ticks_on_logged_q_c]
+  kr5_fires_if_any: [n_br_gt_0, audited_spectral_radius_ge_1, r_hat_refit_ge_1]
+  audited_both_lt_1: "ringing near the gain limit, certificate not contradicted"
+  h1a: {holds_only_if: n_br_0_and_n_osc_0_in_every_projected_run, n_br_0_n_osc_gt_0: not_shown,
+        text_not_shown: "no certificate breach (n_br = 0); sustained coherent set-point oscillation observed in [n] runs ([t] ticks); audit: [ringing / unstable] ([counts])"}
+  abstract_if_kr5_fires: FR_rules_before_next_step
+  methods_disclosures: [ringing_coverage_abs_lambda_ge_about_0.8, blind_spot_instability_at_angle_below_pi_over_3_slow_divergence_not_detected, thresholds_fixed_before_draw_2000_read, per_arm_count_of_tuning_trials_infeasible_by_n_osc]
+
+descriptive_outputs:     # D-028 9.8 item 2, 9.9 item 2; analysis.descriptive_outputs; A5 16.2
+  roles: [safety_pair, secondary_2, secondary_3, S-T]
+  status: {descriptive_only: true, holm_families: none, in_a_code: never, in_abstract: never}
+  kr5_exception: "a certificate breach or sustained oscillation in a projected arm is a KR-5 event under its own rule, reported in Results and in the H1(a) text"
+  s3_probe_cost: {reported: total_only, contrast: "dithered, 0.90 box - undithered, full box, same draws", split_headroom_excitation: withdrawn_not_identifiable, new_runs: none,
+                  methods_text: "the probe cost combines the headroom and excitation effects; the runs do not identify the split"}
+
+runs:                    # A8_wave2_report.md 19-20; A5 16.1; scripts/launch.py, scripts/analyse.py
+  launcher_stage_order: [offline_rec, tuning, tuning_record, core, escalation_decision, escalation_tuning, escalation, audit_decision, audit, secondaries, b1_1547_last]   # core = core + B1-1547 (unless last) + safety pair; b1_1547_last only if the checkpoint put B1-1547 outside the cap
+  stale_offline_state: stops_launcher_and_analysis   # offline_state_sha256 or gamma0_sha256 differs from the file in offline/
+  run_id: {offline_paths: relative_to_offline_root, absolute_or_dotdot: refused}
+  traces: {full: seed_0_of_every_evaluation_draw_cell_and_arm, compact_otherwise: [cost, vm_flag, v_int, box_change, config, d4], compact_includes: [seeds_1_to_9, audit_seeds, tuning_draws]}   # run_one.full_trace, COMPACT_KEYS
+  analysed_roles: [core, b1_1547, escalation]   # audit rows -> audit_data; safety pair, S2, S3 -> descriptive; S-T scored separately
+  duplicate_run_key: stops_analysis             # (metric cell, arm id, draw, seed); repeated window or day rows too
 
 dates:                   # A12 KR-6
   g1_g2: 2027-02-12
