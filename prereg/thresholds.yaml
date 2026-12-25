@@ -158,6 +158,18 @@ statistics:              # A10.2-A10.4
     if_best_on_evaluation_is_not_frozen_comparator: {print: N3_contrast_vs_that_arm_point_and_95ci_every_procedure, label: "comparator chosen on evaluation draws; descriptive, not the pre-specified test"}
   escalated_cell_r_contrast: {print: N3_vs_R-_comparator, families: none, label: descriptive}   # D-027 item 9; A7 N-3
   exceeds_prediction: {claim_ci_level: 0.90, claim_ci: one_sided_5pct, audit_and_escalation_trigger: point_estimate}
+  audit:                        # A10.2 item 9 (a)-(d); FR Gate 3 item 6; D-028 9.7; A5_protocol_report.md 15
+    status_passed_only_if: all_of_a_b_c_d_done_and_passed
+    part_not_computable: not_run   # flag names the part (no audit runs; (a) not in the file; no arms table; B_nc or U1 runs missing or void)
+    part_fails: failed             # criterion named
+    from_file: {parts: [a], file: audits/audits.json, format: cvvbench.audits/2, key: a_no_label_leak, type: bool, computed_parts_in_file: refused, cell_absent: not_run}
+    a: test_no_label_leak_passes_on_frozen_code_tree
+    b: {computed_by: analysis, rule: "budget flags (L/H, +-5 % of N3, outcomes.budget_flag = A6's budget.table rule) of every arm of the cell's comparator set (C-, or F- when escalated) vs N3, from arms.csv memory_S and writes_U; reported, never excluding",
+        no_arms_table: not_run, empty_S_or_U_for_comparator_arm_with_estimator: {status: failed, text: "flags not reportable", arm_named: true}}   # D-028 9.7 items 2-3
+    c: {computed_by: analysis, rule: "gain reproduces, same sign and >= half the size, on the 5 audit seeds of the same draws", data: tables/audit}
+    d: {computed_by: analysis, h: min_over_every_procedure_of_min_of_two_95ci_half_widths, half_width_i: "CI of B_nc - U1 on the cell's primary endpoint (the plan's U1 half-width)", half_width_ii: "paired CI of N3 - U1",
+        fails_if: point_estimate_N3_minus_U1_below_minus_h, ruled: 2026-12-25, before_any_outcome: true, direction: stricter_favours_null,
+        methods_disclosure: "On 2026-12-25, before any outcome existed, audit part (d) was made stricter: its tolerance is the smaller of the 95 % CI half-width of B_nc − U1 and that of the paired N3 − U1 contrast, minimised over every procedure, so an unexpected gain passes the audit less easily."}   # D-028 9.7 item 1
   tie_margin_relative_source: comparator_per_window_mean_excess_on_tuning_draws   # frozen before evaluation (P-11); per endpoint: that endpoint's own family mean (m_i, m_ii or m_iii) of the comparator
   half_ceiling_tost: {family: E, margin_factor: 0.5, ceiling: "frozen controller, primary weighting", requires: "ceiling lower CI > 0 and A10.4 power rule", else: not_powered}
   bootstrap_33i: {B: 10000, block_days: [7, 28], blocks: {"7": 52, "28": 13}, last_block_joins_days: [364, 365], paired_across: [seeds, arms], then: one_seed_vector_per_draw, draws: strata, each_code_requires: both}   # D-026 item 1; also MV-mix background
