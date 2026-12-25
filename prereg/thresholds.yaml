@@ -303,17 +303,20 @@ abstract:                # D-028 1 and 5 (5 wins); preregistration.md A13 item 6
   void_interval: raise           # never formatted as a number
   in_all_6_if_d_gt_0: never      # "[n] of 6", or "of [n_m]" for VM, for every count incl. the VM sentence (D-028 8.5, 9.3 item 4); "all 6" / "all [n_m]" only when d = 0 and one class covers every slot
   singular: {d_eq_1: "1 was unexpectedly better", c_prime_eq_1: "1 via violation-minutes"}   # D-028 8.4; f needs none (9.3 item 2)
-  vm_all_non_inferior: "Violation-minutes: non-inferior in all [n_m]."   # D-028 8.4 a with the 9 template wording; A1 reading, for FR to confirm
+  vm_all_non_inferior: "Violation-minutes: non-inferior in all [n_m]."   # D-028 8.4 a with the 9 template wording; covered by 9.3 item 4
+  n_m_zero: {when: "N3 infeasible on both feeders (e = 6, n_m = 0)", vm_text: "Violation-minutes: not tested (no feasible configuration).", cost_text: "infeasible in all 6"}   # D-028 9.6 item 3, 9.1; favours the null
   range_token: "x1–x2, en dash, no spaces"   # every range placeholder
   d: {overlay: true, rule: A10.2_item_9_ci_form, triggers: [item_2_win_pattern, ci90_N3_minus_U1_below_0, ci90_N3_minus_every_arm_of_C_below_0], point_estimate_only: excluded,
-      y: point_estimate_of_N3_gain_over_C_pct_Jnc, audit_wording: {passed: "exploratory, audited", failed: "exploratory; [f_a] audit-failed", not_run: "exploratory; not audited"}}   # a loss cannot enter d; [f_a] confirmed (D-028 9.3 item 8, 9.4); 5.1's "audit failed in [f]" withdrawn
+      y: point_estimate_of_N3_gain_over_C_pct_Jnc, audit_wording: {exactly_one_form: true, all_passed: "exploratory, audited", none_ran: "exploratory, not audited", all_failed: "exploratory; [f_a] audit-failed", any_mixture: "exploratory; [p_a]/[d] audit-passed",
+        p_a: number_of_d_gains_whose_audit_passed, p_a_over_d_is_one_token: true, words_wc_w: {all_passed: 199, none_ran: 200, all_failed: 200, any_mixture: 200},
+        results_split: by_gain_passed_failed_not_run_with_reason}}   # D-028 9.6 item 2 (favours the null: a gain that did not pass is never "audited"); a loss cannot enter d; [f_a] confirmed (9.3 item 8, 9.4); 5.1's "audit failed in [f]" withdrawn
   vm_classes: {m1: "NI: upper 95 % <= +1 under every procedure and passes Holm in F2", m3: "harm: lower > +1 under every procedure", m2: everything_else}   # partition: m1 + m2 + m3 = 6
   escalated_cell: code_from_F_comparator_same_slot
   droop_sentence:        # D-028 6.1; supersedes the 1.1 item 4 rule
     slots: [{cell: "33-i", cost: J_exc, vm: VM}, {cell: "33-ii", cost: J_exc_W, vm: VM}, {cell: "33-iii", cost: J_post, vm: VM}, {cell: MV-mix, cost: J_exc_background, vm: VM_background}, {cell: MV-mix, cost: J_exc_W_ii, vm: VM_ii}, {cell: MV-mix, cost: J_post_iii, vm: VM_iii}]   # the six F4 B0 - B1 slots (families.F4 endpoint names)
     x1_x2: min_and_max_of_signed_point_estimates_B0_minus_B1_pct_Jnc_over_the_n_d_slots   # each on its slot's own endpoint; printed as is; negative = controller cost less than droop
     n_d: six_slots_minus_failure_rule_slots
-    n_d_zero: 'clause after "cost)," reads "the droop comparison failed (run failures)."; if every slot left out is NF: "the droop comparison failed (no feasible droop configuration)."'   # D-028 9.2
+    n_d_zero: 'clause after "cost)," reads "the droop comparison failed (run failures)."; if every slot left out is NF: "the droop comparison failed (no feasible droop configuration)."; if some failed and the others are NF: "the droop comparison failed (run failures; no feasible droop configuration)." Each replaces the whole clause after "cost),".'   # D-028 9.2, 9.6 item 1
     nf_b1_slot: like_failure_rule_slot   # never in x1, x2, v, r
     v: count_of_slots_vm_reduction_significant_after_holm_F4   # 95 % CI upper < 0 under every procedure
     r: count_of_slots_vm_increase_significant_after_holm_F4    # 95 % CI lower > 0 under every procedure
