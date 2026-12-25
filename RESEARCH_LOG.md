@@ -116,3 +116,4 @@
 - D-028 §9.4 (20:53 UTC): 'within' restored, 'on average' protected; FR declined the short margin wording because the plan fixes the basis in the abstract; accepted. Template 199 words, 200 with a failed audit; recounted by orchestrator.
 - Plan v2.12 (draft, not frozen) with D-028 §9; orchestrator checked: abstract identical to the final template, rosters 12/4/20/35/5. Open: the slot [e] in the long form (FR).
 - D-028 §9.5 (20:57 UTC): the long form also carries [e] and counts violation-minutes over [n_m]. No ruling is open.
+- A1 copied the long-form paragraph of §9.5 (checked: identical, with [k'] kept). A8 and A5 were stopped by a usage limit on 2026-12-24; their unfinished work was read by the orchestrator on 2026-12-25, nothing unexpected found, saved as work in progress (tests not yet run). Condition before the freeze: analyse.py must require arm_status and audit_data in Analysis instead of skipping them when absent.
