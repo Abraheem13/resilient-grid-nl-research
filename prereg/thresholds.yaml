@@ -1,4 +1,4 @@
-# prereg/thresholds.yaml -- DRAFT (A1 v2.13, 2026-12-25; D-028 incl. its 6-9.10 applied; the version to freeze once the timing values are in). NOT FROZEN.
+# prereg/thresholds.yaml -- DRAFT (A1 v2.14, 2026-12-25; D-028 incl. its 6-9.12 applied; the version to freeze once the timing values are in). NOT FROZEN.
 # Every pre-registered number the code reads, with the section of prereg/preregistration.md that fixes it.
 # Values are copied from that text; none is new. Seven fields are null PLACEHOLDERS (one more null, the escalation ceiling, is null by rule), filled at the freeze (never before,
 # never after seeing results) and recorded in the SHA-256 manifest (preregistration.md A17 C-1, C-5). Every null below,
@@ -100,6 +100,14 @@ metrics:                 # A9
   cost: "c(t) = 1/2 sum_DER (V_i(t) - v_ref)^2 + 1/2 rho ||q||^2, v_ref = controller.v_ref per feeder"   # A9 (P-2)
   violation_buses: energised      # VM/VI over every energised bus; energised-bus count reported per run (P-14)
   violation_scalars_per_tick: [vm_flag, v_int]   # all (energised) buses (P-1 a)
+  diagnostics:            # D1-D3; D-028 9.12 (PENDING HOD APPROVAL); diagnostic only: never in a code, a Holm family, the abstract or the conclusions, never a "best" mark
+    d1: {name: estimator_probe_E_ej, estimates: [X_hat_L, X_tilde], against: every_regime_AC_truth, with: per_arm_compression_ratio, text: "estimate error at visit ends against each regime's model (diagnostic, descriptive)"}
+    d2: {name: [BWT_X, FWT_X], text: "change in estimate error between first and later visits (diagnostic, descriptive)"}
+    d1_d2_inputs_stored: {per: run, file: probe_file_small, content: X_hat_L_and_X_tilde_at_end_of_every_visit, size: few_kB}
+    d1_d2_reporting: {arms: all_together, ranking_language: none, compression_ratio: printed_beside}
+    d1_d2_mandatory_sentence: "These diagnostics describe estimate accuracy only; they were not tested, and the closed-loop value of any accuracy difference is bounded by the value gate and the F2 results."
+    d1_d2_banned_as_claims: [remembers, retains, forgets, "memory of regimes", "continual learning works", "mitigates forgetting", causal_link_to_cost_or_violation_minutes]   # neutral names BWT/FWT allowed
+    d3: {produced: [lambda_min, lambda_max], per: hour, not_produced: [IV_error, dither_signature], label: "not produced (inputs not stored; decided before the freeze)", decided: 2026-12-25}   # identifiability rests on G1, unchanged
 
 statistics:              # A10.2-A10.4
   floor_pct_Jnc: 0.5
@@ -310,7 +318,7 @@ abstract:                # D-028 1 and 5 (5 wins); preregistration.md A13 item 6
   x: range_of_cost_point_estimates_over_cost_harm_losses_only   # c - c'; a VM-only slot's cost never enters x
   k: subset_of_a_with_worse_flag_under_every_procedure   # statistics.worse_flag
   f: {subset_of: b, rule: failure_rule_slots, unit: comparisons, text: "([f] with run failures)", long_form_text: "([f] through run failures)", f_zero: delete_parenthesis}   # D-028 8.6, 9.3 item 2; VM failure-rule slots go to m2
-  failure_rule_slot: "coded 'inconclusive (run failures)' under D-027 4 (>= 10 % of runs failed in either arm of the contrast)"
+  failure_rule_slot: "coded 'inconclusive (run failures)' under D-027 4: >= 10 % of an arm's runs in the cell failed, or a whole draw lost; that arm's contrasts, and every contrast of the cell if the arm is the comparator"   # the rule the code applies (A10 confirmation R-1)
   failure_rule_slot_never_enters: [x, y, d, x1, x2, v, r]   # D-028 8.1, 8.2; its point estimate still triggers audit and escalation
   void_interval: raise           # never formatted as a number
   in_all_6_if_d_gt_0: never      # "[n] of 6", or "of [n_m]" for VM, for every count incl. the VM sentence (D-028 8.5, 9.3 item 4); "all 6" / "all [n_m]" only when d = 0 and one class covers every slot
@@ -456,10 +464,19 @@ safety:                  # P6, KR-5, H1(a); D-028 9.10 (definition PENDING HOD A
   event_audit: [spectral_radius_of_linearised_closed_loop_increment_map_from_logged_X_and_frozen_step, r_hat_refit_120_ticks_on_logged_q_c]
   kr5_fires_if_any: [n_br_gt_0, audited_spectral_radius_ge_1, r_hat_refit_ge_1]
   audited_both_lt_1: "ringing near the gain limit, certificate not contradicted"
+  audit_categories: {order: [ringing, unstable, not_audited], print: count_when_non_zero,
+                     not_audited: "audit not computed (no excerpt, a missing part, or fewer than 120 ticks), reason printed; never read as ringing; H1(a) stays not shown; Results says its certificate status is unknown"}   # D-028 9.11 item 1
+  spectral_radius: {map: "linearised closed-loop increment map I - alpha(X~^T X + rho I)", box: not_applied, over: oscillating_ticks, value: per_tick_maximum}   # D-028 9.11 items 2, 4 (17-f disclosed)
+  r_hat_refit: {ticks: 120, window: "the 120 ticks of q_c ending at the last event tick inside the excerpt"}
+  excerpt: {max_ticks_after_event_start: 120, longer_event_text: "first 120 ticks audited"}   # D-028 9.11 item 4
+  kr5_scope: {breach_cert_breach_or_n_br: every_projected_run_incl_tuning_and_S-T, osc_audit: projected_arms}   # D-028 9.11 item 3
+  h1a_scope: projected_evaluation_runs_only   # tuning trials removed by n_osc disclosed by count per arm
+  h1a_holds_needs: n_osc_value_in_every_projected_evaluation_run_with_status_OK   # missing value in an OK run -> not shown; failed runs named by number in the H1(a) sentence (D-028 9.11 item 5)
   h1a: {holds_only_if: n_br_0_and_n_osc_0_in_every_projected_run, n_br_0_n_osc_gt_0: not_shown,
         text_not_shown: "no certificate breach (n_br = 0); sustained coherent set-point oscillation observed in [n] runs ([t] ticks); audit: [ringing / unstable] ([counts])"}
   abstract_if_kr5_fires: FR_rules_before_next_step
-  methods_disclosures: [ringing_coverage_abs_lambda_ge_about_0.8, blind_spot_instability_at_angle_below_pi_over_3_slow_divergence_not_detected, thresholds_fixed_before_draw_2000_read, per_arm_count_of_tuning_trials_infeasible_by_n_osc]
+  methods_disclosures: [ringing_coverage_abs_lambda_ge_about_0.8, blind_spot_instability_at_angle_below_pi_over_3_slow_divergence_not_detected, thresholds_fixed_before_draw_2000_read, per_arm_count_of_tuning_trials_infeasible_by_n_osc,
+                        spectral_radius_without_box, per_tick_max_radius_is_lower_bound_on_joint_growth_refit_measures_realised_growth, first_120_ticks_audited_for_longer_events]
 
 descriptive_outputs:     # D-028 9.8 item 2, 9.9 item 2; analysis.descriptive_outputs; A5 16.2
   roles: [safety_pair, secondary_2, secondary_3, S-T]

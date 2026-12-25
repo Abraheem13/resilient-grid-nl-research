@@ -137,3 +137,4 @@
 - A10 confirmation part 1 (ddf6dd0): all earlier findings closed; freeze after R-1 to R-3 (I-100). I-078 to I-082 and I-093 closed.
 - Timing trial in the container (1 day x 1 repeat, 3 workers, machine shared with tests; not the checkpoint): C 193.8 CPU-h, wall 64.8 h; 90.5 h with all escalations; no cap hits; the file for the return is packed correctly.
 - A7 confirmation part 1 (ddf6dd0): earlier findings closed, run counts equal to the plan, no duplicate among 7,474 generated rows; freeze after D-1 (I-101) and the oscillation count (K-1). I-083 closed. Orchestrator's choice: store the inputs of D1 and D2 instead of striking them, because they measure memory of regimes.
+- Plan v2.14 (A1): D-028 §9.11 and §9.12, wording 'pre-specified (hash-recorded)' throughout, failure rule stated once (D-027 §4). Diff read by the orchestrator; constants equal to the code. R-3 of I-100 done.
