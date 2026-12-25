@@ -234,14 +234,15 @@ class Data:
 
 
 AUDIT_FORMAT = "cvvbench.audits/1"
-AUDIT_KEYS = ("a_no_label_leak", "b_budget_flags_reported", "c_audit_estimate", "d_not_below_u1_beyond_ci")
+AUDIT_KEYS = ("a_no_label_leak", "b_budget_flags_reported", "d_not_below_u1_beyond_ci")   # (c): from the audit runs
+AUDIT_NOT_RUN = "not run"
 
 
 def read_audits(path) -> dict:
-    """The audit's result file (A10 recheck N-1): JSON {"format": "cvvbench.audits/1", "audits": {metric cell:
-    {a_no_label_leak, b_budget_flags_reported, c_audit_estimate, d_not_below_u1_beyond_ci}}}. c_audit_estimate is
-    N3 - comparator on the audit seeds (branch `audit`, ids 0-4), same endpoint; the driver applies item 9 (c)
-    (`outcomes.reproduces`) and `outcomes.audit`. A cell absent from the file reads 'not run'."""
+    """The audit's result file: JSON {"format": "cvvbench.audits/1", "audits": {metric cell: {a_no_label_leak,
+    b_budget_flags_reported, d_not_below_u1_beyond_ci}}} (item 9 (a), (b), (d)). Part (c) is never read from the
+    file: the driver computes it from the audit runs (`audit_data`, matrix.audit_rows); a 'c_audit_estimate' key is
+    ignored and flagged. A cell absent from the file reads 'not run'."""
     import json
     import pathlib
     doc = json.loads(pathlib.Path(path).read_text())
@@ -266,7 +267,8 @@ class FrozenInputError(ValueError):
 class Analysis:
     def __init__(self, data: Data, cfg: dict, tuning: dict, ceilings: dict | None = None, *,
                  other_weightings: dict | None = None, entropy: int | None = None, B: int | None = None,
-                 audits=None, b1_1547_status: dict | None = None, g2_file=None):
+                 audits=None, b1_1547_status: dict | None = None, g2_file=None, arm_status: dict | None = None,
+                 audit_data: "Data | None" = None):
         """tuning: {matrix cell: {arm: dict(J=<score on the cell's tuning windows>, excess=<per-window-mean excess
         over U1 on the tuning draws, % J_nc>)}}.
         Inputs bound by the freeze (A10 recheck N-1). After the freeze (manifest.frozen()):
@@ -277,6 +279,11 @@ class Analysis:
           escalated cells: never an argument; they follow from the point-form rule on the core data (`escalation`).
         Before the freeze (synthetic work) ceilings / audits may be passed as dicts; None reads the file."""
         self.d, self.cfg, self.tuning = data, cfg, tuning
+        self.arm_status = {f: dict(v) for f, v in (arm_status or {}).items()}    # matrix.arm_status (A8)
+        for f in self.arm_status:
+            if f not in FEEDER_CELLS:
+                raise ValueError(f"arm_status: unknown feeder {f}")
+        self.audit_data = audit_data                                             # audit runs (matrix.audit_rows)
         self.frozen = manifest.frozen()
         self.inputs = {}
         self._bind(ceilings, other_weightings, entropy, B, audits, g2_file)
@@ -325,16 +332,20 @@ class Analysis:
         self.B = int(self.cfg["B"] if B is None else B)
         self.inputs.update(entropy="frozen" if fz else ("argument" if entropy is not None else "placeholder"), B=self.B)
         self.audit_file = None
-        if audits is None or isinstance(audits, dict):
-            self.audits = dict(audits or {})                 # pre-freeze: {metric cell: 'passed' | 'failed' | 'not run'}
-        else:
-            self.audit_file = read_audits(audits); self.audits = None
+        if isinstance(audits, dict):          # a status is never an input: (c) needs the audit runs (A8 item 5)
+            raise FrozenInputError("audits are read from the audit's result file and the audit runs, never given as "
+                                   "statuses (A10 recheck N-1)")
+        if audits is not None:
+            self.audit_file = read_audits(audits)
             self.inputs["audits"] = dict(path=str(audits), sha256=G2.sha256(audits))
 
     # ----- arms without a feasible configuration (D-022 item 8; tuning.all_trials_infeasible)
     def infeasible(self, cell: str) -> set:
         """Arms of the cell's tuning scores marked infeasible; B7 and B8's variants follow B8 (B7 reuses B8)."""
         nf = {a for a, v in self.tuning.get(cell, {}).items() if v.get("infeasible")}
+        for f, st in self.arm_status.items():          # matrix.arm_status: base arm names, every cell of the feeder
+            if cell in FEEDER_CELLS[f]:
+                nf |= {a for a, v in st.items() if v == O.NO_FEASIBLE}
         if "B8" in nf:
             nf |= {"B7", "B8_30min", "B8_inf"}
         return nf
@@ -395,7 +406,8 @@ class Analysis:
         miss = [a for a in cs if a not in sc]
         if miss:
             raise ValueError(f"{cell}: no tuning score for {miss}")
-        feas = [a for a in cs if not sc[a].get("infeasible") and np.isfinite(sc[a]["J"])]   # A6 §1.4 / D-022 8
+        nf = self.infeasible(cell)
+        feas = [a for a in cs if not sc[a].get("infeasible") and a not in nf and np.isfinite(sc[a]["J"])]   # D-022 8
         if not feas:
             raise ValueError(f"{cell}: no arm of C- has a feasible configuration")
         best = min(feas, key=lambda a: (sc[a]["J"], cs.index(a)))
@@ -706,21 +718,63 @@ class Analysis:
             out[c.cell] = b
         return out
 
+    def audit_estimate(self, mc: str, comp: str):
+        """Item 9 (c): N3 - comparator on the audit runs (same endpoint and estimator as the core: mean of the run
+        values over the evaluable (draw, seed) pairs). Returns (estimate or None, note)."""
+        D = self.audit_data
+        if D is None:
+            return None, "no audit runs"
+        ra, rb = D.runs.get((mc, "N3")), D.runs.get((mc, comp))
+        if not ra or not rb:
+            return None, "no audit runs"
+        keys = sorted(k for k in ra if k in rb)
+        ok = [k for k in keys if _ok(ra[k]) and _ok(rb[k])]
+        if not ok:
+            return None, f"every audit pair failed ({len(keys)})"
+        vals = []
+        for k in ok:
+            if mc in WHOLE_RUN:
+                da, db = D.day[(ra[k]["run_id"], mc)], D.day[(rb[k]["run_id"], mc)]
+                if not da or len(da) != len(db):
+                    raise ValueError(f"audit {mc} {k}: day tables missing or unequal")
+                vals.append(100.0 * (sum(x["num"] for x in da) - sum(x["num"] for x in db)) / sum(x["den"] for x in da))
+            else:
+                wa, wb = D.win[(ra[k]["run_id"], mc)], D.win[(rb[k]["run_id"], mc)]
+                if not wa or [w["w"] for w in wa] != [w["w"] for w in wb]:
+                    raise ValueError(f"audit {mc} {k}: window lists differ or are empty")
+                vals.append(float(np.mean([w["x"] for w in wa]) - np.mean([w["x"] for w in wb])))
+        return float(np.mean(vals)), f"{len(ok)} of {len(keys)} audit pairs evaluable"
+
     def _audit_status(self, f2) -> dict:
-        """{metric cell: 'passed' | 'failed' | 'not run'} for the F2 rows whose audit runs (point or CI trigger).
-        From the audit's result file (outcomes.audit, item 9 (a)-(d)); before the freeze a dict may be given."""
-        if self.audit_file is None:
-            return dict(self.audits)
+        """{metric cell: 'passed' | 'failed' | 'not run'} for every F2 row whose audit runs (point or CI trigger).
+        (c) from the audit runs; (a), (b), (d) from the audit file. Without audit runs, or without the file's entry,
+        the audit reads 'not run' with a flag, never 'passed'."""
         st = {}
+        self.audit_detail = {}
         for c, _ in f2:
-            if not isinstance(c, O.Contrast) or not c.audit:
+            if not isinstance(c, O.Contrast) or not c.audit or c.no_feasible:
                 continue
-            a = self.audit_file.get(c.cell)
-            if a is None or a["c_audit_estimate"] is None:
-                st[c.cell] = "not run"; continue
-            v = O.audit(bool(a["a_no_label_leak"]), bool(a["b_budget_flags_reported"]),
-                        O.reproduces(c.cost[0].estimate, float(a["c_audit_estimate"])), bool(a["d_not_below_u1_beyond_ci"]))
-            st[c.cell] = "passed" if v == "exploratory" else "failed"
+            est, note = self.audit_estimate(c.cell, c.vs)
+            a = (self.audit_file or {}).get(c.cell)
+            det = dict(original=float(c.cost[0].estimate), c_audit_estimate=est, note=note)
+            if a is not None and a.get("c_audit_estimate") is not None:
+                c.flags.append("audit file's c_audit_estimate ignored: (c) is computed from the audit runs")
+            if est is None:
+                st[c.cell] = AUDIT_NOT_RUN
+                c.flags.append(f"item 9 audit required, not run: {note}")
+            elif a is None:
+                st[c.cell] = AUDIT_NOT_RUN
+                c.flags.append("item 9 audit required, not run: parts (a), (b), (d) not in the audit file")
+            else:
+                rep = O.reproduces(c.cost[0].estimate, est)
+                v = O.audit(bool(a["a_no_label_leak"]), bool(a["b_budget_flags_reported"]), rep,
+                            bool(a["d_not_below_u1_beyond_ci"]))
+                st[c.cell] = "passed" if v == "exploratory" else "failed"
+                det.update(reproduces=bool(rep), verdict=v)
+                if v != "exploratory":
+                    c.flags.append(f"item 9 audit: {v}")
+            det["status"] = st[c.cell]
+            self.audit_detail[c.cell] = det
         return st
 
     def _key(self, e):
@@ -752,6 +806,7 @@ class Analysis:
         out["E"] = O.apply_family(ex, "E", [self._key(e) for e in R["E"]])
         out["F2_beside"] = self._f2_beside(out["F2"])
         out["audits"] = self._audit_status(out["F2"])
+        out["audit_detail"] = self.audit_detail
         out["abstract"] = O.abstract_counts(out["F2"], out["audits"], [t for t, _ in out["F4"]])   # D-028 §5, §6; FR §8
         out["comparator"] = dict(self.comparator)
         out["comparator_R"] = {c: self.comparator_R[c] for c in self.escalated}

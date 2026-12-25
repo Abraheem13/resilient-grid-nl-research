@@ -721,3 +721,85 @@ How to read the table:
 - **§8-e.** If the feeders have mixed B1-1547 statuses (rows on one, "= B1" on the other), the clause is taken from the rows and the per-feeder status is printed. Not ruled.
 - **N-9 (A6's file; report only).** `budget.TUNED_DIMS` lists B7: 2, but `thresholds.yaml tuning.tuned_dims` omits B7 because B7 reuses B8's winner. Either budget.py drops B7 or carries a comment that B7's 2 dimensions are B8's.
 - **N10-a.** BCa is not defined for the day-level block bootstrap (no jackknife). Either A1 writes "BCa reported for window cells", or BCa is dropped there.
+
+## 14. Infeasible arms, the final abstract and audit part (c) from the audit runs (prompt `2026-12-24_analyse_gaps.md`, A5; FR B24/B25 §1 final, §9.1–§9.4)
+
+### 14.1 Interface for A8 (`scripts/analyse.py`): exactly two new arguments
+- **`Analysis(..., arm_status=matrix.arm_status(records), audit_data=Data(audit tables))`.**
+- **`arm_status`** has the form `{feeder: {arm: "no feasible configuration"}}`.
+  - It applies to every cell of the feeder (`FEEDER_CELLS`).
+  - B7 and the B8 variants (`B8_30min`, `B8_inf`) follow B8.
+  - Arms marked infeasible in the tuning scores (`tuning_from_record`) count too.
+  - An unknown feeder raises. An infeasible arm that has evaluation runs raises: no rows exist by rule, so the launcher and the analysis use the same rule.
+- **`audit_data`** is a `Data` built from the audit tables (`matrix.audit_rows`: N3, comparator, U1 and B_nc on seeds 10000–10004).
+- **The audit file:**
+  - It is now read for parts (a), (b) and (d) only: `a_no_label_leak`, `b_budget_flags_reported`, `d_not_below_u1_beyond_ci`.
+  - A `c_audit_estimate` key in it is ignored and flagged.
+  - An audit **dict is refused, before the freeze as well** (`FrozenInputError`), because a status is never an input.
+
+### 14.2 Audit part (c) from the audit runs (`Analysis.audit_estimate`, `_audit_status`)
+- **(c)** is N3 − comparator on the audit runs, on the same endpoint and with the same estimator as the core: the mean of run values over the evaluable (draw, seed) pairs.
+  - In window cells, a run value is the per-window mean.
+  - In whole-run cells it is 100 Σ(num_N3 − num_comp) / Σ den.
+- **Status:** `outcomes.reproduces` (same sign, at least half the size), then `outcomes.audit` with (a), (b) and (d) from the file.
+- **A cell that needs an audit reads "not run", never "passed", when:**
+  - there are no audit runs, with flag "item 9 audit required, not run: no audit runs";
+  - every audit pair failed, with flag "… every audit pair failed";
+  - the file has no entry for the cell, with flag "… parts (a), (b), (d) not in the audit file".
+- `out["audit_detail"]` gives the original estimate, the audit estimate, the evaluable pairs and the verdict.
+
+### 14.3 Infeasible arms (FR §9.1, §9.2)
+- **N3 infeasible on a feeder:**
+  - Its F2 slots are kept as placeholders (`outcomes.no_feasible_contrast`, void intervals, never formatted).
+  - Its cost and VM tests have p = 1, so the family size stays 12.
+  - The code and label are "no feasible configuration".
+  - It is class **e**: `cost_class` gives "e", and [a] + [b] + [c] + [e] = 6.
+  - VM counts run over **[n_m] = 6 − e**.
+  - Item 9, [d], [x], [y], the audit and the escalation cannot fire on such a slot. The escalation status reads "not applicable (N3: no feasible configuration)".
+- **A baseline infeasible in F3–F5 or E:** `outcomes.no_feasible_test` keeps the slot with p = 1 and the code "no feasible configuration".
+  - It is excluded from the comparator choice and from the evaluation-draw rank ("not ranked (no feasible configuration)").
+  - It is left out of `vs_R` and of the escalation's point check, and counts as not beating N3, with a flag.
+  - In Tab. S-ALL its row is marked "no feasible configuration" with no value.
+- **An NF B1 droop slot** leaves [x1], [x2], [v] and [r] like a failed slot.
+  - n_d = 0, NF only: "the droop comparison failed (no feasible droop configuration)."
+  - n_d = 0, failures and NF mixed: "… (run failures; no feasible droop configuration)." This mixed form is not ruled (issue 14-a).
+
+### 14.4 Final abstract text (FR §1 as of §9.4; `outcomes.ABSTRACT_FIXED`, `abstract_text`, `abstract["text"]`)
+- **The fixed sentences are verbatim:**
+  - "in PV-rich feeders";
+  - "95 % CIs within 0.03–0.48";
+  - "(post-fault MV feeder, 0.37 %)";
+  - "Versus the best tuned non-oracle alternative (adaptive, droop included)";
+  - "…; the null rests on the value gate."
+- **The fills:**
+  - "inconclusive in [b] ([f] with run failures)";
+  - "infeasible in [e]";
+  - "([y] %; exploratory; [f_a] audit-failed)";
+  - "Violation-minutes: non-inferior in [m1] of [n_m], inconclusive in [m2], higher in [m3]." ("all [n_m]" only when d = 0);
+  - "fell in none of [n_d]".
+- **Word count:** the longest fill (every clause, a failed audit) is **200 words by split**, as FR counts. There is a test for it.
+- **B1-1547 long-form clause:**
+  - per feeder when the statuses are mixed (FR §9.3 item 6);
+  - one range when every feeder has rows;
+  - "failed (run failures)" when every row slot failed (§9.3 item 5).
+
+### 14.5 Tests [SYNTHETIC]
+- **New:**
+  - an infeasible baseline (B5, B8 with B7 and its variants, and B1 in 33-i) keeps every roster slot with p = 1, is never the comparator, is not ranked, gets an S-ALL mark, and gives n_d = 5;
+  - infeasible N3 in MV-mix gives class e = 3, n_m = 3, "infeasible in 3", no [d], escalation not applicable, and text ≤ 200 words;
+  - arm_status marks every cell of the feeder;
+  - audit (c) from audit runs: reproduces gives "passed"; no gain gives "failed" and "1 audit-failed"; no audit runs or no file entry gives "not run" with a flag; a file c is ignored; a dict is refused;
+  - an NF droop clause, and the 200-word fill.
+- **Runs (parallel parts):**
+  - `tests/test_protocol_analysis.py` 26 passed (after the two fixes below);
+  - outcomes, stats, metrics, tables and g2_inputs: 88 passed;
+  - `tests/test_e2e_tables.py` and `tests/test_b1_1547_analyse.py`: see §14.7.
+- **Fixes to my own tests:**
+  - the old tuning_from_record test had B5 runs for an infeasible B5, which now raises by rule; synthetic data now omit them, and the raise is tested;
+  - the partition sum now includes [e].
+
+### 14.6 Issues
+- **14-a.** The droop clause when n_d = 0 is reached through both run failures and NF slots. I print both reasons. FR to word it if needed.
+- **14-b.** An audit needed but "not run" prints "exploratory; not audited" in the abstract. This form is not in the §1 template (only "audited" and "[f_a] audit-failed" are). FR to confirm.
+- **14-c.** With e = 6 (N3 infeasible on both feeders) there is no VM slot left. I print "Violation-minutes: not tested (no feasible configuration)." Not ruled.
+- **14-d.** `matrix._drop_infeasible` keeps B1-1547 rows when B1 itself is infeasible. That is A8's rule. If B1 has no feasible configuration, a B1-1547 winner can still exist, so I leave it as is.

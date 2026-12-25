@@ -131,8 +131,11 @@ def test_tuning_from_record_ranks_by_the_cells_own_family():
     assert an.excess("MV-mix:background", "B1") == 0.6 and an.excess("33-ii", "B5") == 0.1
     tun2 = A.tuning_from_record(SR.record(CFG, terms={("case33bw", "B5"): dict(m_ii=0.1)}, infeasible=("B5",)))
     assert tun2["33-ii"]["B5"]["infeasible"]
-    an2 = A.Analysis(SR.make(CFG), CFG, tun2, SR.CEILINGS, entropy=S.STATS_ENTROPY, B=99)
+    no_b5 = SR.make(CFG, omit_arms={c: ("B5",) for c in A.FEEDER_CELLS["case33bw"] + A.FEEDER_CELLS["mvrural_x2"]})
+    an2 = A.Analysis(no_b5, CFG, tun2, SR.CEILINGS, entropy=S.STATS_ENTROPY, B=99)
     assert an2.comparator["33-ii"] != "B5"                               # infeasible: excluded, not an error
+    with pytest.raises(ValueError, match="has evaluation runs"):          # no rows by rule (launcher = analysis)
+        A.Analysis(SR.make(CFG), CFG, tun2, SR.CEILINGS, entropy=S.STATS_ENTROPY, B=99)
     bad = SR.record(CFG); del bad["case33bw"]["arms"]["B3"]["selection"]["terms"]["m_ii"]
     with pytest.raises(ValueError, match="lacks"):
         A.tuning_from_record(bad)
@@ -385,21 +388,47 @@ def test_failure_rule_slots_in_abstract_and_droop_clause():
 
 
 # ---------------------------------------------------------- audits from the audit's result file (N-1)
-def test_audits_read_from_the_result_file(tmp_path):
+def test_audit_c_from_audit_runs_and_never_passed_without_them(tmp_path):
     import json
-    data = SR.make(CFG, delta={("33-ii", "N3"): -0.3}, rng=np.random.default_rng(5))
-    an = A.Analysis(data, CFG, SR.tuning(CFG), SR.CEILINGS, entropy=S.STATS_ENTROPY, B=B)
-    est = an.paired("33-ii", "N3", an.comparator["33-ii"], "cost")[0].estimate()
-    a = dict(a_no_label_leak=True, b_budget_flags_reported=True, c_audit_estimate=0.9 * est, d_not_below_u1_beyond_ci=True)
-    p = tmp_path / "audit.json"; p.write_text(json.dumps(dict(format=A.AUDIT_FORMAT, audits={"33-ii": a})))
-    _, out = run(data, audits=p)
-    assert out["audits"]["33-ii"] == "passed" and "exploratory, audited" in out["abstract"]["cost_clause"]
-    p.write_text(json.dumps(dict(format=A.AUDIT_FORMAT, audits={"33-ii": dict(a, c_audit_estimate=0.2 * est)})))
-    _, out = run(data, audits=p)
+    delta = {("33-ii", "N3"): -0.3}
+    data = SR.make(CFG, delta=delta, rng=np.random.default_rng(5))
+    acfg = dict(CFG, seeds=[10000 + i for i in range(5)])                     # branch `audit`, ids 0-4
+    same = SR.make(acfg, delta=delta, rng=np.random.default_rng(55))           # the gain reproduces
+    gone = SR.make(acfg, rng=np.random.default_rng(56))                        # it does not
+    a = dict(a_no_label_leak=True, b_budget_flags_reported=True, d_not_below_u1_beyond_ci=True)
+    p = tmp_path / "audits.json"; p.write_text(json.dumps(dict(format=A.AUDIT_FORMAT, audits={"33-ii": a})))
+    _, out = run(data, audits=p, audit_data=same)
+    det = out["audit_detail"]["33-ii"]
+    assert out["audits"]["33-ii"] == "passed" and det["reproduces"] and det["c_audit_estimate"] < -0.2
+    assert "exploratory, audited" in out["abstract"]["cost_clause"]
+    _, out = run(data, audits=p, audit_data=gone)
     assert out["audits"]["33-ii"] == "failed" and "1 audit-failed" in out["abstract"]["cost_clause"]
+    for kw, why in ((dict(audits=p), "no audit runs"), (dict(audit_data=same), "not in the audit file")):
+        _, out = run(data, **kw)                                               # never 'passed' without both
+        c = f2(out)[("33-ii", "tost")]
+        assert out["audits"]["33-ii"] == "not run" and any(why in f for f in c.flags)
+        assert "not audited" in out["abstract"]["cost_clause"]
+    p.write_text(json.dumps(dict(format=A.AUDIT_FORMAT, audits={"33-ii": dict(a, c_audit_estimate=-9.0)})))
+    _, out = run(data, audits=p, audit_data=gone)
+    assert out["audits"]["33-ii"] == "failed" and any("ignored" in f for f in f2(out)[("33-ii", "tost")].flags)
+    with pytest.raises(A.FrozenInputError):
+        run(data, audits={"33-ii": "passed"})                                  # a status is never an input
     p.write_text(json.dumps(dict(format="x", audits={})))
     with pytest.raises(ValueError, match="format"):
         run(data, audits=p)
+
+
+def test_arm_status_argument_marks_arms_infeasible_on_every_cell_of_the_feeder():
+    st = {"case33bw": {"B5": O.NO_FEASIBLE}, "mvrural_x2": {}}
+    tun = SR.tuning(CFG, scores={"33-iii": {"B5": 0.1}})
+    data = SR.make(CFG, omit_arms={c: ("B5",) for c in ("33-i", "33-ii", "33-iii")}, rng=np.random.default_rng(23))
+    an, out = run(data, tun, arm_status=st)
+    assert an.comparator["33-iii"] != "B5" and all("B5" in an.infeasible(c) for c in ("33-i", "33-ii", "33-iii"))
+    assert "B5" not in an.infeasible("MV-mix")
+    assert {t["cell"] for t, p in out["F5"] if t["arm"] == "B5" and t["code"] == O.NO_FEASIBLE and p == 1.0} == \
+        {e["cell"] for e in CFG["rosters"]["F5"] if e["arm"] == "B5" and A.MATRIX_CELL[e["cell"]] != "MV-mix"}
+    with pytest.raises(ValueError, match="unknown feeder"):
+        A.Analysis(data, CFG, tun, SR.CEILINGS, entropy=S.STATS_ENTROPY, B=B, arm_status={"x": {}})
 
 
 # ------------------------------------------------ known truth through the driver (A7 recheck §3; codes, not shape)
@@ -455,7 +484,7 @@ def test_infeasible_n3_in_mv_mix_fills_its_f2_slots():
     assert len(mv) == 3 and all(c.code == c.label == O.NO_FEASIBLE and not c.holm_pass for c in mv)
     assert all(p == 1.0 for t, p in out["F2"] if (t.no_feasible if isinstance(t, O.Contrast) else t.get("no_feasible")))
     ab = out["abstract"]
-    assert ab["a"] + ab["b"] + ab["c"] == 6 and ab["no_feasible_slots"] == ["MV-mix:background", "MV-mix:ii", "MV-mix:iii"]
+    assert ab["a"] + ab["b"] + ab["c"] + ab["e"] == 6 and ab["no_feasible_slots"] == ["MV-mix:background", "MV-mix:ii", "MV-mix:iii"]
     assert all(ab["classes"][m] == "e" for m in ab["no_feasible_slots"]) and (ab["e"], ab["n_m"]) == (3, 3)
     assert "infeasible in 3" in ab["cost_clause"] and ab["vm_clause"].startswith("Violation-minutes: ")
     assert "of 3" in ab["vm_clause"] or "all 3" in ab["vm_clause"]
