@@ -537,3 +537,18 @@ Both wordings are prepared now. **Default, used unless a public time stamp exist
    - **Favours:** the null. Missing data cannot pass an audit.
 3. **15-c: confirmed.** Part (b) flags the cell's whole comparator set (C⁻, or F⁻ when escalated), not only the selected comparator, because trigger (iii) is a claim against all of C⁻. **Favours:** the null, the stricter reading.
 4. **15-d:** this is for A6. FR has no objection to a tolerance of 1e-9, provided budget.table and the audit use the same one. **Favours:** neither side.
+
+### 9.8 S-T ranking and descriptive outputs (prompt 2026-12-25_last_gaps.md; ruled 2026-12-25 11:51 UTC)
+1. **S-T top-j (§A7 item 11): the proposal is confirmed.**
+   - **Ranking.** Trials are ranked by J_tune, ascending. Ties go to the lower trial number, which is the Sobol order and does not depend on outcomes.
+   - **Which trials.** Only trials with a finite J_tune are ranked. If there are fewer than j = 4 such trials, the table has fewer rows and prints "[k] finite of [T] trials".
+   - **Use.** S-T is reported only. It never changes a winner, a comparator or a code.
+   - **Favours:** neither side.
+2. **Descriptive outputs: confirmed.** The safety pair (projected against unprojected B2 and N3 in 33-ii, draws 0–2), S2 and S3 (plan §A6.3), and S-T are:
+   - descriptive only;
+   - outside every Holm family;
+   - never part of a code, and never in the abstract.
+
+   **One reservation.** Any certificate breach or sustained oscillation in a *projected* arm is still a KR-5 event under its own rule. It is reported in Results and in the H1(a) text whatever this section says.
+
+   **Favours:** neither side.
