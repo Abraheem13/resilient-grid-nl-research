@@ -42,7 +42,7 @@ def record_feeder(f, out):
                    recording_sha256="x", draw_class="tuning", recording_draw=SD.TUNING_DRAW_MIN, recording_cell="REC",
                    gamma0_sha256=offline.gamma0_sha(g0)))
 LA.record_feeder = record_feeder
-LA.MB_PER_DAY = 1e-4                                                   # synthetic traces (the check itself runs)
+LA.MB_FULL = LA.MB_COMPACT = 1e-4                                                   # synthetic traces (the check itself runs)
 LA.run_tuning = lambda f, P, w, extra_arms=(): None
 def evaluate_feeder(f, P):
     r = core_record(f); r["frozen_hp"] = tuning.frozen_hp(r); return r
@@ -194,6 +194,72 @@ def test_portable_ids_and_stale(chain):
     assert rc == 3 and "stale" in text, text[-2000:]
 
 
+B1LAST = r'''
+import importlib.util
+from cvvbench.runner import offline, pool, loader
+sp_ = importlib.util.spec_from_file_location("launch", pathlib.Path(manifest.ROOT) / "scripts" / "launch.py")
+LA = importlib.util.module_from_spec(sp_); sp_.loader.exec_module(LA)
+an = LA.AN
+d_ = RES / "tuning_record"; d_.mkdir(parents=True, exist_ok=True); recs = {}
+for f in ("case33bw", "mvrural_x2"):                    # B1's winner outside the 1547 ranges: B1-1547 rows exist
+    r = core_record(f); r["arms"]["B1"]["winner_inside_1547"] = False
+    r["arms"]["B1"]["selection_1547"] = dict(status="OK", hp={"x": 1.0})
+    r["frozen_hp"] = tuning.frozen_hp(r); tuning.write_record(r, d_ / f"{f}.json"); recs[f] = r
+core, info = matrix.core_rows(rm, recs)
+hp = {f: tuning.frozen_hp(recs[f]) for f in recs}
+def write(rows):
+    for r in rows:
+        sp = matrix.to_runspec(r, hp, str(RES / "offline")); n = sp.days * 1440
+        g = np.random.default_rng([r["draw"], r["seed"], len(r["cell"])])
+        base = (0.03 * g.standard_normal((n, 3)), 0.1 * g.standard_normal((n, 3)),
+                np.where(g.random(n) < 0.3, g.random(n) * 0.01 + 1e-4, 0.0))
+        name = r["arm"] + {"L30": "_30min", "Linf": "_inf"}.get(r.get("variant") or "", "")
+        amp = 1.3 if r["arm"] == "N3" else (E._amp(name) if name in E.ALL or name in E.AMP else 1.0)
+        E._write(RES / "runs", sp, base, amp, own=0.01 if r["arm"] != "U1" else 0.0, zero_vm=True, code=code)
+b15 = [r for r in core if r["cell_role"] == "b1_1547"]
+write([r for r in core if r["cell_role"] != "b1_1547"])
+(RES / "timing").mkdir(parents=True)
+arms = sorted({r["arm"] for r in core})
+(RES / "timing" / "timing.json").write_text(json.dumps(dict(results={f"{f}/x/{a}": dict(wall_tick_median_s=1e-3,
+    wall_tick_p99_s=2e-3) for f in recs for a in arms})))
+P = LA.Paths(RES)
+LA.stage_escalation_decision(P, 1); LA.stage_audit_decision(P, 1)      # B1-1547 not run yet
+dec = json.loads((RES / "launch" / "decisions.json").read_text())
+m1 = an.run(RES, TMP / "out1")                                          # the final analysis requires the rows
+write(b15)
+if dec["audit"]["cells"]:
+    write(matrix.audit_rows(dec["audit"]["comparators"], rm))
+m2 = an.run(RES, TMP / "out2")
+print("RESULT " + json.dumps(dict(info_b15=info["b1_1547"], ck=info["checkpoint"], dec=dec, m1=m1["status"],
+                                  m2=m2["status"], m2_b15=m2.get("b1_1547"), n_b15=len(b15)), default=str))
+'''
+
+
+@pytest.mark.slow
+def test_b1_1547_last_decisions_then_required(tmp_path):
+    """O-19b: with 'outside the cap, runs last' the launcher's decisions are made before the B1-1547 rows run (the
+    Analysis reads them as 'not run yet'); the final analysis refuses without them and completes with them."""
+    import test_b1_1547_analyse as B1T
+    from cvvbench.runner import matrix
+    assert not (REPO / "prereg" / "SHA256SUMS").exists()
+    DRY._copy_frozen(tmp_path)
+    rm = matrix.generate(str(tmp_path / "decision.json"), 5, 6, (), escalation_not_run=("33-iii",),
+                         b1_1547="outside the cap, runs last (KR-6)")
+    B1T._freeze(tmp_path, rm)
+    env = dict(os.environ, PYTHONPATH=str(tmp_path / "src"))
+    p = subprocess.run([sys.executable, "-c", PREFIX + B1LAST, str(tmp_path), str(REPO / "tests")], env=env,
+                       capture_output=True, text=True, timeout=7200)
+    assert p.returncode == 0, p.stderr[-5000:]
+    out = json.loads(next(l for l in p.stdout.splitlines() if l.startswith("RESULT "))[7:])
+    assert not (REPO / "prereg" / "SHA256SUMS").exists()
+    assert out["info_b15"] == {"case33bw": "rows", "mvrural_x2": "rows"} and out["n_b15"] > 0
+    assert out["ck"]["b1_1547"].startswith("outside the cap")
+    assert "escalation" in out["dec"] and "audit" in out["dec"]
+    assert out["m1"].startswith("incomplete: runs {'missing': %d}" % out["n_b15"]), out["m1"]
+    assert out["m2"] == "complete", out["m2"]
+    assert out["m2_b15"] == {"case33bw": "rows", "mvrural_x2": "rows"}
+
+
 # ------------------------------------------------------------------ fast parts (the repository, not frozen)
 def _launch():
     sp = importlib.util.spec_from_file_location("launch_t", REPO / "scripts" / "launch.py")
@@ -238,9 +304,9 @@ def test_run_id_independent_of_offline_root(tmp_path):
 def test_resources_refused(tmp_path):
     LA = _launch()
     with pytest.raises(LA.LaunchRefused, match="free disk"):
-        LA.check_resources(LA.Paths(tmp_path / "r"), 1, 10**9, 1.0)
+        LA.check_resources(LA.Paths(tmp_path / "r"), 1, 1e12)
     with pytest.raises(LA.LaunchRefused, match="memory"):
-        LA.check_resources(LA.Paths(tmp_path / "r"), 10**6, 0, 1.0)
+        LA.check_resources(LA.Paths(tmp_path / "r"), 10**6, 0.0)
 
 
 def test_stale_reason_unit(tmp_path):
@@ -259,3 +325,33 @@ def test_stale_reason_unit(tmp_path):
     offline._write(s.offline_path("gamma0"), {"gamma0": 2 * g0}, dict(version=offline.GAMMA0_VERSION, feeder="case33bw",
                    gamma0_sha256=offline.gamma0_sha(2 * g0)))
     assert "gamma0" in offline.stale_reason(s, man)
+
+
+def test_top_j_rule_fr_9_8():
+    """FR D-028 §9.8: ascending J_tune, ties to the lower trial number, finite only, fewer rows if fewer trials."""
+    from cvvbench.runner import tuning
+    hps = {f"trial{i}": {"i": i} for i in range(6)}
+    rec = dict(arms=dict(B2=dict(trials=[dict(trial=0, J_tune=2.0), dict(trial=1, J_tune="inf"), dict(trial=2, J_tune=1.0),
+                                         dict(trial=3, J_tune=1.0), dict(trial=4, J_tune=0.5), dict(trial=5, J_tune=3.0)]),
+                         N3=dict(trials=[dict(trial=0, J_tune=float("inf")), dict(trial=1, J_tune=0.7),
+                                         dict(trial=2, J_tune="inf")])))
+    t = tuning.top_j(rec, "B2", hps)
+    assert t["trials"] == [4, 2, 3, 0] and t["hp"]["top1"] == {"i": 4} and t["hp"]["top4"] == {"i": 0}
+    assert t["note"] == "5 finite of 6 trials"
+    n = tuning.top_j(rec, "N3", hps)
+    assert n["trials"] == [1] and list(n["hp"]) == ["top1"] and n["note"] == "1 finite of 3 trials"
+
+
+def test_st_rows_fewer_and_runspec(monkeypatch):
+    from cvvbench.runner import matrix, tuning
+    rows = [r for r in matrix.secondary_st() if r["feeder"] == "case33bw"]
+    st = {"case33bw": {"B_nc": {}, "U1": {}, **{a: {"top1": {}, "top2": {}} for a in matrix.TUNED["case33bw"]}}}
+    monkeypatch.setattr(tuning, "st_table", lambda recs, root: (st, {}))
+    keep, tab, _ = tuning.evaluation_rows(rows, {"case33bw": {}}, None)
+    assert tab is st and all(r["hp_key"] in ("", "top1", "top2") for r in keep)
+    assert len(keep) == len(rows) - 2 * len(matrix.TUNED["case33bw"])
+    assert [r["cell_role"] for r in matrix.run_order(keep)][:2] == ["secondary_T_ref"] * 2
+    r = next(x for x in keep if x["hp_key"] == "top2" and x["arm"] == "B2")
+    assert tuning.runspec(r, {"case33bw": {}}, st, "/off").hp == {}
+    with pytest.raises(matrix.MissingHyperparameters):
+        tuning.runspec(r, {"case33bw": {}}, None, "/off")

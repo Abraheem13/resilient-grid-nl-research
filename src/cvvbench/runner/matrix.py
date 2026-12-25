@@ -304,7 +304,7 @@ B1_1547_ROLE = "b1_1547"
 NOT_RUN_WALL = "not run (wall time)"   # only if the KR-6 wall projection fails with B1-1547 outside the cap
 # FR §8.11: B1-1547 is charged to C and runs with the core; only if C would otherwise exceed 250 CPU-h does it go
 # outside the cap and to the end of the order (costing.ladder decides; run_order(..., b1_1547_last=True)).
-RUN_ORDER = ("core", B1_1547_ROLE, "safety_pair", "escalation_tuning", "escalation", "audit", "secondary_T",
+RUN_ORDER = ("core", B1_1547_ROLE, "safety_pair", "escalation_tuning", "escalation", "audit", "secondary_T_ref", "secondary_T",
              "secondary_2", "secondary_3")       # plan §A6.3: core -> escalation -> audit -> secondaries
 
 

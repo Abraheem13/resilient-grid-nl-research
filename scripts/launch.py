@@ -41,14 +41,16 @@ VERSION = "cvvbench-launch-v1"
 FEEDERS = ("case33bw", "mvrural_x2")
 STAGES = ("offline_rec", "tuning", "tuning_record", "core", "escalation_decision", "escalation_tuning", "escalation",
           "audit_decision", "audit", "secondaries", "b1_1547_last")
-SECONDARY_ROLES = ("secondary_T", "secondary_2", "secondary_3")
+SECONDARY_ROLES = ("secondary_T_ref", "secondary_T", "secondary_2", "secondary_3")
 CORE_ROLES = ("core", "b1_1547", "safety_pair")
 B1_LAST = "outside the cap, runs last (KR-6)"
 PEAK_MB = 1550.0            # measured peak RSS per worker (WSL2_SETUP §1); the checkpoint re-measures it
 HEADROOM = 1.25
 RESERVE_MB = 1024.0         # left to the system
-MB_PER_DAY = 0.5            # MB of trace per simulated day until runs have finished: 7 float (1440 x m) arrays,
-#                             m = 6 DER, compressed ~0.43 MB (noise bound); measured from the finished runs after that
+MB_FULL = 0.33              # MB per simulated day, full trace (run_one.full_trace: seed 0 of evaluation draws);
+#                             measured on draw 2000, B0 / B6, both feeders: 0.307-0.325 (report §20.1)
+MB_COMPACT = 0.025          # compact trace (run_one.COMPACT_KEYS): measured 0.012 with v_int = 0 (withheld before the
+#                             freeze); 1440 float64 of v_int at most add 0.0115 -> upper bound 0.024
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 
 
@@ -183,17 +185,24 @@ def _mem_available_mb() -> float | None:
     return None
 
 
-def check_resources(P: Paths, workers: int, left_days: int, mb_per_day: float) -> dict:
-    """Free disk for the days left (measured trace size, else MB_PER_DAY) x 1.25, and memory for the workers."""
+def trace_mb(draw: int, seed: int, days: int) -> float:
+    """Disk of one run's trace files (the frozen full / compact rule of run_one)."""
+    from cvvbench.data import seeds
+    full = seeds.draw_class(int(draw)) == "evaluation" and int(seed) == 0        # = run_one.full_trace
+    return int(days) * (MB_FULL if full else MB_COMPACT)
+
+
+def check_resources(P: Paths, workers: int, left_mb: float) -> dict:
+    """Free disk for the trace files left (trace_mb) x 1.25, and memory for the workers."""
     P.results.mkdir(parents=True, exist_ok=True)
     free_gb = shutil.disk_usage(P.results).free / 1e9
-    need_gb = left_days * mb_per_day * HEADROOM / 1e3
+    need_gb = left_mb * HEADROOM / 1e3
     mem = _mem_available_mb()
     need_mb = workers * PEAK_MB * HEADROOM + RESERVE_MB
     rec = dict(free_disk_gb=round(free_gb, 1), need_disk_gb=round(need_gb, 1), mem_available_mb=mem,
                need_mem_mb=round(need_mb))
     if free_gb < need_gb:
-        raise LaunchRefused(f"free disk {free_gb:.1f} GB < {need_gb:.1f} GB needed for {left_days} simulated days")
+        raise LaunchRefused(f"free disk {free_gb:.1f} GB < {need_gb:.1f} GB needed for the trace files left")
     if mem is not None and mem < need_mb:
         raise LaunchRefused(f"available memory {mem:.0f} MB < {need_mb:.0f} MB for {workers} workers; use fewer")
     return rec
@@ -225,6 +234,17 @@ def _session(P: Paths, scratch):
     return AN.Session(P.results, scratch)
 
 
+NOT_RUN_YET = "not run yet"
+
+
+def _b1_pending(S) -> None:
+    """O-19b: with B1-1547 'outside the cap, runs last', the decisions are made before its rows have run. The
+    session's B1-1547 status 'rows' then reads 'not run yet' (the Analysis reports the status and needs no runs);
+    the escalation rule does not read B1-1547. scripts/analyse.py keeps 'rows' and requires the runs."""
+    if S.info["checkpoint"]["b1_1547"] == B1_LAST:
+        S.info = dict(S.info, b1_1547={f: (NOT_RUN_YET if v == "rows" else v) for f, v in S.info["b1_1547"].items()})
+
+
 def _recs_for(P: Paths, S) -> None:
     """The MV-mix escalation record merged into the session, if the decision ran MV-mix."""
     esc = _decisions(P).get("escalation") or {}
@@ -248,8 +268,10 @@ def stage_rows(P: Paths, stage: str) -> list | None:
         return matrix.run_order([r for r in rows if r["cell_role"] in CORE_ROLES and not (last and r["cell_role"] == "b1_1547")])
     if stage == "b1_1547_last":
         return [r for r in rows if r["cell_role"] == "b1_1547"] if last else []
-    if stage == "secondaries":
-        return matrix.run_order([r for r in rows if r["cell_role"] in SECONDARY_ROLES])
+    if stage == "secondaries":                                   # S-T: fewer top-k rows if fewer finite trials
+        from cvvbench.runner import tuning
+        sec, _, _ = tuning.evaluation_rows([r for r in rows if r["cell_role"] in SECONDARY_ROLES], recs, P.tuning)
+        return matrix.run_order(sec)
     if stage == "escalation":
         if "escalation" not in dec:
             return None
@@ -276,25 +298,20 @@ def hp_table(P: Paths) -> dict:
 
 
 def _specs(P: Paths, rows: list) -> tuple[list, list]:
-    """(specs, blocked rows). S-T rows (hp_key top<j>) have no hyper-parameter table yet (O-19c): blocked."""
-    from cvvbench.runner import matrix
+    """(specs, []). S-T trial rows take their hp from the top-j table (tuning.st_table, FR §9.8)."""
+    from cvvbench.runner import tuning
     tab = hp_table(P)
-    specs, blocked = [], []
-    for r in rows:
-        try:
-            specs.append(matrix.to_runspec(r, tab, str(P.offline)))
-        except matrix.MissingHyperparameters:
-            if r.get("cell_role") == "secondary_T":
-                blocked.append(r); continue
-            raise
-    return specs, blocked
+    st = None
+    if any(r.get("cell_role") == tuning.ST_ROLE for r in rows):
+        st, _ = tuning.st_table(_records(P), P.tuning)
+    return [tuning.runspec(r, tab, st, str(P.offline)) for r in rows], []
 
 
 def count(P: Paths, specs: list) -> dict:
     """done / failed (final) / stale / left, and the simulated days and CPU estimate of what is left. Reads the
     manifests' status field only to sort runs into these counts; nothing per arm leaves this function."""
     from cvvbench.runner import loader, matrix
-    c = dict(total=len(specs), done=0, failed=0, stale=0, left=0, left_days=0, left_cpu_s=0.0)
+    c = dict(total=len(specs), done=0, failed=0, stale=0, left=0, left_days=0, left_mb=0.0, left_cpu_s=0.0)
     rate, left = {}, []
     for s in specs:
         st, man, _ = loader.read_run(P.runs, s, need_trace=False)
@@ -307,19 +324,13 @@ def count(P: Paths, specs: list) -> dict:
         elif man is not None and man.get("final"):
             c["failed"] += 1
         else:
-            c["left"] += 1; c["left_days"] += int(s.days); left.append(s)
+            c["left"] += 1; c["left_days"] += int(s.days); c["left_mb"] += trace_mb(s.draw, s.seed, s.days)
+            left.append(s)
     for s in left:
         r = rate.get((s.feeder, s.arm))
         per_day = sum(r) / len(r) if r else matrix.PRIOR_COST[s.feeder]["day"].get(s.arm, 1.0)
         c["left_cpu_s"] += per_day * int(s.days) + matrix.PRIOR_COST[s.feeder]["setup"]
     return c
-
-
-def _mb_per_day(P: Paths) -> float:
-    days = sorted(P.runs.rglob("trace_day_*.npz"))[:200] if P.runs.exists() else []
-    if not days:
-        return MB_PER_DAY
-    return max(sum(p.stat().st_size for p in days) / len(days) / 1e6, 0.01)
 
 
 def _check_stale(P: Paths, stage: str, c: dict) -> None:
@@ -345,9 +356,7 @@ def run_stage(P: Paths, stage: str, workers: int) -> None:
     rows = stage_rows(P, stage)
     if rows is None:
         raise LaunchRefused(f"{stage}: its decision or tuning record is missing")
-    specs, blocked = _specs(P, rows)
-    if blocked:
-        log(P, f"{stage}: {len(blocked)} S-T rows blocked: no top-j hyper-parameter table (issue O-19c); not run")
+    specs, _ = _specs(P, rows)
     c = count(P, specs); _check_stale(P, stage, c)
     log(P, f"{stage}: {c['total']} runs, {c['done']} done, {c['failed']} failed (final), {c['left']} to run")
     if c["left"]:
@@ -396,8 +405,9 @@ def stage_escalation_decision(P: Paths, workers: int) -> None:
     if "escalation" in _decisions(P):
         log(P, f"escalation_decision: recorded: {_fmt_esc(_decisions(P)['escalation'])}"); return
     rows = stage_rows(P, "core")
+    P.launch.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=P.launch, prefix="_scratch_") as tmp:
-        S = _session(P, tmp)
+        S = _session(P, tmp); _b1_pending(S)
         _, back, why = S.load(rows, "tables")
         if why:
             raise LaunchRefused("escalation_decision: " + why)
@@ -428,8 +438,9 @@ def stage_audit_decision(P: Paths, workers: int) -> None:
         log(P, f"audit_decision: recorded: cells {_decisions(P)['audit']['cells'] or 'none'}"); return
     esc = _decisions(P)["escalation"]
     rows = stage_rows(P, "core") + (stage_rows(P, "escalation") if esc["triggered"] else [])
+    P.launch.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=P.launch, prefix="_scratch_") as tmp:
-        S = _session(P, tmp)
+        S = _session(P, tmp); _b1_pending(S)
         _recs_for(P, S)
         _, back, why = S.load(rows, "tables")
         if why:
@@ -453,11 +464,11 @@ def launch(results, workers: int) -> int:
         log(P, f"launch {VERSION}, {workers} workers, pid {os.getpid()}"
                + (f"; {removed} run locks of a stopped launcher removed" if removed else ""))
         st = status(P, workers, quiet=True)
-        days = st["left_days"]
+        mb = st["left_mb"]
         if any(not P.record(f).exists() for f in FEEDERS):          # before the records: the whole matrix
             rm = _rm(P)
-            days = sum(int(r.get("days") or 366) for r in rm["runs"]) + sum(30 for _ in rm.get("tuning_runs", []))
-        log(P, "resources: " + json.dumps(check_resources(P, workers, days, _mb_per_day(P))))
+            mb = sum(trace_mb(r["draw"], r["seed"], r.get("days") or 366) for r in rm["runs"] + rm.get("tuning_runs", []))
+        log(P, "resources: " + json.dumps(check_resources(P, workers, mb)))
         for stage in STAGES:
             (DO[stage] if stage in DO else (lambda P_, w, s=stage: run_stage(P_, s, w)))(P, workers)
         log(P, "all stages complete; next: python scripts/analyse.py " + str(P.results) + " --out <new folder>")
@@ -473,7 +484,7 @@ def launch(results, workers: int) -> int:
 
 def status(P: Paths, workers: int = 1, quiet: bool = False) -> dict:
     """Counts per stage and the estimated wall time; never a cost or an outcome of an arm."""
-    out = dict(stages={}, left_days=0, left_cpu_h=0.0)
+    out = dict(stages={}, left_days=0, left_mb=0.0, left_cpu_h=0.0)
     from cvvbench.runner import offline
     n = sum((P.offline / f / (offline.REC_NAME + ".json")).exists() for f in FEEDERS)
     out["stages"]["offline_rec"] = f"{n} of {len(FEEDERS)} recordings"
@@ -485,12 +496,11 @@ def status(P: Paths, workers: int = 1, quiet: bool = False) -> dict:
         rows = stage_rows(P, stage)
         if rows is None:
             out["stages"][stage] = "waiting (tuning record or decision)"; continue
-        specs, blocked = _specs(P, rows)
+        specs, _ = _specs(P, rows)
         c = count(P, specs)
-        out["left_days"] += c["left_days"]; out["left_cpu_h"] += c["left_cpu_s"] / 3600.0
+        out["left_days"] += c["left_days"]; out["left_mb"] += c["left_mb"]; out["left_cpu_h"] += c["left_cpu_s"] / 3600.0
         out["stages"][stage] = (f"{c['done']} done, {c['failed']} failed, {c['left']} left of {c['total']}"
-                                + (f", {c['stale']} STALE" if c["stale"] else "")
-                                + (f", {len(blocked)} blocked (S-T)" if blocked else ""))
+                                + (f", {c['stale']} STALE" if c["stale"] else ""))
     if "escalation" in dec:
         out["stages"]["escalation_decision"] = _fmt_esc(dec["escalation"])
     if "audit" in dec:

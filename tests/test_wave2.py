@@ -181,7 +181,8 @@ def test_day_buffers_cleared_after_each_day(tmp_path, monkeypatch):
     tracemalloc.stop()
     assert all(all(v == 0 for v in d.values()) for d in seen) and len(seen) == 4
     files = sorted((tmp_path / "d3").glob("trace_day_*.npz"))
-    assert len(files) == 3 and all(np.load(f)["q"].shape == (1440, 6) for f in files)
+    assert len(files) == 3 and all(np.load(f)["cost"].shape == (1440,) for f in files)     # O-19d: compact trace
+    assert all(set(np.load(f).files) <= set(run_one.COMPACT_KEYS) for f in files)
     assert isinstance(r["box_change_minutes"], int)                         # post-freeze field present (not printed)
     assert p3 < p1 + 2_000_000, (p1, p3)                                     # peak does not grow with run length
     print(f"I-056: peak traced memory 1 d {p1/1e6:.1f} MB, 3 d {p3/1e6:.1f} MB")

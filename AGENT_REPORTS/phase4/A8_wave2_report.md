@@ -670,13 +670,69 @@ and hashes a real run records (`test_e2e_tables.fake_offline`); `test_equal_star
 - **O-19b.** With "outside the cap, runs last", the escalation and audit decisions are made without the B1-1547
   rows, which are not yet run. The rule does not read B1-1547, but whether `Analysis` accepts `b1_1547_status`
   "rows" with no B1_1547 runs is untested.
-- **O-19c.** S-T rows (`hp_key` top1-top4) have no hyper-parameter table: nothing builds the top-j trials from the
+- **O-19c (closed §20.3).** S-T rows (`hp_key` top1-top4) have no hyper-parameter table: nothing builds the top-j trials from the
   tuning record (ties, infinite J, fewer than 4 finite trials are not specified). The launcher logs them as blocked
   and does not run them. A rule is needed if S-T stays in the matrix.
-- **O-19d (question for the administrator).** Disk: the production matrix (10 seeds, 12 months) is 808 860
+- **O-19d (closed §20.1: compact traces, about 87 GB worst case).** Disk: the production matrix (10 seeds, 12 months) is 808 860
   evaluation days + 75 420 tuning days (+ escalations, audit). A trace day is about 0.43 MB compressed (7 arrays of
   1440 x 6 floats; not measured: draw 2000 writes no trace before the freeze), so about 0.4-0.55 TB with headroom.
   The launcher refuses to start below that; the WSL2 virtual disk (ext4.vhdx) must have the room.
+
+## 20. Compact traces, O-19b, S-T top-j (prompt 2026-12-25_last_gaps, A8 items 1-3; FR D-028 §9.8)
+
+### 20.1 Compact traces (O-19d)
+- `run_one.day_arrays` writes `cost` = `metrics.tick_cost(v_true, q, rho, v_ref_for(feeder))` per tick (float64;
+  the rho the manifest records) into every day file. Frozen rule `run_one.full_trace`: the full trace for seed 0 of
+  every cell, evaluation draw and arm; all other runs keep `COMPACT_KEYS` = cost, vm_flag, v_int, box_change,
+  config, d4. Choice to confirm: tuning runs (seed 0 on draws 1000-1003) are compact, because they are not figures.
+- `loader.trace_cost` reads `cost` (or computes it for old files); on a full trace it checks the two are equal
+  bitwise (else ValueError). `tuning._cost` uses it. The trajectory hash is untouched (same digest code path).
+- Measured on draw 2000 (non-learning B0 and B6, 2 days, both feeders; v_int withheld before the freeze, zeros
+  used): full 0.307-0.325 MB/day, compact 0.012 MB/day. `MB_FULL = 0.33`, `MB_COMPACT = 0.025` (upper bound: v_int
+  non-zero adds at most 1440 float64). The launcher now sizes the disk per run by the rule (`trace_mb`).
+- Production worst case (10 seeds, 12 months): core 44.9 GB, tuning 1.9, all three escalations 16.6, full audit
+  2.9, B1-1547 3.3; **total 69.5 GB, 86.9 GB with the 1.25 headroom** (target < 100 GB met).
+
+### 20.2 O-19b
+`launch._b1_pending`: with "outside the cap, runs last", the decision sessions read B1-1547 status "rows" as
+"not run yet". The Analysis does not need runs for that status and the escalation rule does not read B1-1547.
+analyse.py keeps "rows" and requires the runs. Test `test_b1_1547_last_decisions_then_required`: decisions made;
+analyse `incomplete: runs {'missing': n_B1-1547}`; with the rows `complete`.
+
+### 20.3 S-T top-j (FR §9.8)
+- `tuning.top_j`: J_tune ascending, ties to the lower trial number, finite only, fewer rows if fewer trials,
+  note "k finite of T trials". `tuning.st_table` reads the trial hp from `tuning_plan` (the B1 screen cache).
+- `tuning.evaluation_rows` (launcher and analysis, one rule) drops top-k rows beyond the finite trials;
+  `tuning.runspec` takes S-T hp from that table. The ranking itself is A5's `st_rank` (§20.3b).
+- Two bugs found and fixed: `secondary_T_ref` had no run-order rank (`run_order` raised), and the launcher's
+  secondaries stage left the S-T reference rows out. Also, S-T rows (cells TP-1/TP-2) cannot go through
+  `load_tables` (they have no metric cells): analyse.py now keeps them out of the tables (`ST_ROLES`). It scores them
+  with `tuning.st_scores` and passes them to the Analysis as `descriptive["st"]`; descriptive, never in a code.
+- **O-20a.** S-T has one draw, so its score is one draw's J_tune term, `tuning.j_one`: (1/3)(m_ii + m_iii + m_i)
+  + w_v VM / 90. FR §9.8 sets the ranking only. Please confirm the score.
+
+### 20.3b A5 §16.5 interface (descriptive=), D4 per role
+- `analyse.Session.descriptive_input` → `Analysis(descriptive=...)`, set before the codes are computed (never in
+  the launcher's decision sessions):
+  - `runs` / `windows` / `days`: the rows of `DESCRIPTIVE_ROLES` = safety_pair, secondary_2, secondary_3;
+  - `d4`: {core, safety_pair: {arm id: D4 columns}} for 33-ii, from the new `tables["d4_role"]`;
+  - `st`: `tuning.st_scores`, already in A5's format {"tune": {trial: J_tune}, "st": {"top<k>": J}};
+  - `kr5_other`: every tuning trial (plus the MV escalation's) and every S-T run that has a manifest, with
+    status and projection; n_osc / n_br stay empty until the oscillation count exists (not started, as asked).
+- `tuning.top_j` now calls A5's `analysis.st_rank`, so the launcher and the analysis use one rule.
+- `loader`: D4 is accumulated per (role, feeder, cell, arm id). `tables["d4"]` (arms.csv) leaves out the safety
+  pair and S2/S3, so the D4 collision of §16.5 is gone; `tables["d4_role"]` holds every role.
+- The analysis reads the B1 screen cache read-only (`tuning_plan(..., read_only=True)`); it never writes into the
+  results folder.
+
+### 20.4 Tests
+New: tests/test_compact_trace.py (5: old / full / compact tables and tuning terms bitwise equal by pickle bytes and
+CSV bytes; the rule; an inconsistent full trace refused; a real post-freeze run whose compact cost equals the
+full trace's and whose trajectory hash does not depend on the format); in test_launch.py: O-19b, top_j (via
+st_rank), S-T rows. Results: test_launch chain 3 passed (20 min), O-19b 1 passed, analyse dry runs 3 passed,
+test_b1_1547_analyse 8 passed (no file outside the tree and results opened), regression groups 127 + 73 + 109
+passed; golden hashes unchanged. Test folders deleted after each run.
+Changed: test_wave2 (the timing-draw run now writes compact files), test_e2e_tables `_write(fmt=)`.
 
 ## 10. Sources
 

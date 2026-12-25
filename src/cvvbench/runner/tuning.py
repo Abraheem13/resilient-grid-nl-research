@@ -124,7 +124,7 @@ def screen_b1(feeder: str, hp: dict) -> dict:
 SCREENS = {"B1": screen_b1}
 
 
-def screened_trials(feeder: str, arm: str, *, cache_path=None) -> dict:
+def screened_trials(feeder: str, arm: str, *, cache_path=None, read_only: bool = False) -> dict:
     """dict(trials={'trial<i>': hp}, sobol_index={'trial<i>': j}, log=[{sobol_index, ok, c}], n_drawn, shortfall).
     Arms without a screen: the first T points. Screen results are cached by (index, hp hash) in cache_path (JSON)."""
     T = matrix.n_trials(arm); d = int(_arm_decl(arm)["tuned_dims"])
@@ -144,7 +144,7 @@ def screened_trials(feeder: str, arm: str, *, cache_path=None) -> dict:
         if r["ok"]:
             k = f"trial{len(trials)}"; trials[k] = hp; idx[k] = j
         j += 1
-    if cp is not None:
+    if cp is not None and not read_only:                       # read_only: the analysis never writes into the results
         cp.parent.mkdir(parents=True, exist_ok=True); checkpoint.write_json_atomic(cp, cache)
     return dict(trials=trials, sobol_index=idx, log=log, n_drawn=j, n_rejected=sum(not x["ok"] for x in log),
                 shortfall=T - len(trials))
@@ -164,12 +164,12 @@ def _rows(feeder: str, extra_arms=()) -> list:
     return rows
 
 
-def tuning_plan(feeder: str, *, cache_dir=None, extra_arms=()) -> dict:
+def tuning_plan(feeder: str, *, cache_dir=None, extra_arms=(), read_only: bool = False) -> dict:
     """hp_table for matrix.to_runspec on the tuning rows, plus the screen record per arm."""
     tab, scr = {}, {}
     for a in tuned_arms(feeder, extra_arms):
         st = screened_trials(feeder, a, cache_path=None if cache_dir is None else
-                             pathlib.Path(cache_dir) / feeder / f"screen_{a}.json")
+                             pathlib.Path(cache_dir) / feeder / f"screen_{a}.json", read_only=read_only)
         tab[a] = st.pop("trials"); scr[a] = st
     tab.update({a: {} for a in matrix.REFS + matrix.untuned_scored(feeder)})
     return dict(hp_table={feeder: tab}, screen=scr)
@@ -294,7 +294,7 @@ def select(js: list) -> dict:
 
 
 def _cost(tr: dict, man: dict, feeder: str) -> np.ndarray:
-    return M.cost_from_trace(tr, float(man["ofo"]["rho"]), M.v_ref_for(feeder))
+    return loader.trace_cost(tr, man, feeder)          # compact trace: the stored per-tick cost (O-19d)
 
 
 SCORE_KEYS = ("m_i", "m_ii", "m_iii", "VM")      # per-arm scores for the comparator ranking (A5; prompt 2026-12-24)
@@ -452,3 +452,97 @@ def write_record(record: dict, path) -> None:
             return [enc(v) for v in x]
         return x
     checkpoint.write_json_atomic(pathlib.Path(path), enc(record))
+
+
+# ------------------------------------------------------------------------- S-T top-j table (FR D-028 §9.8)
+ST_J = 4                       # matrix.secondary_st: top1..top4 per tuned arm, draw 1003, 90 days; reported only
+ST_ROLE = "secondary_T"
+
+
+def top_j(record: dict, arm: str, hps: dict, j: int = ST_J) -> dict:
+    """FR §9.8: the arm's trials ranked by J_tune ascending, ties to the lower trial number (Sobol order); only
+    finite J_tune; fewer than j finite trials -> fewer entries. hps: {'trial<i>': hp} (tuning_plan). Returns
+    dict(hp={'top<k>': hp}, trials=[i, ...], note='<k> finite of <T> trials'). Never used for a selection."""
+    from ..protocol.analysis import st_rank                   # A5's implementation of the rule: one function
+    tune = trial_j(record, arm)
+    top = st_rank(tune, j)
+    return dict(hp={f"top{k + 1}": hps[f"trial{i}"] for k, i in enumerate(top)}, trials=top,
+                note=f"{sum(math.isfinite(v) for v in tune.values())} finite of {len(tune)} trials")
+
+
+def trial_j(record: dict, arm: str) -> dict:
+    """{trial: J_tune} of an arm's tuning trials (the record writes +inf as 'inf')."""
+    tr = (record.get("arms") or {}).get(arm, {}).get("trials") or []
+    return {int(t["trial"]): float(t["J_tune"]) for t in tr}
+
+
+def st_table(records: dict, tuning_root) -> tuple[dict, dict]:
+    """({feeder: {arm: {'top<k>': hp}, 'B_nc': {}, 'U1': {}}}, {feeder: {arm: note}}) for the S-T rows. The trial
+    hyper-parameters come from tuning_plan (the B1 screen cached under tuning_root)."""
+    tab, notes = {}, {}
+    for f, rec in records.items():
+        hps = tuning_plan(f, cache_dir=tuning_root, read_only=True)["hp_table"][f]
+        tab[f] = {a: {} for a in matrix.REFS}; notes[f] = {}
+        for a in matrix.TUNED[f]:
+            t = top_j(rec, a, hps[a])
+            tab[f][a] = t["hp"]; notes[f][a] = t["note"]
+    return tab, notes
+
+
+def evaluation_rows(rows: list, records: dict, tuning_root) -> tuple[list, dict | None, dict | None]:
+    """The launcher's and the analysis' one rule for S-T rows: a row top<k> is dropped when the arm has fewer than k
+    finite trials (FR §9.8: fewer rows). Returns (rows, S-T hp table or None, notes or None)."""
+    if not any(r.get("cell_role") == ST_ROLE for r in rows):
+        return rows, None, None
+    tab, notes = st_table(records, tuning_root)
+    keep = [r for r in rows if r.get("cell_role") != ST_ROLE or r.get("hp_key", "") in tab[r["feeder"]].get(r["arm"], {})]
+    return keep, tab, notes
+
+
+def runspec(row: dict, hp_table: dict, st: dict | None, offline_dir):
+    """matrix.to_runspec with the S-T table for S-T trial rows (hp_key top<k>), the frozen table otherwise."""
+    if row.get("cell_role") == ST_ROLE and row.get("hp_key"):
+        if st is None:
+            raise matrix.MissingHyperparameters(f"{row['feeder']} {row['arm']} {row['hp_key']}: no S-T table")
+        return matrix.to_runspec(row, st, offline_dir)
+    return matrix.to_runspec(row, hp_table, offline_dir)
+
+
+def j_one(t: dict, n_days: int, w_v: float = W_V) -> float:
+    """One draw's term of J_tune (A6 §1.4): (1/3)(m_ii + m_iii + m_i) + w_v VM / n_days; a family without a
+    window is an error, as in j_tune. S-T has one draw (1003), so its score is this term (issue O-20a)."""
+    fam = [t["m_ii"], t["m_iii"], t["m_i"]]
+    if any(not np.isfinite(x) for x in fam):
+        raise ValueError("a family has no window in the S-T draw (A6 §1.4 needs all three)")
+    return sum(fam) / 3.0 + w_v * t["VM"] / n_days
+
+
+def st_scores(records: dict, runs_root, offline_dir, tuning_root) -> dict:
+    """S-T, descriptive (FR §9.8, D-022 item 4), in A5's input format (`analysis.secondary_t`):
+    {feeder: {arm: {"tune": {trial: J_tune}, "st": {"top<k>": J on the 90-day S-T episode of draw 1003}}}}.
+    J on S-T: j_one with the S-T references B_nc and U1 of the same draw; a final failure reads +inf. Raises
+    loader.IncompleteRunsError if a reference or a top-k run is missing, stale or not yet retried."""
+    rows, st, _ = evaluation_rows(matrix.secondary_st(), records, tuning_root)
+    hp = {f: frozen_hp(records[f]) for f in records}
+    out = {}
+    for f in records:
+        refs, sched = {}, None
+        for r in rows:
+            if r["feeder"] == f and r["cell_role"] == "secondary_T_ref":
+                sp = runspec(r, hp, st, offline_dir); stt, man, tr = loader.read_run(runs_root, sp)
+                if stt != "OK":
+                    raise loader.IncompleteRunsError(f"S-T reference {f} {r['arm']}: {stt}")
+                refs[r["arm"]] = _cost(tr, man, f); sched = loader.schedule_of(sp)
+        out[f] = {}
+        for a in matrix.TUNED[f]:
+            got = {}
+            for r in (x for x in rows if x["feeder"] == f and x["arm"] == a and x["cell_role"] == ST_ROLE):
+                sp = runspec(r, hp, st, offline_dir); stt, man, tr = loader.read_run(runs_root, sp)
+                try:
+                    bad = _trial_failure(stt, man)
+                except loader.IncompleteRunsError as e:
+                    raise loader.IncompleteRunsError(f"S-T {f} {a} {r['hp_key']}: {e}") from None
+                got[r["hp_key"]] = math.inf if bad else j_one(draw_terms(sched.entries, _cost(tr, man, f), refs["U1"],
+                                                                         refs["B_nc"], tr["vm_flag"]), n_days=sp.days)
+            out[f][a] = dict(tune=trial_j(records[f], a), st=got)
+    return out

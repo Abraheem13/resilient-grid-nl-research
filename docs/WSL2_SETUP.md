@@ -142,6 +142,7 @@ uv run --frozen python scripts/make_run_matrix.py --decision ~/timing_ckpt/proje
 The launcher is the only way to start production runs. It refuses unless `prereg/SHA256SUMS` is valid and the code
 tree equals the frozen one. Run it inside `tmux`, so that closing the terminal does not stop it. Choose `WORKERS`
 from `checkpoint.json` (`workers`); the launcher checks memory (about 2 GB per worker) and disk before it starts.
+Disk: at most about 90 GB for everything (compact traces; full traces for seed 0 only, docs/RUN_TABLES.md).
 
 ```bash
 sudo apt-get install -y tmux                          # once

@@ -74,7 +74,9 @@ def fake_offline(spec) -> dict:
     return out
 
 
-def _write(root, spec, base, amp, m=3, own=0.0, zero_vm=False, code="c" * 64):
+def _write(root, spec, base, amp, m=3, own=0.0, zero_vm=False, code="c" * 64, fmt="old"):
+    """fmt: 'old' (TRACE_KEYS subset without 'cost', the format before O-19d), 'full' or 'compact'
+    (run_one.day_arrays: the stored per-tick cost; compact without v_true and q)."""
     d = pool.run_dir(root, spec); d.mkdir(parents=True, exist_ok=True)
     man = dict(spec=spec.canonical(), run_id=manifest.run_id(spec.canonical()), status="OK", ofo=dict(rho=RHO, v_ref=1.0),
                code_tree_sha256=code, traj_sha256="t" * 64, energised_buses=dict(min=1, max=1), **fake_offline(spec))
@@ -93,8 +95,11 @@ def _write(root, spec, base, amp, m=3, own=0.0, zero_vm=False, code="c" * 64):
         sl = slice(k * 1440, (k + 1) * 1440)
         tt = np.arange(k * 1440, (k + 1) * 1440, 60, dtype=float)
         d4 = np.c_[tt, 0.004 * amp * np.ones_like(tt), 0.01 * amp * np.ones_like(tt), (tt // 60) % 2]
-        np.savez(d / f"trace_day_{k:03d}.npz", v_true=v[sl], q=qq[sl], vm_flag=vint[sl] > 0, v_int=vint[sl],
-                 box_change=np.zeros(1440, bool), d4=d4)
+        day = dict(v_true=v[sl], q=qq[sl], vm_flag=vint[sl] > 0, v_int=vint[sl], box_change=np.zeros(1440, bool), d4=d4)
+        if fmt != "old":
+            from cvvbench.runner import run_one
+            day = run_one.day_arrays(spec, dict(day, config=np.zeros(1440, int)), RHO, full=fmt == "full")
+        np.savez(d / f"trace_day_{k:03d}.npz", **day)
 
 
 ALL = ("B0", "B1", "B2", "B3", "B4", "B5", "B6", "B7", "B8", "B8_30min", "B8_inf", "B9", "B10", "N0", "N1", "N2")

@@ -21,7 +21,9 @@ Analysis after the freeze); everything else from the results folder. Steps:
      runs; they are in the tables, not in A.Data); the decisions come from escalation_decision / audit_decision,
      the functions scripts/launch.py uses, and must equal the launcher's launch/decisions.json if present;
      -> codes.json, abstract.json / abstract.txt;
-  5. arms.csv (loader.arms_table) -> Tab. S-ALL (Analysis.s_all_full) -> s_all.json;
+  5. arms.csv (loader.arms_table) -> Tab. S-ALL (Analysis.s_all_full) -> s_all.json. The descriptive outputs
+     (A5 §16.5: safety pair, S2, S3, S-T by tuning.st_scores, D4 per role, KR-5 over tuning and S-T runs) are passed
+     as Analysis(descriptive=) and land in codes.json "descriptive" / "KR5", outside every family;
   6. manifest.json: sha256 of every input and output, code tree, package pins, versions, status.
 
 A step that cannot be completed is written as status "incomplete: <reason>" in manifest.json with exit code 2; what
@@ -132,7 +134,9 @@ def tuning_records(results: pathlib.Path) -> tuple[dict, dict]:
     return recs, sha
 
 
+ST_ROLES = ("secondary_T_ref", "secondary_T")          # S-T (TP cells, 90 days): J_tune, not run tables
 ANALYSED_ROLES = ("core", "b1_1547", "escalation")   # the rows A.Data sees (O-19a); audit rows go to audit_data
+DESCRIPTIVE_ROLES = ("safety_pair", "secondary_2", "secondary_3")   # A5 descriptive= (FR §9.8 item 2)
 DECISIONS = pathlib.Path("launch") / "decisions.json"   # written by scripts/launch.py; compared here
 
 
@@ -174,13 +178,16 @@ class Session:
         self.results, self.out = pathlib.Path(results), pathlib.Path(out)
         self.recs, self.rsha = tuning_records(self.results)
         self.rm = yaml.safe_load((manifest.PREREG / "run_matrix.yaml").read_text())
-        self.rows, self.info = matrix.core_rows(self.rm, self.recs)     # frozen generator: launcher and analysis
+        rows, self.info = matrix.core_rows(self.rm, self.recs)          # frozen generator: launcher and analysis
+        self.st_rows = [r for r in rows if r.get("cell_role") in ST_ROLES]   # S-T: scored by tuning.st_scores
+        self.rows = [r for r in rows if r.get("cell_role") not in ST_ROLES]
         self.offline_dir = str(self.results / "offline")
         self.audits = self.results / "audits" / "audits.json"
         self.cfg = A.load_config()
         self.audit_data = None
         self.arm_status = self.info["arm_status"]
         self.esc_sha = None
+        self.descriptive = None                                         # A5 §16.5: set by run() before the codes
 
     def hp_table(self) -> dict:
         from cvvbench.runner import tuning
@@ -206,7 +213,38 @@ class Session:
         return A.Analysis(analysed(back), self.cfg, A.tuning_from_record(self.recs),
                           audits=self.audits if self.audits.exists() else None,
                           b1_1547_status=self.info["b1_1547"], arm_status=self.arm_status,
-                          audit_data=self.audit_data)                   # both always passed: nothing skipped
+                          audit_data=self.audit_data,                   # both always passed: nothing skipped
+                          descriptive=self.descriptive)
+
+    def descriptive_input(self, T: dict, back: dict) -> tuple[dict | None, str | None]:
+        """A5 §16.2 / §16.5: the run-table rows of DESCRIPTIVE_ROLES, D4 per role (core and safety pair, 33-ii),
+        S-T (tuning.st_scores) and the tuning / S-T runs for the KR-5 scan. Descriptive only: never in a code."""
+        from cvvbench.runner import loader, tuning
+        keep = [r for r in back["runs"] if r.get("cell_role") in DESCRIPTIVE_ROLES]
+        ids = {r["run_id"] for r in keep}
+        d4 = {role: {k[3]: v for k, v in T["d4_role"].items() if k[0] == role and k[2] == "33-ii"}
+              for role in ("core", "safety_pair")}
+        st = None
+        if self.st_rows:
+            try:
+                st = tuning.st_scores({f: self.recs[f] for f in FEEDERS}, self.results / "runs", self.offline_dir,
+                                      self.results / "tuning")
+            except loader.IncompleteRunsError as e:
+                return None, f"S-T: {e}"
+        kr5 = []                                                        # tuning trials and S-T runs: their manifests
+        from cvvbench.data import seeds
+        roots = [self.results / "tuning"] + ([self.results / "runs" / f / seeds.TP_CELL[f] for f in FEEDERS]
+                                             if self.st_rows else [])    # S-T runs lie in the TP cells
+        for root in roots:
+            for mp in sorted(root.rglob("manifest.json")) if root.exists() else []:
+                man = json.loads(mp.read_text()); sp = man.get("spec") or {}
+                role = sp.get("cell_role")
+                kr5.append(dict(role=role, cell_role=role, feeder=sp.get("feeder"), cell=sp.get("cell"), arm=sp.get("arm"),
+                                draw=sp.get("draw"), seed=sp.get("seed"), status=man.get("status"),
+                                run_id=man.get("run_id"), projection=sp.get("projection"), n_osc=man.get("n_osc"),
+                                n_br=man.get("n_br")))
+        return dict(runs=keep, windows=[w for w in back["windows"] if w["run_id"] in ids],
+                    days=[d for d in back["days"] if d["run_id"] in ids], d4=d4, st=st, kr5_other=kr5), None
 
     def merge_mv_escalation(self) -> str | None:
         """§A6.3: F's untuned arms tuned on TP-2 first; None, or the reason the record cannot be used."""
@@ -301,6 +339,11 @@ def run(results, out) -> dict:
             if again != trig:
                 raise RuntimeError(f"escalation rule changed between passes: {trig} -> {again}")
         man["escalation"] = {c: e["status"] for c, e in an.escalation.items()}
+        desc, why = S.descriptive_input(T, back)                        # A5 §16.5: outside every family
+        if why:
+            return finish("incomplete: " + why)
+        S.descriptive = desc
+        an = S.analysis(back)
         res = an.run()
         aud = audit_decision(res, esc)
         man["audit_cells"] = aud["audited"]

@@ -152,6 +152,23 @@ manifest's `offline_state_sha256` (SHA-256 of the state's `.npz`) or `gamma0_sha
 `core`, `b1_1547` and `escalation` (`analyse.ANALYSED_ROLES`); the safety pair and the secondaries are in the tables
 but would share keys (metric cell, arm, draw, seed) with core runs in `A.Data`.
 
+## Trace files (O-19d)
+`trace_day_XXX.npz`, one per simulated day. Every file holds `cost` (per-tick c(t) = `metrics.tick_cost(v_true, q,
+rho, v_ref_for(feeder))`, float64, computed at run time by `run_one.day_arrays`), `vm_flag`, `v_int`, `box_change`,
+`config` and `d4`. The full trace (all of `run_one.TRACE_KEYS`) is kept only for seed 0 of every cell, evaluation
+draw and arm (`run_one.full_trace`, the figures); all other runs (seeds 1.., audit seeds, tuning draws) keep the
+compact file. The loader and the tuning read `cost` (`loader.trace_cost`); on a full trace they check it equals
+`cost_from_trace` bitwise. Tables and tuning scores are bitwise identical either way (tests/test_compact_trace.py);
+the trajectory hash is over the full trajectory, so golden hashes are unchanged. Measured on draw 2000 (B0, B6, both
+feeders): full 0.31-0.33 MB/day, compact 0.012 MB/day (0.024 upper bound with v_int non-zero). Production worst case
+(10 seeds, 12 months, all escalations, full audit, B1-1547): about 70 GB, 87 GB with the launcher's 1.25 headroom.
+
+## S-T (FR D-028 §9.8)
+Rows `secondary_T_ref` (B_nc, U1) and `secondary_T` (hp_key `top<k>`, k = 1..4): the arm's trials ranked by J_tune
+ascending, ties to the lower trial number, finite scores only; fewer rows if fewer finite trials
+(`tuning.top_j`, `tuning.evaluation_rows`). Scored by `tuning.st_scores` (one draw's J_tune term, 90 days) into
+`st_scores.json`; descriptive, never a selection, a code or the abstract; not in the run tables.
+
 ## B1-1547 rows (FR B24/B25 §8.11)
 Variant `1547`, arm id `B1_1547`, role `b1_1547`. These are the B1 rows of every core cell, with the same draws, seeds
 and MV months as B1. They are generated only if `winner_inside_1547` is False, and never in escalated cells. Their hp

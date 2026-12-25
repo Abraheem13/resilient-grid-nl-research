@@ -177,6 +177,25 @@ def d4_window_mask(sched, n_min: int, every: int) -> np.ndarray:
 
 _QC_HIDDEN = base.Hidden("q_c")   # D-023 RL-6: estimators observe the applied q (0 while disconnected), never q_c
 TRACE_KEYS = ("q_c", "q", "d", "qmax", "v_true", "v", "p", "box_change", "config", "d4", "vm_flag", "v_int")
+COMPACT_KEYS = ("cost", "vm_flag", "v_int", "box_change", "config", "d4")   # O-19d: what the loader and tuning read
+
+
+def full_trace(spec) -> bool:
+    """Frozen rule (prompt 2026-12-25_last_gaps A8 item 1): the FULL per-day trace (every TRACE_KEYS field) is kept
+    for seed 0 of every cell, evaluation draw and arm (the figures); every other run (seeds 1.., the audit seeds
+    10000+, the tuning draws 1000-1003) keeps the COMPACT trace (COMPACT_KEYS). Both carry 'cost'."""
+    return seeds.draw_class(spec.draw) == "evaluation" and int(spec.seed) == 0
+
+
+def day_arrays(spec, buf: dict, rho: float, full: bool | None = None) -> dict:
+    """One day's trace file. 'cost' = metrics.tick_cost(v_true, q, rho, v_ref_for(feeder)) per tick, float64: the
+    same function and inputs as loader / tuning on the full trace (rowwise, so per day = over the run, bitwise)."""
+    from ..protocol import metrics as M
+    arr = {k: (np.array(v) if k != "d4" else np.array(v, float).reshape(-1, 4)) for k, v in buf.items()}
+    arr["cost"] = M.tick_cost(arr["v_true"], arr["q"], float(rho), M.v_ref_for(spec.feeder))
+    return arr if (full_trace(spec) if full is None else full) else {k: arr[k] for k in COMPACT_KEYS if k in arr}
+
+
 _debug_day_end = None          # test hook: called with the day-buffer lengths after each day (I-056 memory test)
 _tick_wall = None              # timing checkpoint only (run_timing.py): a list that receives the wall time of every tick
 #                                (perf_counter); refused outside timing-only runs: no per-tick timer in production
@@ -423,9 +442,7 @@ def run(spec: RunSpec, run_dir: pathlib.Path | None = None, *, return_trace: boo
             if buf is not None:
                 if run_dir is not None and not timing_only:
                     run_dir.mkdir(parents=True, exist_ok=True)
-                    np.savez_compressed(run_dir / f"trace_day_{day:03d}.npz",
-                                        **{k: np.array(v) if k != "d4" else np.array(v, float).reshape(-1, 4)
-                                           for k, v in buf.items()})
+                    np.savez_compressed(run_dir / f"trace_day_{day:03d}.npz", **day_arrays(spec, buf, P.rho))
                 if full is not None:
                     for k_, v_ in buf.items():
                         full.setdefault(k_, []).extend(v_)

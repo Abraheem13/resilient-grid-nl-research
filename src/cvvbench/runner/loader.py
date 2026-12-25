@@ -65,7 +65,7 @@ def read_run(root, spec, *, need_trace: bool = True):
             for k in z.files:
                 tr.setdefault(k, []).append(z[k])
     tr = {k: np.concatenate(v) if k != "d4" else np.vstack(v) for k, v in tr.items()}
-    if len(tr["q"]) != spec.days * schedules.DAY:
+    if len(tr["cost"] if "cost" in tr else tr["q"]) != spec.days * schedules.DAY:
         return "incomplete", man, None
     return "OK", man, tr
 
@@ -100,14 +100,27 @@ def _num(x):
     return x
 
 
-TRACE_USED = ("v_true", "q", "vm_flag", "v_int", "box_change", "d4")    # the loader keeps nothing else of a trace
+TRACE_USED = ("cost", "v_true", "q", "vm_flag", "v_int", "box_change", "d4")   # the loader keeps nothing else
+
+
+def trace_cost(tr: dict, man: dict, feeder: str) -> np.ndarray:
+    """c(t) of a run: the stored per-tick 'cost' (run_one.day_arrays, O-19d compact trace), else computed from
+    v_true and q by the same function. A full trace has both, and they must agree bitwise."""
+    if "cost" not in tr:
+        return M.cost_from_trace(tr, float(man["ofo"]["rho"]), M.v_ref_for(feeder))
+    c = np.asarray(tr["cost"], dtype=float)
+    if "v_true" in tr and "q" in tr:
+        ref = M.cost_from_trace(tr, float(man["ofo"]["rho"]), M.v_ref_for(feeder))
+        if ref.shape != c.shape or ref.tobytes() != c.tobytes():
+            raise ValueError("stored per-tick cost differs from cost_from_trace(v_true, q): trace is inconsistent")
+    return c
 
 
 def _cost_of(root, spec, man):
     st, _, tr = read_run(root, spec)
     if st != "OK":
         raise IncompleteRunsError(f"{spec.arm}: {st} while reading its trace")
-    return M.cost_from_trace(tr, float(man["ofo"]["rho"]), M.v_ref_for(spec.feeder)), {k: tr[k] for k in TRACE_USED if k in tr}
+    return trace_cost(tr, man, spec.feeder), {k: tr[k] for k in TRACE_USED if k in tr}
 
 
 def load_tables(root, rows: list, specs: list, *, frozen_code: str | None = None, require_complete: bool = True,
@@ -145,7 +158,7 @@ def load_tables(root, rows: list, specs: list, *, frozen_code: str | None = None
         ref_of[rid] = g
         todo.setdefault((g.get("U1"), g.get("B_nc")), []).append(rid)
     runs, wins, days = [], [], []
-    d4 = {}                                                         # (feeder, cell, arm_id) -> D4 accumulators
+    d4 = {}                                                   # (role, feeder, cell, arm_id) -> D4 accumulators
     for (u1, bnc), rids in todo.items():                            # pass 2: one reference pair at a time
         ok_refs = u1 is not None and bnc is not None and all(state[x]["status"] == "OK" for x in (u1, bnc))
         if ok_refs:
@@ -165,7 +178,7 @@ def load_tables(root, rows: list, specs: list, *, frozen_code: str | None = None
                     runs.append(dict(base, metric_cell=mc, endpoint=M.ENDPOINTS[mc][0]))
                 continue
             c, tr = _cost_of(root, s, man)
-            _d4_add(d4, (r["feeder"], r["cell"], arm_id(r)), tr.get("d4"))
+            _d4_add(d4, (r.get("cell_role"), r["feeder"], r["cell"], arm_id(r)), tr.get("d4"))
             sched = schedule_of(s)
             en = (man.get("energised_buses") or {})
             for mc in METRIC_CELLS[r["cell"]]:
@@ -186,7 +199,8 @@ def load_tables(root, rows: list, specs: list, *, frozen_code: str | None = None
     if require_complete and comp["n_not_ok"]:
         raise IncompleteRunsError(f"{comp['n_not_ok']} of {comp['n_expected']} runs are not OK: {comp['by_status']}")
     return dict(version=TABLES_VERSION, runs=runs, windows=wins, days=days, completeness=comp,
-                d4={k: _d4_summary(v) for k, v in d4.items()})
+                d4=_d4_merge(d4),
+                d4_role={k: _d4_summary(v) for k, v in d4.items()})
 
 
 VARIANT_SUFFIX = {"L30": "_30min", "Linf": "_inf", "1547": "_1547"}   # = protocol.analysis.VARIANT_ARM (A1 roster
@@ -195,6 +209,23 @@ VARIANT_SUFFIX = {"L30": "_30min", "Linf": "_inf", "1547": "_1547"}   # = protoc
 
 def arm_id(row: dict) -> str:
     return str(row["arm"]) + VARIANT_SUFFIX.get(str(row.get("variant") or ""), "")
+
+
+D4_OWN_ROLES = ("safety_pair", "secondary_2", "secondary_3")   # same (feeder, cell, arm id) as core runs: kept apart
+
+
+def _d4_merge(acc: dict) -> dict:
+    """tables['d4'] (arms.csv): (feeder, cell, arm id) -> D4 of the runs of every role except D4_OWN_ROLES (the
+    safety pair's unprojected B2 / N3 collided with the core here, A5 §16.5); per role in tables['d4_role']."""
+    out = {}
+    for (role, *key), a in acc.items():
+        if role in D4_OWN_ROLES:
+            continue
+        m = out.setdefault(tuple(key), dict(n=0, n_active=0, n_act_rows=0, sum_dout=0.0, max_dout=0.0))
+        for k in ("n", "n_active", "n_act_rows", "sum_dout"):
+            m[k] += a[k]
+        m["max_dout"] = max(m["max_dout"], a["max_dout"])
+    return {k: _d4_summary(v) for k, v in out.items()}
 
 
 def _d4_add(acc, key, d4):
