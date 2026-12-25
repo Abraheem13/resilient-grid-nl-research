@@ -388,34 +388,69 @@ def test_failure_rule_slots_in_abstract_and_droop_clause():
 
 
 # ---------------------------------------------------------- audits from the audit's result file (N-1)
-def test_audit_c_from_audit_runs_and_never_passed_without_them(tmp_path):
+def test_audit_parts_b_c_d_computed_and_only_a_from_the_file(tmp_path):
+    """Item 9: (a) from the audit file (cvvbench.audits/2), (b) from arms.csv S/U, (c) from the audit runs, (d) from
+    the evaluation data. Never 'passed' unless every part was done (A8 §18.1; prompt 2026-12-25 A5)."""
     import json
-    delta = {("33-ii", "N3"): -0.3}
+    delta = {("33-ii", "N3"): -0.15}                     # beats every C- arm (point (iii)); N3 above U1: (d) holds
     data = SR.make(CFG, delta=delta, rng=np.random.default_rng(5))
     acfg = dict(CFG, seeds=[10000 + i for i in range(5)])                     # branch `audit`, ids 0-4
     same = SR.make(acfg, delta=delta, rng=np.random.default_rng(55))           # the gain reproduces
     gone = SR.make(acfg, rng=np.random.default_rng(56))                        # it does not
-    a = dict(a_no_label_leak=True, b_budget_flags_reported=True, d_not_below_u1_beyond_ci=True)
-    p = tmp_path / "audits.json"; p.write_text(json.dumps(dict(format=A.AUDIT_FORMAT, audits={"33-ii": a})))
-    _, out = run(data, audits=p, audit_data=same)
+    bud = SR.budget(CFG, over={("33-ii", "B10"): (1.0, 0.9), ("33-ii", "B9"): (1.2, 1.0)})
+    p = tmp_path / "audits.json"
+    p.write_text(json.dumps(dict(format=A.AUDIT_FORMAT, audits={"33-ii": dict(a_no_label_leak=True)})))
+    _, out = run(data, audits=p, audit_data=same, arm_budget=bud)
+    det, c = out["audit_detail"]["33-ii"], f2(out)[("33-ii", "tost")]
+    assert out["audits"]["33-ii"] == "passed" and det["reproduces"] and det["c_audit_estimate"] < -0.1
+    fl = det["b_budget_flags"]                                                  # (b): flags, never exclusion
+    assert fl["B10"]["U"] == "L" and fl["B10"]["S"] == "ok" and fl["B9"]["S"] == "H" and fl["B1"] == {"text": "no estimator"}
+    assert fl["B6"] == dict(S="ok", U="ok", S_ratio=1.0, U_ratio=1.0) and list(fl) == CFG["comparator_set"]["33-ii"]
+    assert any(f.startswith("budget flags vs N3 (S/U, +-5 %): B0 ok/ok, B1 no estimator") and "B10 ok/L" in f
+               for f in c.flags)
+    assert set(det["d_u1"]) == {n for n, _ in CFG["procedures"]["33-ii"]}
+    assert all(v["ok"] and v["n3_minus_u1"] > 0 < v["u1_half_width"] for v in det["d_u1"].values())
+    assert "exploratory, audited)" in out["abstract"]["cost_clause"]
+    # (d) fails: N3 about 0.1 below U1, U1's 95 % half-width (B_nc - U1) about 0.03
+    deep = {("33-ii", "N3"): -0.3}
+    _, out = run(SR.make(CFG, delta=deep, rng=np.random.default_rng(5)), audits=p, arm_budget=bud,
+                 audit_data=SR.make(acfg, delta=deep, rng=np.random.default_rng(55)))
     det = out["audit_detail"]["33-ii"]
-    assert out["audits"]["33-ii"] == "passed" and det["reproduces"] and det["c_audit_estimate"] < -0.2
-    assert "exploratory, audited" in out["abstract"]["cost_clause"]
-    _, out = run(data, audits=p, audit_data=gone)
-    assert out["audits"]["33-ii"] == "failed" and "1 audit-failed" in out["abstract"]["cost_clause"]
-    for kw, why in ((dict(audits=p), "no audit runs"), (dict(audit_data=same), "not in the audit file")):
-        _, out = run(data, **kw)                                               # never 'passed' without both
+    assert out["audits"]["33-ii"] == "failed" and det["verdict"] == "defect: (d) not below U1 by more than U1's CI half-width"
+    assert all(v["ok"] == (v["n3_minus_u1"] >= -v["u1_half_width"]) and not v["ok"] for v in det["d_u1"].values())
+    assert "exploratory; 1 audit-failed)" in out["abstract"]["cost_clause"]
+    # (c) fails; (b) not reportable (a C- arm without S/U); (a) fails
+    _, out = run(data, audits=p, audit_data=gone, arm_budget=bud)
+    assert out["audits"]["33-ii"] == "failed" and out["audit_detail"]["33-ii"]["verdict"].startswith("defect: (c)")
+    _, out = run(data, audits=p, audit_data=same, arm_budget=SR.budget(CFG, missing={("33-ii", "B6")}))
+    det = out["audit_detail"]["33-ii"]
+    assert out["audits"]["33-ii"] == "failed" and det["verdict"] == "defect: (b) budget flags reported"
+    assert "['B6']" in det["b_note"]
+    p.write_text(json.dumps(dict(format=A.AUDIT_FORMAT, audits={"33-ii": dict(a_no_label_leak=False)})))
+    _, out = run(data, audits=p, audit_data=same, arm_budget=bud)
+    assert out["audit_detail"]["33-ii"]["verdict"] == "defect: (a) test_no_label_leak"
+    # never 'passed' without every part: each missing part is named
+    p.write_text(json.dumps(dict(format=A.AUDIT_FORMAT, audits={"33-ii": dict(a_no_label_leak=True)})))
+    for kw, why in ((dict(audits=p, arm_budget=bud), "no audit runs"),
+                    (dict(audit_data=same, arm_budget=bud), "part (a) not in the audit file"),
+                    (dict(audits=p, audit_data=same), "part (b): no arms table")):
+        _, out = run(data, **kw)
         c = f2(out)[("33-ii", "tost")]
-        assert out["audits"]["33-ii"] == "not run" and any(why in f for f in c.flags)
+        assert out["audits"]["33-ii"] == "not run" and any(why in f for f in c.flags), why
         assert "exploratory, not audited)" in out["abstract"]["cost_clause"]      # FR §9.6 item 2
-    p.write_text(json.dumps(dict(format=A.AUDIT_FORMAT, audits={"33-ii": dict(a, c_audit_estimate=-9.0)})))
-    _, out = run(data, audits=p, audit_data=gone)
-    assert out["audits"]["33-ii"] == "failed" and any("ignored" in f for f in f2(out)[("33-ii", "tost")].flags)
+    # the file holds part (a) only: format /1, a computed part, another key or a non-bool are refused
+    for doc, m in ((dict(format="cvvbench.audits/1", audits={}), "format"),
+                   (dict(format=A.AUDIT_FORMAT, audits={"33-ii": dict(a_no_label_leak=True, b_budget_flags_reported=True)}), "computed"),
+                   (dict(format=A.AUDIT_FORMAT, audits={"33-ii": dict(a_no_label_leak=True, d_not_below_u1_beyond_ci=True)}), "computed"),
+                   (dict(format=A.AUDIT_FORMAT, audits={"33-ii": dict(a_no_label_leak=True, c_audit_estimate=-9.0)}), "computed"),
+                   (dict(format=A.AUDIT_FORMAT, audits={"33-ii": dict(a_no_label_leak="yes")}), "exactly"),
+                   (dict(format=A.AUDIT_FORMAT, audits={"33-ii": dict(a_no_label_leak=True, note="x")}), "exactly"),
+                   (dict(format=A.AUDIT_FORMAT, audits={"33-x": dict(a_no_label_leak=True)}), "metric cell")):
+        p.write_text(json.dumps(doc))
+        with pytest.raises(ValueError, match=m):
+            run(data, audits=p)
     with pytest.raises(A.FrozenInputError):
         run(data, audits={"33-ii": "passed"})                                  # a status is never an input
-    p.write_text(json.dumps(dict(format="x", audits={})))
-    with pytest.raises(ValueError, match="format"):
-        run(data, audits=p)
 
 
 def test_arm_status_argument_marks_arms_infeasible_on_every_cell_of_the_feeder():

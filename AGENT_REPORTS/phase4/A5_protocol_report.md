@@ -811,3 +811,64 @@ How to read the table:
   - The asserts in `tests/test_protocol_analysis.py` now expect the exact comma form.
 - **14-c. Closed** (FR §9.6 item 3). With n_m = 0 the text "Violation-minutes: not tested (no feasible configuration)." stays as written. The cost clause reads "infeasible in all 6". As the first clause, it carries the unit, like every first clause: "our nested-learning estimator was infeasible in all 6 comparisons." This is covered by `test_n3_infeasible_everywhere_reads_not_tested_and_all_6`.
 - **14-d.** `matrix._drop_infeasible` keeps B1-1547 rows when B1 itself is infeasible. That is A8's rule. If B1 has no feasible configuration, a B1-1547 winner can still exist, so I leave it as is.
+
+## 15. Audit parts (b) and (d) computed in Analysis; the file keeps part (a) only (prompt `2026-12-25_launcher_run_ids.md`, A5; A8_wave2_report §18.1)
+
+### 15.1 What changed (`src/cvvbench/protocol/analysis.py`, `outcomes.py`)
+- **Audit file format `cvvbench.audits/2`** (`read_audits`). It has the form `{"format": "cvvbench.audits/2", "audits": {metric cell: {"a_no_label_leak": bool}}}`, and part (a) is the only key.
+  - The following are refused with a `ValueError`:
+    - format /1;
+    - any computed part (`b_budget_flags_reported`, `c_audit_estimate`, `d_not_below_u1_beyond_ci`): "computed by the analysis, never typed in";
+    - any other key;
+    - a non-bool;
+    - a non-metric cell.
+  - A dict passed as `audits` is still refused (`FrozenInputError`).
+  - A cell absent from the file reads "not run", with the flag "part (a) not in the audit file".
+- **Part (b), `Analysis.audit_budget(mc)`.** It gives the budget flag of every arm of the cell's comparator set (C⁻, or F⁻ when escalated) against N3.
+  - Counts: S (`memory_S`) and U (`writes_U`) from arms.csv.
+  - Rule: `outcomes.budget_flag`. "ok" within ±5 % of N3, otherwise "L" or "H". This is A6's rule in `protocol.budget.table` and prereg §A6 items 7–8.
+  - The flags are printed beside the F2 row ("budget flags vs N3 (S/U, +-5 %): B0 ok/ok, B1 no estimator, …") and are stored in `audit_detail[mc]["b_budget_flags"]` with their ratios. A flag never excludes an arm (§A6 item 8).
+  - B1 and B_nc with empty values read "no estimator". An NF arm reads "no feasible configuration".
+- **Part (d), `Analysis.audit_u1(mc, c)`.** It uses the evaluation data and checks every procedure of the cell: N3 − U1 (the contrast's `vs_u1` estimate) ≥ −h, where h = U1's 95 % CI half-width.
+  - The result goes to `audit_detail[mc]["d_u1"]`, as `{procedure: n3_minus_u1, u1_half_width, ok}`.
+  - How h is obtained is issue 15-a.
+- **Status (`_audit_status`).**
+  - The status is "passed" only if (a), (b), (c) and (d) were all done and all passed.
+  - A part that could not be done gives "not run", with a flag that names it:
+    - no audit runs;
+    - (a) not in the file;
+    - no arms table;
+    - B_nc or U1 runs missing or void.
+  - A part that fails gives "failed", with the criterion named (`outcomes.audit`).
+
+### 15.2 Order to agree with A8 (`scripts/analyse.py`; I did not edit it)
+- **New argument:** `Analysis(..., arm_budget=loader.extras_from_arms(rows))`. Only `memory_S` and `writes_U` are read. Without it, part (b) is "not run".
+- **Order change:** today arms.csv is built after the analysis (step 5). It needs only T, timing, the tuning records and the offline CPU-h, so `loader.arms_table` → `write_arms` → `read_arms` can move before the first `Analysis(...)`. The same `arm_budget` then goes to both analysis passes (core, and core + audit rows), and `s_all_full` takes `extras_from_arms(ra)` as before.
+- **A8 to confirm:**
+  - the order;
+  - that arms.csv covers the audited metric cells: its rows are per run cell, and `extras_from_arms` expands them to metric cells;
+  - the folder `audits/audits.json` (A8 item 7). My code takes a path, so nothing changes on my side.
+
+### 15.3 Tests [SYNTHETIC]
+- `tests/test_protocol_analysis.py::test_audit_parts_b_c_d_computed_and_only_a_from_the_file`. It replaces `test_audit_c_from_audit_runs_and_never_passed_without_them`.
+  - All four parts pass, which gives "exploratory, audited". In that run:
+    - the B10 U flag is L and the B9 S flag is H, both reported and neither excluding;
+    - B1 reads "no estimator";
+    - the flag text is printed;
+    - (d) has one entry per procedure.
+  - Each part failing alone gives exactly its defect:
+    - (a) False;
+    - (b) B6 without S/U;
+    - (c) gain gone;
+    - (d) N3 0.1 below U1 with h ≈ 0.03, which also gives "1 audit-failed".
+  - Each missing part gives "not run", with the part named, and "exploratory, not audited".
+  - The file refusals: /1, b, c, d, another key, non-bool, non-cell.
+- `tests/test_protocol_outcomes.py::test_budget_flag_band_matches_a6_rule`.
+- `tests/synth_runs.py::budget(cfg, over, missing)` gives synthetic S and U in the `extras_from_arms` form.
+- Results: outcomes/stats/metrics/tables/g2 97 passed; analysis 26 passed. They were run first on a scratch copy of the tree, which matches the working tree byte for byte, and then rerun (§15.5).
+
+### 15.4 Issues (not settled by FR)
+- **15-a. "U1's 95 % CI half-width" (item 9 (d)).** U1's own cost is not in the tables, because x and num are excess over U1, so U1's x is 0. I use the 95 % CI of (B_nc − U1) on the cell's primary endpoint. U1's cost in % J_nc is 100 − (B_nc − U1) per window, or per day in whole-run cells, so the two have the same half-width. I compare the point estimate of N3 − U1 with −h under every procedure. FR to confirm both readings: the interval used, and point estimate under every procedure rather than the CI limit.
+- **15-b. (b) with a missing value.** If the arms table is absent, part (b) is "not run". If the table is present but a C⁻ arm with an estimator has empty S or U, I treat (b) as failed ("flags not reportable"), with the arm named. FR to confirm that this gives "failed" and not "not run".
+- **15-c. Which arms are flagged.** I flag the cell's whole comparator set (C⁻, or F⁻ when escalated), not only the selected comparator, because trigger (iii) is a claim against all of C⁻. FR to confirm.
+- **15-d. Float exactly at ±5 %.** At exactly ±5 % the float comparison can go either way: 95/100 − 1 is −0.05000000000000004, which reads L. I use A6's rule unchanged, so `budget.table` and the audit agree. A6 to decide whether a tolerance is wanted.

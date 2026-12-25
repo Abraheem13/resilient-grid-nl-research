@@ -685,3 +685,12 @@ def test_n3_infeasible_everywhere_reads_not_tested_and_all_6():
     assert (r["e"], r["n_m"], r["d"]) == (6, 0, 0)
     assert r["cost_clause"] == "our nested-learning estimator was infeasible in all 6 comparisons."   # first clause carries the unit
     assert r["vm_clause"] == "Violation-minutes: not tested (no feasible configuration)."
+
+
+def test_budget_flag_band_matches_a6_rule():
+    """Item 9 (b): +-5 % of N3 is 'ok', below 'L', above 'H' (prereg §A6 items 7-8; protocol.budget.table)."""
+    assert [O.budget_flag(v, 100.0) for v in (95.01, 104.99, 94.9, 105.1, 100.0)] == ["ok", "ok", "L", "H", "ok"]
+    with pytest.raises(ValueError):
+        O.budget_flag(1.0, 0.0)
+    with pytest.raises(ValueError):
+        O.budget_flag(float("nan"), 1.0)

@@ -141,3 +141,18 @@ def tie(data: A.Data, mc: str, arm: str, like: str, cost_only: bool = False) -> 
                 for col in (("x", "num") if cost_only else ("x", "num", "VM", "VI", "T_eps", "J_ss")):
                     if col in y:
                         x[col] = y[col]
+
+
+def budget(cfg, over=None, missing=()) -> dict:
+    """Synthetic arms.csv S and U in the loader.extras_from_arms form, for audit part (b): every arm of every metric
+    cell at N3's size (flag 'ok'); B1 and B_nc empty (no estimator). over: {(mc, arm): (S ratio, U ratio) to N3};
+    missing: {(mc, arm)} left empty."""
+    out = {"memory_S": {}, "writes_U": {}}
+    for mc, arms in arms_of(cfg).items():
+        for a in sorted(set(arms) | set(cfg["comparator_set"]["escalated_cell"])):
+            if a in ("B1", "B_nc") or (mc, a) in missing:
+                continue
+            rs, ru = (over or {}).get((mc, a), (1.0, 1.0))
+            out["memory_S"].setdefault(mc, {})[a] = 1000.0 * rs
+            out["writes_U"].setdefault(mc, {})[a] = 50.0 * ru
+    return out

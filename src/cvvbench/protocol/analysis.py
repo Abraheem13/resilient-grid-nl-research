@@ -233,25 +233,33 @@ class Data:
         return dict(failed=failed, k=len(failed), whole_draw=lost, cert_breach=cert)
 
 
-AUDIT_FORMAT = "cvvbench.audits/1"
-AUDIT_KEYS = ("a_no_label_leak", "b_budget_flags_reported", "d_not_below_u1_beyond_ci")   # (c): from the audit runs
+AUDIT_FORMAT = "cvvbench.audits/2"       # A8_wave2_report §18.1: part (a) only
+AUDIT_KEYS = ("a_no_label_leak",)        # (b), (c), (d) are computed here, never typed in
+AUDIT_COMPUTED = ("b_budget_flags_reported", "c_audit_estimate", "d_not_below_u1_beyond_ci")
 AUDIT_NOT_RUN = "not run"
+BUDGET_COLS = ("memory_S", "writes_U")   # arms.csv (docs/RUN_TABLES.md Table 4): S and U of protocol.budget
+NO_ESTIMATOR = ("B_nc", "B1")            # runner.loader.NO_ESTIMATOR: S and U may be empty by design
 
 
 def read_audits(path) -> dict:
-    """The audit's result file: JSON {"format": "cvvbench.audits/1", "audits": {metric cell: {a_no_label_leak,
-    b_budget_flags_reported, d_not_below_u1_beyond_ci}}} (item 9 (a), (b), (d)). Part (c) is never read from the
-    file: the driver computes it from the audit runs (`audit_data`, matrix.audit_rows); a 'c_audit_estimate' key is
-    ignored and flagged. A cell absent from the file reads 'not run'."""
+    """The audit's result file: JSON {"format": "cvvbench.audits/2", "audits": {metric cell: {a_no_label_leak:
+    bool}}} (item 9 (a), test_no_label_leak on the frozen tree: the one part code cannot compute). Parts (b), (c),
+    (d) are computed by the analysis (`audit_budget`, `audit_estimate`, `audit_u1`); a file that carries any of them,
+    or any other key, or format /1, is refused. A cell absent from the file reads 'not run'."""
     import json
     import pathlib
     doc = json.loads(pathlib.Path(path).read_text())
     if doc.get("format") != AUDIT_FORMAT:
-        raise ValueError(f"{path}: audit file format {doc.get('format')!r}, expected {AUDIT_FORMAT}")
+        raise ValueError(f"{path}: audit file format {doc.get('format')!r}, expected {AUDIT_FORMAT} (part (a) only)")
     for mc, a in doc["audits"].items():
-        miss = [k for k in AUDIT_KEYS if k not in a]
-        if miss or mc not in MATRIX_CELL:
-            raise ValueError(f"{path}: audit of {mc} lacks {miss} or is not a metric cell")
+        if mc not in MATRIX_CELL or not isinstance(a, dict):
+            raise ValueError(f"{path}: {mc} is not a metric cell")
+        typed = [k for k in a if k in AUDIT_COMPUTED]
+        other = [k for k in a if k not in AUDIT_KEYS and k not in AUDIT_COMPUTED]
+        if typed:
+            raise ValueError(f"{path}: audit of {mc}: {typed} are computed by the analysis, never typed in")
+        if other or "a_no_label_leak" not in a or not isinstance(a["a_no_label_leak"], bool):
+            raise ValueError(f"{path}: audit of {mc} must be exactly {{a_no_label_leak: bool}}, got {sorted(a)}")
     return doc["audits"]
 
 
@@ -268,7 +276,7 @@ class Analysis:
     def __init__(self, data: Data, cfg: dict, tuning: dict, ceilings: dict | None = None, *,
                  other_weightings: dict | None = None, entropy: int | None = None, B: int | None = None,
                  audits=None, b1_1547_status: dict | None = None, g2_file=None, arm_status: dict | None = None,
-                 audit_data: "Data | None" = None):
+                 audit_data: "Data | None" = None, arm_budget: dict | None = None):
         """tuning: {matrix cell: {arm: dict(J=<score on the cell's tuning windows>, excess=<per-window-mean excess
         over U1 on the tuning draws, % J_nc>)}}.
         Inputs bound by the freeze (A10 recheck N-1). After the freeze (manifest.frozen()):
@@ -276,6 +284,8 @@ class Analysis:
             here must equal the file, else FrozenInputError; g2_file must be the default path;
           entropy: None or statistics.analysis_entropy (stats.frozen_entropy); B: None or thresholds.yaml B;
           audits: the audit's result file (path, `read_audits`) or None; a dict is refused;
+          arm_budget: {"memory_S": {metric cell: {arm: S}}, "writes_U": {...}} = loader.extras_from_arms(arms.csv
+            rows), for audit part (b); other keys are ignored; None: part (b) not run;
           escalated cells: never an argument; they follow from the point-form rule on the core data (`escalation`).
         Before the freeze (synthetic work) ceilings / audits may be passed as dicts; None reads the file."""
         self.d, self.cfg, self.tuning = data, cfg, tuning
@@ -284,6 +294,8 @@ class Analysis:
             if f not in FEEDER_CELLS:
                 raise ValueError(f"arm_status: unknown feeder {f}")
         self.audit_data = audit_data                                             # audit runs (matrix.audit_rows)
+        self.arm_budget = None if arm_budget is None else {k: {m: dict(v) for m, v in (arm_budget.get(k) or {}).items()}
+                                                            for k in BUDGET_COLS}      # arms.csv S, U (part (b))
         self.frozen = manifest.frozen()
         self.inputs = {}
         self._bind(ceilings, other_weightings, entropy, B, audits, g2_file)
@@ -745,10 +757,60 @@ class Analysis:
                 vals.append(float(np.mean([w["x"] for w in wa]) - np.mean([w["x"] for w in wb])))
         return float(np.mean(vals)), f"{len(ok)} of {len(keys)} audit pairs evaluable"
 
+    def audit_budget(self, mc: str):
+        """Item 9 (b), 'the budget flags (L/H) are reported': the flag of every arm of the cell's comparator set
+        (C- or F-) against N3 on S (memory_S) and U (writes_U) of arms.csv, +-5 % (`outcomes.budget_flag`, prereg
+        §A6 items 7-8). Returns (ok, flags, text). ok None: no arms table (part (b) not run). ok False: a value a
+        flag needs is empty, so the flags cannot be reported. An arm with no feasible configuration has no flag;
+        B1 / B_nc with empty values read 'no estimator'."""
+        if self.arm_budget is None:
+            return None, {}, "part (b): no arms table (memory_S, writes_U)"
+        col = {k: self.arm_budget[k].get(mc, {}) for k in BUDGET_COLS}
+        ref = [col[k].get("N3") for k in BUDGET_COLS]
+        if any(v is None or not np.isfinite(v) or v <= 0 for v in ref):
+            return False, {}, "part (b): N3 has no memory_S / writes_U, flags not reportable"
+        bad = self.infeasible(MATRIX_CELL[mc]); flags, miss = {}, []
+        for a in self.cset(MATRIX_CELL[mc]):
+            v = [col[k].get(a) for k in BUDGET_COLS]
+            if a in bad:
+                flags[a] = dict(text=O.NO_FEASIBLE)
+            elif any(x is None or not np.isfinite(x) for x in v):
+                if a in NO_ESTIMATOR:
+                    flags[a] = dict(text="no estimator")
+                else:
+                    miss.append(a)
+            else:
+                flags[a] = dict(S=O.budget_flag(v[0], ref[0]), U=O.budget_flag(v[1], ref[1]),
+                                S_ratio=float(v[0] / ref[0]), U_ratio=float(v[1] / ref[1]))
+        if miss:
+            return False, flags, f"part (b): no memory_S / writes_U for {miss}, flags not reportable"
+        txt = ", ".join(f"{a} {f['S']}/{f['U']}" if "S" in f else f"{a} {f['text']}" for a, f in flags.items())
+        return True, flags, f"budget flags vs N3 (S/U, +-5 %): {txt}"
+
+    def audit_u1(self, mc: str, c: "O.Contrast"):
+        """Item 9 (d): N3's cost is not below U1's cost by more than U1's 95 % CI half-width, on the evaluation data,
+        under every procedure of the cell. N3 - U1 = the contrast's vs_u1 estimate. U1's cost interval: the interval
+        of (B_nc - U1) on the cell's primary endpoint, because U1's cost in % J_nc is 100 - (B_nc - U1) per window
+        (per day in whole-run cells), so both have the same half-width (issue 15-a). Returns (ok, detail, text); ok
+        None when either interval is undefined (failed runs) or B_nc has no runs."""
+        if not self.d.runs.get((mc, "B_nc")) or not self.d.runs.get((mc, "U1")):
+            return None, {}, "part (d): no B_nc or U1 runs"
+        h = self.intervals(mc, "B_nc", "U1", "cost")
+        if any(S.is_void(iv) for iv in h) or any(S.is_void(iv) for iv in c.vs_u1):
+            return None, {}, "part (d): U1's interval or N3 - U1 undefined (run failures)"
+        det = {}
+        for n3, u, (name, _) in zip(c.vs_u1, h, self.cfg["procedures"][mc]):
+            hw = 0.5 * (u.ci95[1] - u.ci95[0])
+            det[name] = dict(n3_minus_u1=float(n3.estimate), u1_half_width=float(hw), ok=bool(n3.estimate >= -hw))
+        ok = all(v["ok"] for v in det.values())
+        txt = "; ".join(f"{n}: N3 - U1 {v['n3_minus_u1']:.3f}, U1 half-width {v['u1_half_width']:.3f}"
+                        for n, v in det.items())
+        return ok, det, f"part (d) {'met' if ok else 'not met'} ({txt})"
+
     def _audit_status(self, f2) -> dict:
         """{metric cell: 'passed' | 'failed' | 'not run'} for every F2 row whose audit runs (point or CI trigger).
-        (c) from the audit runs; (a), (b), (d) from the audit file. Without audit runs, or without the file's entry,
-        the audit reads 'not run' with a flag, never 'passed'."""
+        (a) from the audit file (format /2); (b) from arms.csv (`arm_budget`); (c) from the audit runs; (d) from the
+        evaluation data. Any part that cannot be done gives 'not run' with a flag naming it, never 'passed'."""
         st = {}
         self.audit_detail = {}
         for c, _ in f2:
@@ -756,19 +818,20 @@ class Analysis:
                 continue
             est, note = self.audit_estimate(c.cell, c.vs)
             a = (self.audit_file or {}).get(c.cell)
-            det = dict(original=float(c.cost[0].estimate), c_audit_estimate=est, note=note)
-            if a is not None and a.get("c_audit_estimate") is not None:
-                c.flags.append("audit file's c_audit_estimate ignored: (c) is computed from the audit runs")
-            if est is None:
+            b_ok, b_flags, b_txt = self.audit_budget(c.cell)
+            d_ok, d_det, d_txt = self.audit_u1(c.cell, c)
+            det = dict(original=float(c.cost[0].estimate), c_audit_estimate=est, note=note,
+                       b_budget_flags=b_flags, b_note=b_txt, d_u1=d_det, d_note=d_txt)
+            if b_flags:
+                c.flags.append(b_txt)                     # (b): the flags are printed beside the row
+            why = ([note] if est is None else []) + (["part (a) not in the audit file"] if a is None else []) + \
+                  ([b_txt] if b_ok is None else []) + ([d_txt] if d_ok is None else [])
+            if why:
                 st[c.cell] = AUDIT_NOT_RUN
-                c.flags.append(f"item 9 audit required, not run: {note}")
-            elif a is None:
-                st[c.cell] = AUDIT_NOT_RUN
-                c.flags.append("item 9 audit required, not run: parts (a), (b), (d) not in the audit file")
+                c.flags.append("item 9 audit required, not run: " + "; ".join(why))
             else:
                 rep = O.reproduces(c.cost[0].estimate, est)
-                v = O.audit(bool(a["a_no_label_leak"]), bool(a["b_budget_flags_reported"]), rep,
-                            bool(a["d_not_below_u1_beyond_ci"]))
+                v = O.audit(bool(a["a_no_label_leak"]), bool(b_ok), rep, bool(d_ok))
                 st[c.cell] = "passed" if v == "exploratory" else "failed"
                 det.update(reproduces=bool(rep), verdict=v)
                 if v != "exploratory":

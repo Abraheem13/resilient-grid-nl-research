@@ -797,6 +797,17 @@ def audit(no_label_leak: bool, budget_flags_reported: bool, reproduces_on_audit_
     return "exploratory" if not bad else "defect: " + "; ".join(bad)
 
 
+BUDGET_BAND = 0.05        # +-5 % of N3 (prereg §A6 items 7-8; the rule of protocol.budget.table, A6)
+
+
+def budget_flag(value: float, n3: float, band: float = BUDGET_BAND) -> str:
+    """Item 9 (b): an arm's budget flag against N3 on one count (S or U): 'ok' within +-band, else 'L' (lighter) or
+    'H' (heavier). Same rule as protocol.budget.table (A6). Flags never exclude an arm (prereg §A6 item 8)."""
+    if not (np.isfinite(value) and np.isfinite(n3)) or n3 <= 0:
+        raise ValueError(f"budget flag: N3 {n3}, arm {value}")
+    return "ok" if abs(value / n3 - 1) <= band else ("L" if value < n3 else "H")
+
+
 def reproduces(original: float, audit_estimate: float) -> bool:
     """Item 9 (c): same sign and at least half the size."""
     return np.sign(original) == np.sign(audit_estimate) and abs(audit_estimate) >= 0.5 * abs(original)
