@@ -62,6 +62,7 @@ cmd_check() {
   say "golden hashes and core tests"
   uv run --frozen pytest -q -p no:cacheprovider -m "not slow" tests/test_golden.py tests/test_env.py tests/test_data.py \
     tests/test_ac_solver.py tests/test_projection.py tests/test_runner.py tests/test_equal_start.py \
+    tests/test_osc_runner.py tests/test_probe.py \
     || stop "a test failed; start no run and send this output"
   say "CHECK PASSED. Next: bash scripts/workstation.sh timing"
 }
@@ -102,7 +103,17 @@ cmd_run() {
   fi
 }
 cmd_status()  { need_setup; [ -f prereg/run_matrix.yaml ] || stop "the plan is not frozen yet; there are no production runs"; py scripts/launch.py "$RESULTS" --status; }
-cmd_analyse() { need_setup; py scripts/analyse.py "$RESULTS" --out "$HOME_DIR/analysis-$(date +%Y%m%d-%H%M)"; }
+cmd_analyse() {
+  need_setup
+  # analyse.py takes the wall time per tick from <results>/timing/timing.json
+  if [ -d "$RESULTS" ] && [ -f "$TIMING/timing.json" ]; then mkdir -p "$RESULTS/timing"; cp "$TIMING/timing.json" "$RESULTS/timing/"; fi
+  local name z d
+  name="analysis-$(date +%Y%m%d-%H%M)"; z="$HOME_DIR/$name.tar.gz"
+  py scripts/analyse.py "$RESULTS" --out "$HOME_DIR/$name" || stop "the analysis stopped; send the output above"
+  tar -C "$HOME_DIR" -czf "$z" "$name"
+  for d in $(downloads); do cp "$z" "$d/" 2>/dev/null && z="$d/$name.tar.gz"; done
+  say "ANALYSIS COMPLETE. Send this file back: $z"
+}
 
 case "${1:-}" in
   setup|check|timing|run|status|analyse) "cmd_$1" ;;
