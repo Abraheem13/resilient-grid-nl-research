@@ -556,7 +556,7 @@ Both wordings are prepared now. **Default, used unless a public time stamp exist
 ### 9.9 S-T score and S3 probe cost (descriptive outputs only; ruled 2026-12-25 16:43 UTC)
 1. **S-T score: confirmed** (A8_wave2_report.md §20.3, O-20a).
    - The 90-day S-T episode has one draw. It is scored by that draw's J_tune term, (1/3)(m_ii + m_iii + m_i) + w_v · VM / 90, with the same equal family weights and w_v as D-022.
-   - A final failure, i.e. a failure after the one retry (§5.4), scores **+∞**. Such a trial is not ranked under §9.8.
+   - A final failure, i.e. a failure after the one retry (§5.4), scores **+∞**. Such a trial **ranks last in the S-T ranking and is shown as failed** (corrected 2026-12-25 16:44 UTC). The §9.8 selection on the tuning draws happens before any S-T run exists, so leaving the trial out would hide the instability that S-T is meant to show. This matches A5's tested code (`secondary_t`).
    - The table caption states that the score rests on one draw and has no CI.
    - **Favours:** neither side.
 2. **S3 probe cost: the split is dropped.**
