@@ -197,19 +197,29 @@ class Data:
 
     def __init__(self, runs: list, windows: list, days: list):
         self.runs = defaultdict(dict)                # (mc, arm) -> {(draw, seed): row}
-        for r in runs:
-            self.runs[(r["metric_cell"], arm_id(r))][(int(r["draw"]), int(r["seed"]))] = r
+        for r in runs:                               # A8 §19.3: two runs with one key never replace each other
+            k = (int(r["draw"]), int(r["seed"])); slot = self.runs[(r["metric_cell"], arm_id(r))]
+            if k in slot:
+                o = slot[k]
+                raise ValueError(f"Data: two runs with the key {(r['metric_cell'], arm_id(r)) + k}: run ids "
+                                 f"{o.get('run_id')} ({o.get('cell_role')}) and {r.get('run_id')} ({r.get('cell_role')}); "
+                                 "one role per Data (the safety pair and the secondaries go to `descriptive`)")
+            slot[k] = r
         self.win = defaultdict(list)                 # (run_id, mc) -> rows sorted by w
         for w in windows:
             if w["kind"] != "run":
                 self.win[(w["run_id"], w["metric_cell"])].append(w)
-        for v in self.win.values():
+        for (rid, mc), v in self.win.items():
             v.sort(key=lambda w: int(w["w"]))
+            if len({int(w["w"]) for w in v}) != len(v):
+                raise ValueError(f"Data: window rows repeated for run {rid}, {mc}")
         self.day = defaultdict(list)
         for d in days:
             self.day[(d["run_id"], d["metric_cell"])].append(d)
-        for v in self.day.values():
+        for (rid, mc), v in self.day.items():
             v.sort(key=lambda d: int(d["day"]))
+            if len({int(d["day"]) for d in v}) != len(v):
+                raise ValueError(f"Data: day rows repeated for run {rid}, {mc}")
 
     def arms(self, mc):
         return sorted({a for (m, a) in self.runs if m == mc})
@@ -276,7 +286,7 @@ class Analysis:
     def __init__(self, data: Data, cfg: dict, tuning: dict, ceilings: dict | None = None, *,
                  other_weightings: dict | None = None, entropy: int | None = None, B: int | None = None,
                  audits=None, b1_1547_status: dict | None = None, g2_file=None, arm_status: dict | None = None,
-                 audit_data: "Data | None" = None, arm_budget: dict | None = None):
+                 audit_data: "Data | None" = None, arm_budget: dict | None = None, descriptive: dict | None = None):
         """tuning: {matrix cell: {arm: dict(J=<score on the cell's tuning windows>, excess=<per-window-mean excess
         over U1 on the tuning draws, % J_nc>)}}.
         Inputs bound by the freeze (A10 recheck N-1). After the freeze (manifest.frozen()):
@@ -286,6 +296,10 @@ class Analysis:
           audits: the audit's result file (path, `read_audits`) or None; a dict is refused;
           arm_budget: {"memory_S": {metric cell: {arm: S}}, "writes_U": {...}} = loader.extras_from_arms(arms.csv
             rows), for audit part (b); other keys are ignored; None: part (b) not run;
+          descriptive: O-19a (FR §9.8): {"runs", "windows", "days": run-table rows of the roles safety_pair,
+            secondary_2, secondary_3; "d4": {"core" | "safety_pair": {arm: D4 columns}}; "st": S-T values
+            (`secondary_t`); "kr5_other": rows of other projected runs (tuning, S-T) for the KR-5 scan}. Descriptive
+            only: out["descriptive"]; KR-5 events in out["KR5"] (core, audit and these runs);
           escalated cells: never an argument; they follow from the point-form rule on the core data (`escalation`).
         Before the freeze (synthetic work) ceilings / audits may be passed as dicts; None reads the file."""
         self.d, self.cfg, self.tuning = data, cfg, tuning
@@ -294,6 +308,8 @@ class Analysis:
             if f not in FEEDER_CELLS:
                 raise ValueError(f"arm_status: unknown feeder {f}")
         self.audit_data = audit_data                                             # audit runs (matrix.audit_rows)
+        self.descriptive = dict(descriptive) if descriptive is not None else None
+        self.role_data = _role_data(self.descriptive) if self.descriptive else {}  # raises on a duplicate key
         self.arm_budget = None if arm_budget is None else {k: {m: dict(v) for m, v in (arm_budget.get(k) or {}).items()}
                                                             for k in BUDGET_COLS}      # arms.csv S, U (part (b))
         self.frozen = manifest.frozen()
@@ -890,6 +906,11 @@ class Analysis:
                                      ("MV-mix", ("MV-mix:background", "MV-mix:ii", "MV-mix:iii")))}
         out["failures"] = {f"{m}|{a}": dict(k=v["k"], rule=v["rule"], cert_breach=v["cert_breach"])
                            for (m, a), v in self._fail.items() if v["k"]}
+        # FR §9.8: descriptive outputs (never in a code or the abstract); KR-5 raised visibly wherever it occurs
+        out["KR5"] = kr5_events({"core": self.d, "audit": self.audit_data, **self.role_data},
+                                other=(self.descriptive or {}).get("kr5_other") or ())
+        out["descriptive"] = (descriptive_outputs(self.d, self.role_data, self.descriptive, self.entropy, self.B)
+                              if self.descriptive else "not given")
         return out
 
     # ----- Tab. S-ALL (descriptive; FR_ruling_B23 §6.1)
@@ -1063,3 +1084,246 @@ SALL_METRICS = {
 }
 NOT_IN_RUN_TABLES = ("mult_adds", "wall_median", "wall_p99", "memory_S", "writes_U", "tuning_cpu_h", "offline_cpu_h",
                      "D4_projection_active", "D4_delta_out")
+
+
+# ======================================================================================================================
+# O-19a, FR_ruling_B24_B25 §9.8: descriptive outputs. Safety pair (H1(a), Fig. 8), S2, S3 (plan §A6.3) and S-T
+# (§A7 item 11). Outside every Holm family, never in a code or the abstract. One exception (§9.8 item 2): a
+# certificate breach or sustained oscillation in a PROJECTED arm is a KR-5 event wherever it occurs; `kr5_events`
+# raises it visibly (out["KR5"], a KR5Event warning), not only in a descriptive table.
+# ======================================================================================================================
+DESCRIPTIVE_ROLES = ("safety_pair", "secondary_2", "secondary_3")      # runner.matrix.core roles (A8 §19.3)
+DESC_LABEL = "descriptive; outside every family; never in a code or the abstract (FR §9.8 item 2)"
+SAFETY_PAIR = dict(cell="33-ii", metric_cells=("33-ii", "33-ii-T5"), arms=("B2", "N3"), draws=(0, 1, 2))   # §A6.2
+S2_SPEC = dict(cell="33-iii", metric_cells=("33-iii",), draws=(0, 1, 2), a_d=0.20)    # §A6.3 (2): box 0.80 Q_max
+S3_SPEC = dict(cell="33-ii", metric_cells=("33-ii", "33-ii-T5"), arms=("B0", "B5", "B6", "U1", "U2"),
+               draws=(0, 1, 2))                                                      # §A6.3 (3): no dither, full box
+ST_TOP = 4                                                                           # D-022 item 4: top 4 trials
+KR5_RUN_COLS = ("n_br", "n_osc")       # optional per-run counts; not in the run tables today (A5 report §16, 16-a)
+
+
+class KR5Event(UserWarning):
+    """A certificate breach or sustained oscillation in a projected arm (KR-5; FR §9.8 item 2)."""
+
+
+def _blank(v) -> bool:
+    return v is None or v == "" or (isinstance(v, float) and not np.isfinite(v))
+
+
+def _projected(r) -> bool:
+    p = r.get("projection")
+    return _blank(p) or str(p) != "none"            # blank = the core default (wolfe3)
+
+
+def kr5_events(datas: dict, other=()) -> dict:
+    """KR-5 events in projected runs, wherever they occur. datas: {tag: Data} (core, audit, descriptive roles);
+    other: extra rows {role, feeder, cell, arm, draw, seed, status[, run_id, projection, n_osc]} (e.g. tuning or S-T
+    runs). An event: status CERT_BREACH, or n_br > 0 / n_osc > 0 where those columns exist. One entry per run."""
+    ev, osc_cols = {}, False
+    rows = [(tag, r) for tag, D in datas.items() if D is not None for rr in D.runs.values() for r in rr.values()]
+    rows += [(str(r.get("role") or r.get("cell_role") or "other"), r) for r in other]
+    for tag, r in rows:
+        osc_cols |= not _blank(r.get("n_osc"))
+        if not _projected(r):
+            continue
+        kinds = (["certificate breach"] if r.get("status") == "CERT_BREACH" or (not _blank(r.get("n_br")) and float(r["n_br"]) > 0)
+                 else []) + (["sustained oscillation"] if not _blank(r.get("n_osc")) and float(r["n_osc"]) > 0 else [])
+        if kinds:
+            rid = r.get("run_id") or f"{tag}|{r.get('cell')}|{r.get('arm')}|{r.get('draw')}|{r.get('seed')}"
+            e = ev.setdefault(rid, dict(role=r.get("cell_role") or tag, cell=r.get("cell") or MATRIX_CELL.get(r.get("metric_cell")),
+                                        arm=arm_id(r) if "variant" in r else r.get("arm"), draw=r.get("draw"),
+                                        seed=r.get("seed"), kinds=[]))
+            e["kinds"] = sorted(set(e["kinds"]) | set(kinds))
+    n = len(ev)
+    osc = ("" if osc_cols else " Sustained oscillation (P6, >= 30 ticks of non-contraction) is not measured: no "
+           "per-run column in the run tables (A5 report 16-a).")
+    if n:
+        lst = "; ".join(f"{e['role']} {e['cell']} {e['arm']} d{e['draw']} s{e['seed']}: {', '.join(e['kinds'])}"
+                        for e in ev.values())
+        text = (f"KR-5 EVENT: {n} projected run{'s' if n > 1 else ''} with a certificate breach or sustained "
+                f"oscillation ({lst}). Stop and audit (KR-5); reported in Results and in the H1(a) text, never "
+                f"filtered (FR §9.8 item 2)." + osc)
+        import warnings
+        warnings.warn(KR5Event(text), stacklevel=2)
+    else:
+        text = "KR-5: no certificate breach in any projected run of the tables analysed." + osc
+    return dict(n=n, events=list(ev.values()), oscillation_measured=osc_cols, text=text)
+
+
+def _role_data(desc: dict) -> dict:
+    """descriptive['runs'|'windows'|'days'] (run-table rows of the DESCRIPTIVE_ROLES) -> {role: Data}."""
+    role_of, runs = {}, defaultdict(list)
+    for r in desc.get("runs") or []:
+        ro = r.get("cell_role")
+        if ro not in DESCRIPTIVE_ROLES:
+            raise ValueError(f"descriptive: run {r.get('run_id')} has role {ro!r}; only {DESCRIPTIVE_ROLES}")
+        role_of[r["run_id"]] = ro; runs[ro].append(r)
+    win, day = defaultdict(list), defaultdict(list)
+    for src, dst in (("windows", win), ("days", day)):
+        for w in desc.get(src) or []:
+            if w["run_id"] not in role_of:
+                raise ValueError(f"descriptive: {src} row of unknown run {w['run_id']}")
+            dst[role_of[w["run_id"]]].append(w)
+    return {ro: Data(runs[ro], win[ro], day[ro]) for ro in runs}
+
+
+def _cost_rel(core: Data, D: Data, mc: str, r: dict):
+    """Per-window cost relative to no control, 100 sum_W (c - c_nc) / sum_W c_nc = x(arm) - x(B_nc), with B_nc the
+    run's own reference: of its role's group if that group has U1 and B_nc, else of the core group (loader rule,
+    docs/RUN_TABLES.md 'References'). Independent of which U1 the x values use. None if a run failed."""
+    k = (int(r["draw"]), int(r["seed"]))
+    own = D.runs.get((mc, "U1"), {}).get(k) is not None and D.runs.get((mc, "B_nc"), {}).get(k) is not None
+    src = D if own else core
+    b = src.runs.get((mc, "B_nc"), {}).get(k)
+    if b is None or not _ok(r) or not _ok(b):
+        return None
+    if not _blank(r.get("ref_nc_run_id")) and not _blank(b.get("run_id")) and r["ref_nc_run_id"] != b["run_id"]:
+        raise ValueError(f"descriptive {mc} {arm_id(r)} {k}: reference B_nc {r['ref_nc_run_id']} is not {b['run_id']}")
+    wa, wb = D.win[(r["run_id"], mc)], src.win[(b["run_id"], mc)]
+    if not wa or [w["w"] for w in wa] != [w["w"] for w in wb]:
+        raise ValueError(f"descriptive {mc} {arm_id(r)} {k}: window lists differ from its B_nc or are empty")
+    return np.array([w["x"] for w in wa], float) - np.array([w["x"] for w in wb], float)
+
+
+def _compare(core, Dt, at, Db, ab, mc, draws, tag, entropy, B) -> dict:
+    """Paired (target - base) over the (draw, seed) pairs of the target's runs in `draws`, per window: cost relative
+    to no control (% J_nc), VM and VI. S-ALL procedures by draw count; failed pairs dropped and counted."""
+    if mc in WHOLE_RUN:
+        raise ValueError(f"descriptive comparisons are defined for window cells only, not {mc}")
+    diffs = {"cost": {}, "VM": {}, "VI": {}}; lev = defaultdict(list); n = dropped = 0
+    for k, rt in sorted(Dt.runs.get((mc, at), {}).items()):
+        if k[0] not in draws:
+            continue
+        n += 1
+        rb = Db.runs.get((mc, ab), {}).get(k)
+        if rb is None:
+            raise ValueError(f"descriptive {tag} {mc}: no base run {ab} at {k}")
+        ct, cb = _cost_rel(core, Dt, mc, rt), _cost_rel(core, Db, mc, rb)
+        if ct is None or cb is None:
+            dropped += 1; continue
+        wt, wb = Dt.win[(rt["run_id"], mc)], Db.win[(rb["run_id"], mc)]
+        if [w["w"] for w in wt] != [w["w"] for w in wb]:
+            raise ValueError(f"descriptive {tag} {mc} {k}: window lists differ")
+        diffs["cost"][k] = ct - cb
+        for m in ("VM", "VI"):
+            diffs[m][k] = np.array([w[m] for w in wt], float) - np.array([w[m] for w in wb], float)
+        lev["cost_target"].append(ct); lev["cost_base"].append(cb)
+        lev["VM_target"].append(np.array([w["VM"] for w in wt], float)); lev["VM_base"].append(np.array([w["VM"] for w in wb], float))
+    out = dict(pairs=n, dropped=dropped, label=DESC_LABEL,
+               levels={k: float(np.concatenate(v).mean()) for k, v in lev.items()})
+    for m, rr in diffs.items():
+        ok = sorted({k[0] for k in rr})
+        if len(ok) < 2:
+            out[m] = dict(text="undefined (fewer than 2 draws with evaluable runs)"); continue
+        procs = SALL_PROCS[len(draws)]
+        ivs = S.intervals(S.Paired.from_runs(rr), S.analysis_rng(f"DESC|{tag}|{mc}|{m}", entropy), B=B, procs=procs,
+                          expected_draws=ok, dropped_pairs=dropped)
+        out[m] = {iv.procedure: dict(estimate=float(iv.estimate), ci95=[float(iv.ci95[0]), float(iv.ci95[1])])
+                  for iv in ivs}
+    return out
+
+
+def _status_counts(D, mc, arm, draws) -> dict:
+    c = defaultdict(int)
+    for k, r in D.runs.get((mc, arm), {}).items():
+        if k[0] in draws:
+            c[r["status"]] += 1
+    return dict(c)
+
+
+def _run_col(D, mc, arm, draws, col):
+    v = [r.get(col) for k, r in D.runs.get((mc, arm), {}).items() if k[0] in draws and _ok(r)]
+    v = [float(x) for x in v if not _blank(x)]
+    return dict(sum=float(sum(v)), n=len(v)) if v else "not in the run tables"
+
+
+def safety_pair(core: Data, sp: Data, d4: dict | None, entropy, B) -> dict:
+    """H1(a), Fig. 8: unprojected minus projected B2 and N3, 33-ii, draws 0-2, same set-point box (§A6.2)."""
+    out = {}
+    for arm in SAFETY_PAIR["arms"]:
+        for mc in SAFETY_PAIR["metric_cells"]:
+            if not sp.runs.get((mc, arm)):
+                out[f"{mc}|{arm}"] = dict(text="not run"); continue
+            row = _compare(core, sp, arm, core, arm, mc, SAFETY_PAIR["draws"], f"safety|{arm}", entropy, B)
+            row["contrast"] = "unprojected - projected"
+            row["status"] = dict(projected=_status_counts(core, mc, arm, SAFETY_PAIR["draws"]),
+                                 unprojected=_status_counts(sp, mc, arm, SAFETY_PAIR["draws"]))
+            row["box_change_minutes"] = dict(projected=_run_col(core, mc, arm, SAFETY_PAIR["draws"], "n_box"),
+                                             unprojected=_run_col(sp, mc, arm, SAFETY_PAIR["draws"], "n_box"))
+            for col in KR5_RUN_COLS:
+                row[col] = dict(projected=_run_col(core, mc, arm, SAFETY_PAIR["draws"], col),
+                                unprojected=_run_col(sp, mc, arm, SAFETY_PAIR["draws"], col))
+            row["D4"] = {v: ((d4 or {}).get(v) or {}).get(arm, "not given") for v in ("core", "safety_pair")}
+            out[f"{mc}|{arm}"] = row
+    return out
+
+
+def secondary_2(core: Data, s2: Data, entropy, B) -> dict:
+    """S2 (§A6.3 (2)): a_d = 0.20 (box 0.80 Q_max) minus the core a_d = 0.10 (box 0.90 Q_max), same arm, 33-iii,
+    draws 0-2, every arm of the run except B_nc; cost relative to no control, so each a_d keeps its own U1."""
+    out = {}
+    for mc in S2_SPEC["metric_cells"]:
+        for arm in sorted({a for (m, a) in s2.runs if m == mc} - {"B_nc"}):
+            bad = [r["a_d"] for r in s2.runs[(mc, arm)].values() if not _blank(r.get("a_d")) and float(r["a_d"]) != S2_SPEC["a_d"]]
+            if bad:
+                raise ValueError(f"S2 {mc} {arm}: a_d {bad[0]} != {S2_SPEC['a_d']}")
+            row = _compare(core, s2, arm, core, arm, mc, S2_SPEC["draws"], f"S2|{arm}", entropy, B)
+            row["contrast"] = "a_d 0.20 - a_d 0.10"
+            row["note"] = "its cost includes the 20 % headroom (box 0.80 Q_max), stated as such (D-018)"
+            out[f"{mc}|{arm}"] = row
+    return out
+
+
+def secondary_3(core: Data, s3: Data, entropy, B) -> dict:
+    """S3 (§A6.3 (3)): probe cost = dithered core run (a_d 0.10, box 0.90 Q_max) minus the no-dither run (full box),
+    same arm, 33-ii, draws 0-2; it includes the headroom loss. The split into headroom and excitation is not
+    identifiable from these two runs (A5 report 16-b)."""
+    out = {}
+    for mc in S3_SPEC["metric_cells"]:
+        for arm in S3_SPEC["arms"]:
+            if not s3.runs.get((mc, arm)):
+                out[f"{mc}|{arm}"] = dict(text="not run"); continue
+            row = _compare(core, core, arm, s3, arm, mc, S3_SPEC["draws"], f"S3|{arm}", entropy, B)
+            row["contrast"] = "probe cost: dithered (0.90 box) - no dither (full box)"
+            row["split"] = "headroom / excitation: not identifiable from these runs (A5 report 16-b)"
+            out[f"{mc}|{arm}"] = row
+    return out
+
+
+def st_rank(tune: dict, j: int = ST_TOP) -> list:
+    """FR §9.8 item 1: trials ranked by J_tune ascending, finite only, ties to the lower trial number; top j."""
+    fin = [(float(v), int(t)) for t, v in tune.items() if not _blank(v) and np.isfinite(float(v))]
+    return [t for _, t in sorted(fin)][:j]
+
+
+def secondary_t(st: dict) -> dict:
+    """S-T (D-022 item 4; FR §9.8 item 1): st = {feeder: {arm: {"tune": {trial: J_tune}, "st": {"top<j>": J on the
+    90-day S-T episode}}}}. Per arm: the top-j trials, their S-T J, Spearman's rank correlation of the two rankings
+    and whether the selected trial stays first. Reported only; it never changes a winner, a comparator or a code."""
+    from scipy import stats as sst
+    out = {}
+    for f, arms in sorted(st.items()):
+        for a, v in sorted(arms.items()):
+            top = st_rank(v["tune"]); k, T = len(top), len(v["tune"])
+            sj = [v["st"].get(f"top{i + 1}") for i in range(k)]
+            if any(x is None for x in sj):
+                raise ValueError(f"S-T {f} {a}: no S-T value for top{sj.index(None) + 1}")
+            sj = [float("inf") if _blank(x) else float(x) for x in sj]
+            row = dict(trials=top, J_tune=[float(v["tune"][t]) for t in top], J_st=sj, label=DESC_LABEL)
+            if k < ST_TOP:
+                row["text"] = f"{k} finite of {T} trials"
+            r = sst.rankdata(sj)                     # infinite J (KR-5 / failure) ranks last
+            row["spearman"] = float(sst.spearmanr(np.arange(1, k + 1), r).statistic) if k >= 3 and len(set(r)) > 1 else None
+            row["selected_stays_first"] = bool(k > 0 and sj[0] == min(sj))          # ties: lower tuning rank
+            out[f"{f}|{a}"] = row
+    return out
+
+
+def descriptive_outputs(core: Data, rd: dict, desc: dict, entropy, B) -> dict:
+    """All O-19a outputs from Analysis(descriptive=...); rd = _role_data(desc). A role not given reads 'not run'."""
+    out = dict(label=DESC_LABEL)
+    out["safety_pair"] = safety_pair(core, rd["safety_pair"], desc.get("d4"), entropy, B) if "safety_pair" in rd else "not run"
+    out["S2"] = secondary_2(core, rd["secondary_2"], entropy, B) if "secondary_2" in rd else "not run"
+    out["S3"] = secondary_3(core, rd["secondary_3"], entropy, B) if "secondary_3" in rd else "not run"
+    out["S_T"] = secondary_t(desc["st"]) if desc.get("st") else "not run"
+    return out

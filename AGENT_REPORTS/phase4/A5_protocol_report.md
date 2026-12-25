@@ -878,3 +878,69 @@ How to read the table:
 - **15-b. Confirmed** (FR §9.7 item 2). No arms table gives "not run"; an empty S or U for a C⁻ arm with an estimator gives "failed".
 - **15-c. Confirmed** (FR §9.7 item 3). The whole comparator set is flagged.
 - **15-d. Stays as is** (FR §9.7 item 4: for A6, a 1e-9 tolerance is acceptable if `budget.table` and the audit share it). **Float exactly at ±5 %.** At exactly ±5 % the float comparison can go either way: 95/100 − 1 is −0.05000000000000004, which reads L. I use A6's rule unchanged, so `budget.table` and the audit agree. A6 to decide whether a tolerance is wanted.
+
+## 16. Duplicate run keys and the descriptive outputs (prompt `2026-12-25_last_gaps.md`, A5; A8_wave2_report §19.3, §19.5 O-19a; FR_ruling_B24_B25 §9.8)
+
+### 16.1 Data refuses duplicate keys (`analysis.Data`)
+- **Runs.** Two runs with the same (metric cell, arm id, draw, seed) raise `ValueError` "two runs with the key …". The message names both run ids and roles, and says that the safety pair and the secondaries go to `descriptive`.
+- **Windows and days.** Repeated rows for one (run, metric cell) raise as well.
+- **A8's filter stays.** `analyse.ANALYSED_ROLES` remains the first guard, and Data is the second.
+- **Confirmed: the A8 §19.3 bug was real.** Before this change Data kept the last row it saw for a key. Test: `test_data_refuses_two_runs_with_one_key_and_repeated_windows`.
+
+### 16.2 Descriptive outputs: one more argument, `Analysis(..., descriptive=...)`
+- **Status.** All of these outputs are descriptive only (FR §9.8 item 2). They sit outside every Holm family and never feed a code or the abstract. A test checks that the F2–F5 and E codes and the abstract are identical with and without them. They are written to `out["descriptive"]`; the reading is "not given" when the argument is absent.
+- **Input.** `descriptive = {"runs", "windows", "days", "d4", "st", "kr5_other"}`:
+  - `runs`, `windows`, `days`: the run-table rows of the roles `safety_pair`, `secondary_2` and `secondary_3`. Each role gets its own Data, so duplicate keys raise there too. Any other role is refused.
+  - `d4`: `{"core" | "safety_pair": {arm: D4 columns}}`, printed beside the safety pair.
+  - `st`: S-T values (see §16.3).
+  - `kr5_other`: the rows of other projected runs (tuning and S-T), for the KR-5 scan.
+- **Cost scale.** Every comparison is paired per (draw, seed, window) and uses the cost relative to no control: x(arm) − x(B_nc) = 100 Σ_W(c − c_nc)/Σ_W c_nc, in % J_nc.
+  - B_nc is the run's own reference. It comes from the role's group when that group has both U1 and B_nc (S2), and otherwise from the core group (safety pair, S3). This is the loader rule (docs/RUN_TABLES.md, "References"), and `ref_nc_run_id` is checked against it when present.
+  - Because of this, a role with its own U1 (S2) is still compared on the same scale as the core.
+- **Procedures.** Intervals use the S-ALL procedures for 3 draws (two_stage, draw_t). Failed pairs are dropped and counted.
+- **Safety pair** (`safety_pair`; H1(a), Fig. 8). The contrast is unprojected − projected for B2 and N3, in 33-ii and 33-ii-T5, over draws 0–2. Reported:
+  - Δ cost, ΔVM and ΔVI with CIs, plus the levels;
+  - status counts for both variants;
+  - box-change minutes;
+  - `n_br` and `n_osc` where those columns exist;
+  - D4 from `d4`.
+- **S2** (`secondary_2`, plan §A6.3 (2)). The contrast is a_d 0.20 − a_d 0.10 for every arm of the run except B_nc, in 33-iii, over draws 0–2. It carries the note "its cost includes the 20 % headroom" (D-018). Rows with a_d ≠ 0.20 are refused.
+- **S3** (`secondary_3`, plan §A6.3 (3)). Probe cost = dithered core run (0.90 box) − no-dither run (full box), for B0, B5, B6, U1 and U2 in 33-ii and 33-ii-T5. Issue 16-b covers the split.
+- **Known truth [SYNTHETIC].** Shifts of +0.30 (B2) and +0.10 (N3) were applied, with ΔVM +2 for N3, an S2 shift of 0.8 with a reference shift of 0.5, and S3 shifts of −0.2 and −0.4. Every CI covers its truth.
+
+### 16.3 S-T (FR §9.8 item 1; `st_rank`, `secondary_t`)
+- **Ranking (`st_rank(tune, j=4)`).** Trials are ranked by J_tune, ascending, finite trials only, with ties going to the lower trial number. A8 can use this same function to build the top-j hp table, so the launcher and the analysis share one rule (O-19c).
+- **Input.** `st = {feeder: {arm: {"tune": {trial: J_tune}, "st": {"top<j>": J on the 90-day S-T episode}}}}`.
+- **Output per arm:**
+  - the top-j trials, with their J_tune and S-T J;
+  - Spearman's rank correlation (k ≥ 3; an infinite S-T J ranks last);
+  - whether the selected trial stays first;
+  - "[k] finite of [T] trials" when k < 4.
+- S-T is reported only.
+
+### 16.4 KR-5 raised visibly (FR §9.8 item 2; `kr5_events`, `out["KR5"]`, `KR5Event`)
+- **Scope.** The scan covers every projected run in the core Data, the audit Data, the descriptive roles and `kr5_other` (tuning, S-T). A run is projected unless `projection == "none"`; a blank value counts as projected.
+- **What counts as an event.** Status `CERT_BREACH`, or `n_br` > 0, or `n_osc` > 0. There is one entry per run, even when the run has several metric cells.
+- **When there is an event:**
+  - the output is `out["KR5"] = {n, events, oscillation_measured, text}`, with the text "KR-5 EVENT: [n] projected runs … Stop and audit (KR-5); reported in Results and in the H1(a) text, never filtered (FR §9.8 item 2)";
+  - a `KR5Event` warning is also raised, so the event shows in the logs and not only in a table.
+- **Not events.** Unprojected safety-pair breaches are not KR-5 events. They appear only in the safety-pair status counts.
+- **Location.** KR-5 sits beside the codes and is never in the abstract.
+- Test: `test_kr5_breach_in_a_projected_arm_is_raised_wherever_it_occurs`. It covers a core breach, an S2 breach and a tuning breach, plus an unprojected breach that is not counted.
+
+### 16.5 For A8 (I did not edit `scripts/` or the runner)
+- **Pass `descriptive=`.** Pass the table rows of the roles `safety_pair`, `secondary_2` and `secondary_3` (the roles that `ANALYSED_ROLES` leaves out). `audit` stays in `audit_data`, and `secondary_T` has no metric rows.
+- **`kr5_other`.** Give the tuning and S-T runs with their `status`. A tuning trial with CERT_BREACH (J_tune = +inf) is a KR-5 event under FR §9.8 item 2.
+- **`st`.** Give J_tune per trial from the tuning record and the S-T J per top-j.
+- **arms.csv / D4 collision.** `arms_table` keys rows by (feeder, cell, arm id). The safety pair has the same key as the core, so D4 for the unprojected N3 and B2 collides with the core in arms.csv as well as in `tables["d4"]`. Please give D4 per role through `descriptive["d4"]`.
+
+### 16.6 Tests and issues [SYNTHETIC]
+- **Results:**
+  - `tests/test_protocol_descriptive.py`: 4 tests;
+  - outcomes/stats/metrics/tables/g2/descriptive: 101 passed;
+  - analysis: 27 passed;
+  - A8's e2e/b1_1547/analyse_gaps: 23 passed.
+  - `test_analyse_dry_runs.py`: 3 errors during setup, all `OSError: [Errno 28] No space left on device` while the fixture wrote trace files. This was not a test result: only 3.5 GB was free on `/`. Rerun once there is space.
+- **16-a. No oscillation detector (to A8 / A6; important for H1(a)).** P6 n_br includes "q-trajectory non-contraction for ≥ 30 consecutive ticks". No code measures it: there is no run column for it and no check in `run_one`. Only CERT_BREACH, which aborts the run, is recorded. Until a per-run `n_osc` (and `n_br`) column exists, `out["KR5"]` says "Sustained oscillation … is not measured", and H1(a) cannot claim "no sustained oscillation".
+- **16-b. S3 split into headroom and excitation (to FR).** The matrix has only the dithered run (0.90 box) and the no-dither run (full box). The split needs a no-dither run with the 0.90 box, or a stated model. I report the total probe cost and print "not identifiable". FR to rule on adding the run or dropping the split.
+- **16-c. S3 reference group (to A8, for information).** S3 has U1 but no B_nc, so the loader takes the core group (dithered U1) as the reference. My cost scale relative to B_nc does not depend on this, but the x column of S3 rows is excess over the dithered core U1, not the no-dither U1.

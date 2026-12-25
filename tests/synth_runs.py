@@ -156,3 +156,42 @@ def budget(cfg, over=None, missing=()) -> dict:
             out["memory_S"].setdefault(mc, {})[a] = 1000.0 * rs
             out["writes_U"].setdefault(mc, {})[a] = 50.0 * ru
     return out
+
+
+def role_runs(core: A.Data, role: str, mcs, arms, draws, *, delta=None, vm_delta=None, own_refs=False,
+              ref_shift=0.0, status=None, a_d=None, projection=None, noise=0.0, rng=None, extra=None) -> dict:
+    """Run-table rows of one descriptive role (safety pair, S2, S3) copied from the core runs of the same (metric
+    cell, arm, draw, seed) with KNOWN shifts: x + delta[arm] (+ noise), VM + vm_delta[arm]. own_refs: the role also
+    has U1 (x = 0) and B_nc (x = core B_nc x + ref_shift), as S2 does; then the true change of cost relative to no
+    control is delta - ref_shift, else delta. status: {(arm, draw, seed): code}. extra: added to every run row."""
+    rng = rng or np.random.default_rng(0); delta = delta or {}; vm_delta = vm_delta or {}; status = status or {}
+    runs, wins = [], []
+    todo = [(a, a) for a in arms] + ([("U1", "U1"), ("B_nc", "B_nc")] if own_refs else [])
+    for mc in mcs:
+        for a, src in todo:
+            for k, r in sorted(core.runs[(mc, src)].items()):
+                if k[0] not in draws:
+                    continue
+                rid = f"{role}|{r['run_id']}"
+                st = status.get((a, *k), "OK")
+                row = dict(r, run_id=rid, cell_role=role, status=st, **(extra or {}))
+                if a_d is not None:
+                    row["a_d"] = a_d
+                if projection is not None and a not in ("U1", "B_nc"):
+                    row["projection"] = projection
+                runs.append(row)
+                if st != "OK":
+                    continue
+                for w in core.win[(r["run_id"], mc)]:
+                    sh = 0.0 if a == "U1" else (ref_shift if a == "B_nc" else delta.get(a, 0.0) + rng.normal(0, noise))
+                    wins.append(dict(w, run_id=rid, x=(0.0 if a == "U1" else w["x"] + sh),
+                                     VM=w["VM"] + vm_delta.get(a, 0.0)))
+    return dict(runs=runs, windows=wins, days=[])
+
+
+def merge(*descs) -> dict:
+    out = dict(runs=[], windows=[], days=[])
+    for d in descs:
+        for k in out:
+            out[k] += d.get(k, [])
+    return out
