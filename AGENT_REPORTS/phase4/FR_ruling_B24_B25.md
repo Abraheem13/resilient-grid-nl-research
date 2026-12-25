@@ -618,3 +618,27 @@ Both wordings are prepared now. **Default, used unless a public time stamp exist
   - the proposal that an event does not by itself contradict the certificate **favours our method**;
   - the counterweights favour the null: H1(a) stays strict, every event is audited, and KR-5 fires on an audited instability.
 - **Abstract.** The abstract says "stability-certified on a sampled operating envelope". It is unaffected unless KR-5 fires. If KR-5 fires, FR rules on the abstract before the next step.
+
+### 9.11 A5 §17.5 confirmations (ruled 2026-12-25 17:02 UTC)
+- **Status:** HOD status PENDING HOD APPROVAL.
+- **Values seen:** none. The confirmations are of rules only.
+
+1. **17-a: confirmed.** Three categories are printed, each with its count when non-zero, in the order ringing, unstable, not audited.
+   - A "not audited" event is never read as ringing.
+   - With such an event, H1(a) stays "not shown". Results says that the certificate status of that event is unknown.
+   - **Favours:** the null.
+2. **17-b: confirmed.** The increment map is computed without the box. Masking would make a box-held unstable loop look stable. This is stricter. **Favours:** the null (against our method).
+3. **17-d: confirmed.**
+   - A certificate breach (CERT_BREACH) in a tuning or S-T run fires KR-5 wherever it occurs.
+   - H1(a) counts evaluation runs only. Tuning trials made infeasible by n_osc are disclosed by count per arm (§9.10).
+   - **Favours:** neither side.
+4. **17-e and the excerpt limit: confirmed.**
+   - The 120-tick re-fit uses the 120 ticks of q_c that end at the last event tick inside the excerpt.
+   - An excerpt covers at most 120 ticks after the event starts. For a longer event the printed audit says "first 120 ticks audited".
+   - **17-f** (per-tick maximum of the spectral radius as a lower bound on joint growth; (ii) measures the realised growth) is accepted and disclosed in Methods.
+   - **Favours:** neither side.
+5. **Coverage condition for "holds": confirmed.**
+   - H1(a) "holds" needs an n_osc value in **every** projected evaluation run with status OK.
+   - Runs that failed are named by number in the H1(a) sentence.
+   - A missing n_osc value in an OK run means "not shown".
+   - **Favours:** the null. Missing data cannot support a safety claim.
