@@ -534,8 +534,8 @@ def test_abstract_partitions_sum_to_six_and_d_overlaps():
     assert "worse in 2 (1.00 %; 1 via violation-minutes)" in r["cost_clause"]       # D-028 §6.2: VM-only out of [x]
     assert r["c_vm"] == 1 and r["x"] == [1.0]
     assert r["vm_clause"] == "Violation-minutes: non-inferior in 4 of 6, inconclusive in 1, higher in 1."
-    assert "1 audit-failed" in O.abstract_counts(out, audits={"33-ii": "failed"})["cost_clause"]
-    assert "not audited" in O.abstract_counts(out)["cost_clause"]
+    assert "(0.00 %; exploratory; 1 audit-failed)" in O.abstract_counts(out, audits={"33-ii": "failed"})["cost_clause"]
+    assert "(0.00 %; exploratory, not audited)" in O.abstract_counts(out)["cost_clause"]    # FR §9.6: comma
     for t, _ in out:
         if isinstance(t, O.Contrast) and t.cell == "33-ii":
             t.item9 = []
@@ -637,3 +637,51 @@ def test_droop_clause_no_feasible_b1_and_abstract_word_count():
               vm_clause="Violation-minutes: non-inferior in 1 of 5, inconclusive in 2, higher in 2.",
               droop_clause="the nominal-model controller changed cost -1.20–-0.30 %; violation-minutes fell in 2 of 6, rose in 1.")
     assert len(O.abstract_text(ab).split()) == 200
+    # FR §9.6 item 2: every audit form in the longest fill: all passed 199 words, the other three 200
+    for aw, n in (("exploratory, audited", 199), ("exploratory, not audited", 200),
+                  ("exploratory; 2 audit-failed", 200), ("exploratory; 1/2 audit-passed", 200)):
+        ab2 = dict(ab, cost_clause=ab["cost_clause"].replace("exploratory; 1 audit-failed", aw))
+        assert len(O.abstract_text(ab2).split()) == n, aw
+
+
+D3 = ("33-i", "33-ii", "33-iii")
+
+
+def _d3():
+    """Three cells in [d] (N3 below U1 by its 90 % CI, cost T), so every audit mixture can be formed."""
+    ok = [bt(0.0, 0.05)]
+    return _f2([ok] * 6, u1={c: [bt(-0.10, 0.03)] for c in D3})
+
+
+@pytest.mark.parametrize("sts, form", [
+    (("passed",) * 3, "exploratory, audited"),                                   # FR §9.6 item 2: pure forms
+    (("not run",) * 3, "exploratory, not audited"),
+    (("failed",) * 3, "exploratory; 3 audit-failed"),
+    (("passed", "failed", "failed"), "exploratory; 1/3 audit-passed"),           # every mixture
+    (("passed", "passed", "not run"), "exploratory; 2/3 audit-passed"),
+    (("failed", "not run", "not run"), "exploratory; 0/3 audit-passed"),
+    (("passed", "failed", "not run"), "exploratory; 1/3 audit-passed"),
+])
+def test_audit_wording_one_form_per_mixture(sts, form):
+    out = _d3()
+    au = {c: s for c, s in zip(D3, sts) if s != "not run"}                     # 'not run' = absent from audits
+    r = O.abstract_counts(out, audits=au)
+    assert r["d"] == 3 and r["d_cells"] == list(D3)
+    cc = r["cost_clause"]
+    assert cc.endswith(f"; 3 were unexpectedly better (0.00 %; {form}).")   # range = cost estimates
+    assert cc.count("audit") == 1                                             # exactly one form is printed
+    assert r["f_audit"] == sts.count("failed") and r["p_audit"] == sts.count("passed")
+    if "passed" in sts and len(set(sts)) > 1:
+        assert "audit-passed" in cc                                           # a failed or missing audit always shows
+    # the form's own words: 2 for 'audited', 3 for the others (FR §9.6 item 2: 199 vs 200 in the longest fill)
+    assert len(form.split()) == (2 if form == "exploratory, audited" else 3)
+
+
+def test_n3_infeasible_everywhere_reads_not_tested_and_all_6():
+    """FR §9.6 item 3: e = 6, n_m = 0: 'infeasible in all 6' and 'Violation-minutes: not tested (...)'."""
+    cs = [O.no_feasible_contrast(s, "N3", "B6", [("two_stage", None)]) for s in SLOTS]
+    out = O.apply_family(cs, "F2", f2_roster(cs))
+    r = O.abstract_counts(out)
+    assert (r["e"], r["n_m"], r["d"]) == (6, 0, 0)
+    assert r["cost_clause"] == "our nested-learning estimator was infeasible in all 6 comparisons."   # first clause carries the unit
+    assert r["vm_clause"] == "Violation-minutes: not tested (no feasible configuration)."

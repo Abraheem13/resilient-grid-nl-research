@@ -611,7 +611,7 @@ def droop_clause(f4: list) -> dict:
     if n_d == 0:
         txt = ("the droop comparison failed (no feasible droop configuration)." if nf and not failed else
                "the droop comparison failed (run failures)." if failed and not nf else
-               "the droop comparison failed (run failures; no feasible droop configuration).")   # FR §9.2; mixed: issue
+               "the droop comparison failed (run failures; no feasible droop configuration).")   # FR §9.2; mixed: FR §9.6 item 1
         return dict(x1=None, x2=None, v=0, r=0, n_d=0, failed_slots=failed, no_feasible_slots=nf, clause=txt)
     est = sorted(round(_number(t["ivs"], f"droop {t['cell']}"), 2) + 0.0 for t in keep)
     x1, x2 = est[0], est[-1]
@@ -677,15 +677,18 @@ def abstract_counts(f2: list, audits: dict | None = None, f4: list | None = None
         parts.append(f"infeasible in {cnt(n['e'])}")                                               # FR §9.1
     cost_txt = ", ".join(parts)
     if D:
-        if f_audit:
-            aw = f"exploratory; {f_audit} audit-failed"                                          # FR §9.3 (8), §9.4
-        elif any(v != "passed" for v in au.values()):
-            aw = "exploratory; not audited"                                                      # not ruled: issue list
-        else:
+        vals = list(au.values()); p_a = sum(v == "passed" for v in vals)          # FR §9.6 item 2: one form only
+        if p_a == d:
             aw = "exploratory, audited"
+        elif f_audit == d:
+            aw = f"exploratory; {f_audit} audit-failed"
+        elif all(v != "passed" and v != "failed" for v in vals):
+            aw = "exploratory, not audited"
+        else:                                         # any mixture of passed, failed and not run
+            aw = f"exploratory; {p_a}/{d} audit-passed"
         cost_txt += f"; {d} {'was' if d == 1 else 'were'} unexpectedly better ({_rng(y)} %; {aw})"   # FR §8.4 (b)
     if n_m == 0:
-        vm_txt = "Violation-minutes: not tested (no feasible configuration)."                   # not ruled: issue list
+        vm_txt = "Violation-minutes: not tested (no feasible configuration)."                   # FR §9.6 item 3
     else:
         def vc(v, first):
             return (f"all {n_m}" if v == n_m and d == 0 else f"{v} of {n_m}") if first or v == n_m else str(v)
@@ -695,7 +698,7 @@ def abstract_counts(f2: list, audits: dict | None = None, f4: list | None = None
                 vp.append(f"{word} in {vc(m[key], not vp)}")
         vm_txt = "Violation-minutes: " + ", ".join(vp) + "."
     out = dict(n=N_SLOTS, a=n["a"], b=n["b"], c=n["c"], e=n["e"], n_m=n_m, c_vm=cp, k=k, k_any=k_any, d=d, f=f, failed_slots=fails, no_feasible_slots=nfs,
-               f_audit=f_audit, m1=m["m1"], m2=m["m2"], m3=m["m3"], x=x, y=y, classes=cls,
+               f_audit=f_audit, p_audit=sum(v == "passed" for v in au.values()), m1=m["m1"], m2=m["m2"], m3=m["m3"], x=x, y=y, classes=cls,
                d_cells=[c.cell for c in D], audits=au,
                cost_clause=f"our nested-learning estimator was {cost_txt}.", vm_clause=vm_txt)
     if f4 is not None:

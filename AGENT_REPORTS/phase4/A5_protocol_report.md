@@ -762,7 +762,7 @@ How to read the table:
   - In Tab. S-ALL its row is marked "no feasible configuration" with no value.
 - **An NF B1 droop slot** leaves [x1], [x2], [v] and [r] like a failed slot.
   - n_d = 0, NF only: "the droop comparison failed (no feasible droop configuration)."
-  - n_d = 0, failures and NF mixed: "… (run failures; no feasible droop configuration)." This mixed form is not ruled (issue 14-a).
+  - n_d = 0, failures and NF mixed: "… (run failures; no feasible droop configuration)." Ruled as written (FR §9.6 item 1; 14-a closed).
 
 ### 14.4 Final abstract text (FR §1 as of §9.4; `outcomes.ABSTRACT_FIXED`, `abstract_text`, `abstract["text"]`)
 - **The fixed sentences are verbatim:**
@@ -774,10 +774,14 @@ How to read the table:
 - **The fills:**
   - "inconclusive in [b] ([f] with run failures)";
   - "infeasible in [e]";
-  - "([y] %; exploratory; [f_a] audit-failed)";
+  - the audit form, exactly one printed (FR §9.6 item 2; `outcomes.abstract_counts`):
+    - all passed: "exploratory, audited";
+    - none ran: "exploratory, not audited" (comma);
+    - all failed: "exploratory; [f_a] audit-failed";
+    - any mixture of passed, failed and not run: "exploratory; [p_a]/[d] audit-passed". [p_a] is the new output key `p_audit`. So an audit that failed or never ran always shows;
   - "Violation-minutes: non-inferior in [m1] of [n_m], inconclusive in [m2], higher in [m3]." ("all [n_m]" only when d = 0);
   - "fell in none of [n_d]".
-- **Word count:** the longest fill (every clause, a failed audit) is **200 words by split**, as FR counts. There is a test for it.
+- **Word count:** the longest fill (every clause, a failed audit) is **200 words by split**, as FR counts. With all audits passed it is 199; none ran, all failed or a mixture give 200 (FR §9.6 item 2). There is a test for each form.
 - **B1-1547 long-form clause:**
   - per feeder when the statuses are mixed (FR §9.3 item 6);
   - one range when every feeder has rows;
@@ -799,7 +803,11 @@ How to read the table:
   - the partition sum now includes [e].
 
 ### 14.6 Issues
-- **14-a.** The droop clause when n_d = 0 is reached through both run failures and NF slots. I print both reasons. FR to word it if needed.
-- **14-b.** An audit needed but "not run" prints "exploratory; not audited" in the abstract. This form is not in the §1 template (only "audited" and "[f_a] audit-failed" are). FR to confirm.
-- **14-c.** With e = 6 (N3 infeasible on both feeders) there is no VM slot left. I print "Violation-minutes: not tested (no feasible configuration)." Not ruled.
+- **14-a. Closed** (FR §9.6 item 1). The mixed droop text "the droop comparison failed (run failures; no feasible droop configuration)" stays as written.
+- **14-b. Closed** (FR §9.6 item 2). There are four audit forms, listed in §14 under the fills. None ran reads "exploratory, not audited", with a comma. The new mixture form is "[p_a]/[d] audit-passed".
+  - Tests in `tests/test_protocol_outcomes.py`:
+    - `test_audit_wording_one_form_per_mixture` covers the 3 pure cases and the 4 mixtures (passed+failed, passed+not run, failed+not run, all three), with d = 3. It checks that exactly one form is printed, and checks `f_audit` and `p_audit`;
+    - the word-count test gives 199 for all passed and 200 for the other three forms.
+  - The asserts in `tests/test_protocol_analysis.py` now expect the exact comma form.
+- **14-c. Closed** (FR §9.6 item 3). With n_m = 0 the text "Violation-minutes: not tested (no feasible configuration)." stays as written. The cost clause reads "infeasible in all 6". As the first clause, it carries the unit, like every first clause: "our nested-learning estimator was infeasible in all 6 comparisons." This is covered by `test_n3_infeasible_everywhere_reads_not_tested_and_all_6`.
 - **14-d.** `matrix._drop_infeasible` keeps B1-1547 rows when B1 itself is infeasible. That is A8's rule. If B1 has no feasible configuration, a B1-1547 winner can still exist, so I leave it as is.

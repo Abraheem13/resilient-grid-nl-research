@@ -407,7 +407,7 @@ def test_audit_c_from_audit_runs_and_never_passed_without_them(tmp_path):
         _, out = run(data, **kw)                                               # never 'passed' without both
         c = f2(out)[("33-ii", "tost")]
         assert out["audits"]["33-ii"] == "not run" and any(why in f for f in c.flags)
-        assert "not audited" in out["abstract"]["cost_clause"]
+        assert "exploratory, not audited)" in out["abstract"]["cost_clause"]      # FR §9.6 item 2
     p.write_text(json.dumps(dict(format=A.AUDIT_FORMAT, audits={"33-ii": dict(a, c_audit_estimate=-9.0)})))
     _, out = run(data, audits=p, audit_data=gone)
     assert out["audits"]["33-ii"] == "failed" and any("ignored" in f for f in f2(out)[("33-ii", "tost")].flags)
