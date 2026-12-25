@@ -43,4 +43,7 @@ uv sync --frozen
 uv run --frozen pytest -m "not slow" -q
 ```
 
+Load and PV profiles and the MV-rural network come from SimBench (https://simbench.de, Open Database License), installed as a
+Python package; no SimBench data arrays are stored here. Result summaries in `AGENT_REPORTS/` were computed from them.
+
 Simulated feeders only; "SIL" means software in the loop. No licence has been chosen yet, so all rights are reserved for now.

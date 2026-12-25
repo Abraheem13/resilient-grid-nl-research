@@ -181,7 +181,8 @@ sha256sum /mnt/c/Users/<windows-user>/Downloads/cvvbench-results.tar.gz
 
 ## 10. Optional: self-hosted CI runner (**untested**)
 
-Not needed for this project. On a shared machine, install it only with the administrator's permission: it lets the
+Not needed for this project. **Do not install it while the repository is public:** a pull request from a stranger's fork
+could then run code on the workstation. On a shared machine, install it only with the administrator's permission: it lets the
 repository's workflows run commands on that computer.
 
 GitHub repository, Settings, Actions, Runners, New self-hosted runner (Linux x64): follow the shown commands inside
