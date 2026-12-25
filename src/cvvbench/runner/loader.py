@@ -347,7 +347,8 @@ def read_tables(out_dir) -> dict:
 # ------------------------------------------------------------------------------------------ arms.csv (A5 `extras`)
 ARM_COLS = ("feeder", "cell", "arm", "mult_adds", "memory_S", "writes_U", "wall_median", "wall_p99", "tuning_cpu_h",
             "offline_cpu_h", "D4_projection_active", "D4_delta_out", "D4_delta_out_max", "D4_n",
-            "mult_adds_est", "mult_adds_common", "proj_mult_adds_per_iter")          # I-090 (A6): parts of mult_adds
+            "mult_adds_est", "mult_adds_common", "proj_mult_adds_per_iter",          # I-090 (A6): parts of mult_adds
+            "status")                                   # OK, or 'no feasible configuration' (analyse gaps item 1)
 EXTRA_METRICS = ("mult_adds", "memory_S", "writes_U", "wall_median", "wall_p99", "tuning_cpu_h", "offline_cpu_h",
                  "D4_projection_active", "D4_delta_out")
 NO_ESTIMATOR = ("B_nc", "B1")       # no Estimator: S, U and mult-adds come from protocol.budget directly (I-090, A6)
@@ -423,11 +424,14 @@ def offline_cpu_h(feeder: str, offline_dir) -> dict:
     return out
 
 
-def arms_table(tables: dict, *, m: dict, frozen_hp: dict, timing: dict | None, tuning_h: dict, offline_h: dict) -> list:
+def arms_table(tables: dict, *, m: dict, frozen_hp: dict, timing: dict | None, tuning_h: dict, offline_h: dict,
+               arm_status: dict | None = None, dropped_rows=()) -> list:
     """One row per (feeder, cell, arm) of the run tables (docs/RUN_TABLES.md, Table 4). m: {feeder: DER count};
     frozen_hp: {feeder: {arm: hp}}; timing: run_timing.py timing.json (results['<feeder>/<cell>/<arm>'] with
     wall_tick_median_s / wall_tick_p99_s); tuning_h / offline_h: {feeder: {arm: CPU-h}} (tuning_cpu_h, offline_cpu_h).
-    A value that is not available is left empty (None), never filled."""
+    A value that is not available is left empty (None), never filled. arm_status ({feeder: {arm: text}},
+    matrix.arm_status) and dropped_rows (the planned rows of those arms, which never run) add one row per (feeder,
+    cell, arm id) with that `status` and only the tuning CPU-h it spent (analyse gaps item 1)."""
     seen = {}
     for r in tables["runs"]:
         seen.setdefault((r["feeder"], r["cell"], arm_id(r)), (r["arm"], r.get("label_latency")))
@@ -447,7 +451,18 @@ def arms_table(tables: dict, *, m: dict, frozen_hp: dict, timing: dict | None, t
         rows.append(dict(feeder=f, cell=cell, arm=aid, **b, wall_median=w[0], wall_p99=w[1], tuning_cpu_h=tun,
                          offline_cpu_h=(offline_h.get(f) or {}).get(arm, 0.0 if arm not in OFFLINE_ARMS_ else None),
                          D4_projection_active=d4.get("D4_projection_active"), D4_delta_out=d4.get("D4_delta_out"),
-                         D4_delta_out_max=d4.get("D4_delta_out_max"), D4_n=d4.get("D4_n")))
+                         D4_delta_out_max=d4.get("D4_delta_out_max"), D4_n=d4.get("D4_n"), status="OK"))
+    done = set(seen)
+    for r in dropped_rows:
+        k = (r["feeder"], r["cell"], arm_id(r))
+        if k in done:
+            continue
+        done.add(k)
+        st = ((arm_status or {}).get(r["feeder"]) or {}).get(r["arm"])
+        if st is None:
+            raise ValueError(f"dropped row {k} has no arm status")
+        rows.append(dict({c: None for c in ARM_COLS}, feeder=k[0], cell=k[1], arm=k[2], status=st,
+                         tuning_cpu_h=(tuning_h.get(k[0]) or {}).get("B8" if r["arm"] == "B7" else r["arm"])))
     return rows
 
 
@@ -465,7 +480,8 @@ def write_arms(rows, out_dir) -> str:
 
 def read_arms(out_dir) -> list:
     import pandas as pd
-    return pd.read_csv(pathlib.Path(out_dir) / "arms.csv", dtype={"arm": str, "cell": str, "feeder": str}).to_dict("records")
+    return pd.read_csv(pathlib.Path(out_dir) / "arms.csv", dtype={"arm": str, "cell": str, "feeder": str,
+                                                                    "status": str}).to_dict("records")
 
 
 METRIC_CELLS_OF = METRIC_CELLS

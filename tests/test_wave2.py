@@ -399,7 +399,7 @@ def test_run_matrix_counts():
     rs = matrix.to_runspec(next(r for r in doc["runs"] if r["arm"] == "U2" and r["cell"] == "MV-mix"), {})
     assert rs.hp == {"refresh": 15}
     with pytest.raises(offline.OfflineStateError):
-        matrix.to_runspec(next(r for r in doc["runs"] if r["arm"] == "N3"), {})
+        matrix.to_runspec(next(r for r in doc["runs"] if r["arm"] == "N3"), {"case33bw": {"N3": {}}})
 
 
 def test_matrix_needs_full_checkpoint_decision(tmp_path):

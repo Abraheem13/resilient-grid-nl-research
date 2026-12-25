@@ -389,6 +389,59 @@ def frozen_hp(record: dict) -> dict:
     return hp
 
 
+ESCALATION_KIND = "escalation_tuning"      # second record file: tuning_record/mvrural_x2_escalation.json
+
+
+def mv_escalation_arms() -> tuple:
+    """F's arms without TP-2 tuning, tuned only for an MV-mix escalation (B7 reuses B8's winner)."""
+    return tuple(a for a in matrix.MV_UNTUNED if a not in matrix.REUSES_B8)
+
+
+def _norm(x):
+    import json
+    return json.loads(json.dumps(x, sort_keys=True, default=str))
+
+
+def escalation_record(feeder: str, results_root, offline_dir, core_record_path) -> dict:
+    """Plan §A6.3: the MV-mix escalation tunes F's untuned arms on TP-2 by the frozen rule. Their scores go into a
+    SECOND file, so that the core record keeps its hash. The evaluation is re-run with the extra arms, and the core
+    part must come out identical to the core record (else ValueError); the file holds only the extra arms, the
+    core record's sha256 and the extra arms' frozen hp (B7 follows B8)."""
+    import hashlib
+    core_record_path = pathlib.Path(core_record_path)
+    core = _norm(json.loads(core_record_path.read_text()))
+    extra = mv_escalation_arms()
+    full = _norm(evaluate(feeder, results_root, offline_dir, extra_arms=extra))
+    changed = sorted(a for a in core["arms"] if full["arms"].get(a) != core["arms"][a])
+    if changed:
+        raise ValueError(f"escalation tuning changed the core record's arms {changed}: the core record is not reproduced")
+    hp = frozen_hp(full)
+    arms = {a: full["arms"][a] for a in extra}
+    return dict(version=RECORD_VERSION, kind=ESCALATION_KIND, feeder=feeder,
+                core_record_sha256=hashlib.sha256(core_record_path.read_bytes()).hexdigest(), arms=arms,
+                scores={a: full["scores"][a] for a in extra},
+                frozen_hp={a: hp[a] for a in extra + tuple(matrix.REUSES_B8)},
+                cpu_h={a: v for a, v in full.get("cpu_h", {}).items() if a in extra})
+
+
+def merge_escalation_record(core: dict, esc: dict, core_sha256: str) -> dict:
+    """The core record with the escalation arms added. Refuses a record of another core file, another feeder, a
+    wrong kind, or one that redefines a core arm."""
+    if esc.get("kind") != ESCALATION_KIND or esc.get("version") != RECORD_VERSION:
+        raise ValueError(f"escalation record: kind {esc.get('kind')!r} / version {esc.get('version')!r}")
+    if esc.get("feeder") != core.get("feeder"):
+        raise ValueError(f"escalation record of {esc.get('feeder')}, core record of {core.get('feeder')}")
+    if esc.get("core_record_sha256") != core_sha256:
+        raise ValueError("escalation record was made from another core record (sha256 differs)")
+    clash = sorted(set(esc["arms"]) & set(core["arms"]))
+    if clash:
+        raise ValueError(f"escalation record redefines core arms {clash}")
+    out = dict(core, arms=dict(core["arms"], **esc["arms"]), scores=dict(core["scores"], **esc["scores"]),
+               cpu_h=dict(core.get("cpu_h") or {}, **(esc.get("cpu_h") or {})))
+    out["frozen_hp"] = dict(core.get("frozen_hp") or {}, **esc["frozen_hp"])
+    return out
+
+
 def write_record(record: dict, path) -> None:
     def enc(x):
         if isinstance(x, float) and not math.isfinite(x):

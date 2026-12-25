@@ -134,12 +134,21 @@ def test_arms_without_fiv_unaffected(tmp_path, arm):
             run(RunSpec("case33bw", "33-ii", D, 0, arm, days=0, gamma0=str(offline.gamma0_path(rp))))
 
 
+class _AnyHP(dict):
+    """A frozen hp table with an (empty) entry for every arm and trial: to_runspec never defaults silently."""
+    def __missing__(self, k):
+        return _AnyHP()
+
+
+ANY_HP = _AnyHP()
+
+
 def test_matrix_assigns_one_gamma0_per_feeder():
     doc = matrix.generate(None, draft=True)
     rows = [r for r in doc["runs"] + doc["tuning_runs"] if r["arm"] in FIV]
-    specs = [matrix.to_runspec(r, {}, "/off") for r in rows]
+    specs = [matrix.to_runspec(r, ANY_HP, "/off") for r in rows]
     by_f = {}
     for s in specs:
         by_f.setdefault(s.feeder, set()).add(s.gamma0)
     assert by_f == {"case33bw": {"/off/case33bw/rec_gamma0"}, "mvrural_x2": {"/off/mvrural_x2/rec_gamma0"}}
-    assert all(matrix.to_runspec(r, {}, "/off").gamma0 is None for r in doc["runs"] if r["arm"] not in FIV)
+    assert all(matrix.to_runspec(r, ANY_HP, "/off").gamma0 is None for r in doc["runs"] if r["arm"] not in FIV)

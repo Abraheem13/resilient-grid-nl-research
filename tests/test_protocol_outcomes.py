@@ -533,8 +533,8 @@ def test_abstract_partitions_sum_to_six_and_d_overlaps():
     assert "(1 statistically worse)" in r["cost_clause"]
     assert "worse in 2 (1.00 %; 1 via violation-minutes)" in r["cost_clause"]       # D-028 §6.2: VM-only out of [x]
     assert r["c_vm"] == 1 and r["x"] == [1.0]
-    assert r["vm_clause"] == "Violation-minutes were non-inferior in 4 of 6, inconclusive in 1, higher in 1."
-    assert "audit failed in 1" in O.abstract_counts(out, audits={"33-ii": "failed"})["cost_clause"]
+    assert r["vm_clause"] == "Violation-minutes: non-inferior in 4 of 6, inconclusive in 1, higher in 1."
+    assert "1 audit-failed" in O.abstract_counts(out, audits={"33-ii": "failed"})["cost_clause"]
     assert "not audited" in O.abstract_counts(out)["cost_clause"]
     for t, _ in out:
         if isinstance(t, O.Contrast) and t.cell == "33-ii":
@@ -547,7 +547,7 @@ def test_abstract_all_non_inferior_and_slot_count_enforced():
     r = O.abstract_counts(out)
     assert (r["a"], r["b"], r["c"], r["d"]) == (6, 0, 0, 0)
     assert r["cost_clause"] == "our nested-learning estimator was non-inferior at 0.25 % of the no-control cost in all 6 comparisons."
-    assert r["vm_clause"] == "Violation-minutes were non-inferior in all 6."
+    assert r["vm_clause"] == "Violation-minutes: non-inferior in all 6."
     with pytest.raises(ValueError):
         O.abstract_counts(out[:-1])
 
@@ -607,7 +607,7 @@ def test_d_positive_never_writes_all_6_and_void_is_never_a_number():
     out = _f2([[bt(0.0, 0.05)]] * 6, u1=u1)
     r = O.abstract_counts(out, audits={"33-ii": "passed"})
     assert r["d"] == 1 and "in 6 of 6 comparisons" in r["cost_clause"] and "all 6" not in r["cost_clause"]
-    assert r["vm_clause"] == "Violation-minutes were non-inferior in 6 of 6."
+    assert r["vm_clause"] == "Violation-minutes: non-inferior in 6 of 6."
     def d(ivs, metric, cell, **kw):
         return O.difference_test(cell, "B0", "B1", metric, ivs, **kw)
     void = [S.void_interval("hier_boot")]
@@ -622,3 +622,18 @@ def test_d_positive_never_writes_all_6_and_void_is_never_a_number():
     q = O.droop_clause(f4b)
     assert q["n_d"] == 5 and q["failed_slots"] == ["MV-mix:iii"] and q["clause"].endswith("fell in none of 5.")
     assert "no value (run failures)" in f4b[5]["label"]
+
+
+def test_droop_clause_no_feasible_b1_and_abstract_word_count():
+    nf = [O.no_feasible_test(c, "B0", "B1", O.METRIC_TESTS[m], m) for c in SLOTS for m in ("cost", "VM", "VI")]
+    O.apply_family(nf, "F4", [O.test_key(t) for t in nf])
+    q = O.droop_clause(nf)
+    assert q["n_d"] == 0 and q["clause"] == "the droop comparison failed (no feasible droop configuration)."
+    assert all(t["code"] == O.NO_FEASIBLE for t in nf)
+    # the longest fill (every clause, failed audit) stays within 200 words (FR §9.4)
+    ab = dict(cost_clause="our nested-learning estimator was non-inferior at 0.25 % of the no-control cost in 1 of 6 "
+              "comparisons (1 statistically worse), inconclusive in 1 (1 with run failures), worse in 1 (0.40 %; 1 via "
+              "violation-minutes), infeasible in 1; 2 were unexpectedly better (0.30–0.50 %; exploratory; 1 audit-failed).",
+              vm_clause="Violation-minutes: non-inferior in 1 of 5, inconclusive in 2, higher in 2.",
+              droop_clause="the nominal-model controller changed cost -1.20–-0.30 %; violation-minutes fell in 2 of 6, rose in 1.")
+    assert len(O.abstract_text(ab).split()) == 200

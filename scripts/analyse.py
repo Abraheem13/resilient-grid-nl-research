@@ -10,10 +10,14 @@ Analysis after the freeze); everything else from the results folder. Steps:
 
   1. lock: prereg/SHA256SUMS valid and the code tree equal to the frozen one (manifest.check_code); the code
      constants equal thresholds.yaml (analysis.check_constants); the output folder is new;
-  2. tuning record per feeder (sha256 logged) -> frozen hp table -> RunSpecs of every evaluation row;
+  2. tuning record per feeder (sha256 logged) -> matrix.core_rows (the frozen generator the launcher also uses: the
+     run matrix without the arms that have no feasible configuration, plus the B1-1547 rows) -> RunSpecs;
   3. loader (runs, windows, days, completeness; twice-failed runs kept as failures, any run that is missing, stale
      or incomplete stops the analysis) -> tables on disk -> read back: the analysis sees only the tables on disk;
-  4. analysis (F2 to F5, E, comparator, abstract) -> codes.json, abstract.json / abstract.txt;
+  4. analysis; A5's point-form rule decides the escalations: their rows (matrix.escalation_rows; MV-mix with the
+     escalation tuning record) join a second pass, except cells the checkpoint recorded as 'triggered, not run';
+     the audited cells' audit rows (matrix.audit_rows, seed branch `audit`) are loaded into tables/audit/;
+     -> codes.json, abstract.json / abstract.txt;
   5. arms.csv (loader.arms_table) -> Tab. S-ALL (Analysis.s_all_full) -> s_all.json;
   6. manifest.json: sha256 of every input and output, code tree, package pins, versions, status.
 
@@ -27,20 +31,21 @@ Results folder layout (docs/RUN_TABLES.md, "Results folder"):
   <results>/offline/              offline states <feeder>/<arm>/... and the REC Gamma_0 (runner.offline)
   <results>/tuning_record/<feeder>.json   runner.tuning.write_record, one per feeder (TP-1 case33bw, TP-2 mvrural_x2)
   <results>/timing/timing.json    the timing checkpoint (scripts/run_timing.py); wall time per tick
-  <results>/audits/audits.json    the audit's result file (protocol.analysis.read_audits), if the audits ran
+  <results>/tuning_record/mvrural_x2_escalation.json   the MV-mix escalation's tuning (tuning.escalation_record)
+  <results>/audits/audits.json    audit parts the code cannot compute (a: test_no_label_leak on the frozen tree)
 """
 from __future__ import annotations
 
 import argparse
 import datetime
 import hashlib
+import inspect
 import json
 import pathlib
 import sys
 
 VERSION = "cvvbench-analyse-v1"
 FEEDERS = ("case33bw", "mvrural_x2")
-ESCALATION_ROLES = ("escalation", "escalation_tuning")
 
 
 def _sha(p) -> str:
@@ -144,53 +149,90 @@ def run(results, out) -> dict:
         recs, rsha = tuning_records(results)                           # 2
         man["inputs"]["tuning_record"] = rsha
         rm = yaml.safe_load((manifest.PREREG / "run_matrix.yaml").read_text())
-        lad = rm["ladder"]
-        rows = [r for r in rm["runs"] if r.get("cell_role") not in ESCALATION_ROLES]
-        man["b1_1547"] = {f: matrix.b1_1547_status(recs[f]) for f in FEEDERS}
-        if lad.get("b1_1547") == matrix.NOT_RUN_WALL:                  # the checkpoint's KR-6 decision (FR §8.9)
-            man["b1_1547"] = {f: matrix.NOT_RUN_WALL for f in FEEDERS}
-        else:
-            rows += matrix.b1_1547_rows(recs, int(lad["seeds"]), int(lad["mv_months"]))   # frozen generator (§8.11)
-        hp_table = {f: tuning.frozen_hp(recs[f]) for f in FEEDERS}
+        rows, info = matrix.core_rows(rm, recs)                         # frozen generator: launcher and analysis
+        planned = [r for r in rm["runs"] if r.get("cell_role") == "core"]
+        man["checkpoint"] = info["checkpoint"]; man["b1_1547"] = info["b1_1547"]; man["arm_status"] = info["arm_status"]
         offline_dir = str(results / "offline")
         audits = results / "audits" / "audits.json"
         man["inputs"]["audits"] = _sha(audits) if audits.exists() else None
         cfg = A.load_config()
-        tun = A.tuning_from_record(recs)
+        params = set(inspect.signature(A.Analysis).parameters)
+        state = dict(recs=recs, audit_data=None)
 
-        def tables_and_analysis(rows_):                                 # 3 and 4: tables on disk -> Analysis
+        def load(rows_, sub):                                          # 3: loader -> tables on disk -> read back
+            hp_table = {f: tuning.frozen_hp(state["recs"][f]) for f in FEEDERS}
             specs = [matrix.to_runspec(r, hp_table, offline_dir) for r in rows_]
             T_ = loader.load_tables(results / "runs", rows_, specs, require_complete=False)
-            loader.write_tables(T_, out / "tables")
+            loader.write_tables(T_, out / sub)
             comp = T_["completeness"]
             bad = {s_: n for s_, n in comp["by_status"].items() if s_ in ("missing", "stale", "incomplete", "no_reference")}
             if bad:
-                return T_, None, f"incomplete: runs {bad} must be run or re-run, never analysed (tables/completeness.json)"
+                return T_, None, f"runs {bad} must be run or re-run, never analysed ({sub}/completeness.json)"
             nf = [r for r in comp["runs"] if r["status"] != "OK" and not r.get("final")]
             if nf:
-                return T_, None, f"incomplete: {len(nf)} failed runs without their retry (final: false)"
-            back = loader.read_tables(out / "tables")
-            an_ = A.Analysis(A.Data(back["runs"], back["windows"], back["days"]), cfg, tun,
-                             audits=audits if audits.exists() else None, b1_1547_status=man["b1_1547"])
-            return T_, an_, None                                         # G2 file, entropy, B: frozen values (A5)
+                return T_, None, f"{len(nf)} failed runs without their retry (final: false)"
+            return T_, loader.read_tables(out / sub), None
 
-        T, an, why = tables_and_analysis(rows)
+        def analysis(back):                                             # 4: G2 file, entropy, B: frozen (A5)
+            kw = dict(audits=audits if audits.exists() else None, b1_1547_status=man["b1_1547"])
+            if "arm_status" in params:
+                kw["arm_status"] = man["arm_status"]
+            if "audit_data" in params and state["audit_data"] is not None:
+                kw["audit_data"] = state["audit_data"]
+            return A.Analysis(A.Data(back["runs"], back["windows"], back["days"]), cfg,
+                              A.tuning_from_record(state["recs"]), **kw)
+
+        T, back, why = load(rows, "tables")
         if why:
-            return finish(why)
+            return finish("incomplete: " + why)
+        an = analysis(back)
         trig = sorted(c for c, e in an.escalation.items() if e["triggered"])          # A5's point-form rule
-        man["escalation"] = {c: e["status"] for c, e in an.escalation.items()}
-        if trig:                                                        # the rule, never an argument, adds the F- rows
-            rows += [r for c in trig for r in matrix.escalation(c, dict(seeds=lad["seeds"], mv_months=lad["mv_months"]))
-                     if r["cell_role"] == "escalation"]
-            T, an, why = tables_and_analysis(rows)
+        man["escalation_triggered"] = trig
+        if trig:                                                        # the rule, never an argument, adds rows
+            runnable = [c for c in trig if c not in info["checkpoint"]["escalation_not_run"]]
+            if "MV-mix" in runnable:                                    # §A6.3: F's untuned arms tuned on TP-2 first
+                p = results / "tuning_record" / "mvrural_x2_escalation.json"
+                if not p.exists():
+                    return finish(f"incomplete: MV-mix escalation triggered; its tuning record {p.name} is missing "
+                                  "(tuning.escalation_record)")
+                state["recs"] = dict(recs, mvrural_x2=tuning.merge_escalation_record(
+                    recs["mvrural_x2"], json.loads(p.read_text()), rsha["mvrural_x2"]))
+                man["inputs"]["tuning_record_escalation"] = {"mvrural_x2": _sha(p)}
+                man["arm_status"] = matrix.arm_status(state["recs"])
+            er, est = matrix.escalation_rows(trig, rm, state["recs"])
+            man["escalation_rows"] = est
+            planned += [r for c in runnable for r in matrix.escalation(c, dict(seeds=rm["ladder"]["seeds"],
+                        mv_months=rm["ladder"]["mv_months"])) if r["cell_role"] == "escalation"]
+            rows = rows + er
+            T, back, why = load(rows, "tables")
             if why:
-                return finish(f"escalation triggered in {trig}: " + why)
+                return finish(f"incomplete: escalation {est}: " + why)
+            an = analysis(back)
             again = sorted(c for c, e in an.escalation.items() if e["triggered"])
             if again != trig:
                 raise RuntimeError(f"escalation rule changed between passes: {trig} -> {again}")
-            man["escalation"] = {c: e["status"] for c, e in an.escalation.items()}
-        man["inputs"]["analysis"] = an.inputs                           # G2 path + sha256, entropy, B, audits
+        man["escalation"] = {c: e["status"] for c, e in an.escalation.items()}
         res = an.run()
+        audited = sorted({A.MATRIX_CELL[c.cell] for c, _ in res["F2"] if getattr(c, "audit", False)})
+        not_run = set(info["checkpoint"]["escalation_not_run"]) & set(trig)
+        man["audit_cells"] = audited
+        aud = [c for c in audited if c not in not_run]                  # 'triggered, not run': not audited
+        if aud:                                                         # 5: audit seeds (branch audit), frozen generator
+            ar = matrix.audit_rows({c: res["comparator"][c] for c in aud}, rm)
+            _, aback, why = load(ar, "tables/audit")
+            if why:
+                return finish(f"incomplete: audit of {aud}: " + why)
+            state["audit_data"] = A.Data(aback["runs"], aback["windows"], aback["days"])
+            if "audit_data" not in params:
+                man["audit_note"] = "audit tables written (tables/audit/); Analysis has no audit_data input yet (A5)"
+            else:
+                an = analysis(back)
+                res = an.run()
+        man["inputs"]["analysis"] = an.inputs                           # G2 path + sha256, entropy, B, audits
+        hp_table = {f: tuning.frozen_hp(state["recs"][f]) for f in FEEDERS}
+        recs = state["recs"]
+        ran = {(r["feeder"], r["cell"], r["arm"], r.get("variant") or "") for r in rows}
+        dropped = [r for r in planned if (r["feeder"], r["cell"], r["arm"], r.get("variant") or "") not in ran]
         codes = {k: res[k] for k in res if k != "abstract"}
         _json(codes, out / "codes.json")
         _json(res["abstract"], out / "abstract.json")
@@ -203,7 +245,8 @@ def run(results, out) -> dict:
             return finish("incomplete: a tuning record has no 'cpu_h' (written by tuning.evaluate from 2026-12-24)")
         rows_a = loader.arms_table(T, m={f: der_count(f) for f in FEEDERS}, frozen_hp=hp_table, timing=timing,
                                    tuning_h={f: recs[f]["cpu_h"] for f in FEEDERS},
-                                   offline_h={f: loader.offline_cpu_h(f, offline_dir) for f in FEEDERS})
+                                   offline_h={f: loader.offline_cpu_h(f, offline_dir) for f in FEEDERS},
+                                   arm_status=man["arm_status"], dropped_rows=dropped)
         loader.write_arms(rows_a, out / "tables")
         ra = loader.read_arms(out / "tables")
         try:

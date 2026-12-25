@@ -39,7 +39,7 @@ def _arm_cols(a):
 
 
 def make(cfg, *, excess=0.2, delta=None, vm_delta=None, draw_sd=0.02, seed_sd=0.02, noise=0.05, vm_noise=0.3,
-         fail=None, drop=None, rng=None, sec_delta=None, vm_base=0.5, extra_arms=None) -> A.Data:
+         fail=None, drop=None, rng=None, sec_delta=None, vm_base=0.5, extra_arms=None, omit_arms=None) -> A.Data:
     """Per-window excess x = excess (all non-oracle arms) + delta[(mc, arm)] + arm x draw effect (draw_sd) +
     run effect (seed_sd, shared by the run's windows) + window noise; U1 x = 0. VM per window (window cells) or per
     day (whole-run cells) = 0.5 + vm_delta[(mc, arm)] + noise. fail: {(mc, arm): [(draw, seed, status)]};
@@ -50,6 +50,7 @@ def make(cfg, *, excess=0.2, delta=None, vm_delta=None, draw_sd=0.02, seed_sd=0.
     for mc, arms in arms_of(cfg).items():
         cell = A.MATRIX_CELL[mc]
         arms = list(arms) + list((extra_arms or {}).get(mc, ()))      # e.g. escalation F- arms, B1_1547
+        arms = [a for a in arms if a not in (omit_arms or {}).get(cell, ())]   # e.g. no feasible configuration
         for a in arms:
             de = {d: rng.normal(0, draw_sd) for d in cfg["draws"][cell]}
             fl = {(d, s): st for d, s, st in fail.get((mc, a), [])}
@@ -101,6 +102,13 @@ def tuning(cfg, first=None, scores=None) -> dict:
                 sc[a] = dict(J=j, excess=0.2)
         out[cell] = sc
     return out
+
+
+def infeasible(tun: dict, cell: str, *arms) -> dict:
+    """Mark arms of a tuning-score dict as 'no feasible configuration' (as analysis.tuning_from_record does)."""
+    for a in arms:
+        tun[cell][a] = dict(J=float("inf"), excess={}, infeasible=True, status="no_feasible_configuration")
+    return tun
 
 
 def record(cfg, terms=None, infeasible=()) -> dict:

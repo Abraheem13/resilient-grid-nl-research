@@ -155,6 +155,7 @@ class Contrast:
     item9: list = field(default_factory=list)   # CI-form item-9 triggers (D-028 §5.1: the [d] overlay)
     base_code: str = ""              # code before the item-9 relabel (D-028 §5.2 classes); Holm applied in F2
     holm_pass: bool | None = None    # this contrast's TOST passed Holm F2
+    no_feasible: bool = False        # an arm of the contrast has no feasible configuration: p = 1 in Holm (proposal)
 
     def __post_init__(self):
         if "-vs-" in self.contrast:
@@ -254,6 +255,8 @@ def _pct(c: Contrast, m: float) -> str:
 def outcome_label(c: Contrast) -> str:
     """The printed outcome (D-023 §2 item 3, item 6; §8 G-2, G-3; D-026 §3, §4). The code letter stays T in tables;
     in a label cell the words 'tie', 'equivalent' and 'matched' are never printed."""
+    if c.no_feasible:
+        return NO_FEASIBLE
     d = _delta(c)
     if c.code != "T":
         return f"{c.code} ({d})"
@@ -389,6 +392,25 @@ def vm_noninferiority(cell: str, vm: list, contrast: str = "", arm: str = "", vs
 
 
 METRIC_TESTS = {"cost": "diff_cost", "VM": "diff_VM", "VI": "diff_VI"}
+NO_FEASIBLE = "no feasible configuration"   # thresholds tuning.all_trials_infeasible (D-022 item 8)
+
+
+def no_feasible_test(cell: str, arm: str, vs: str, test: str, metric: str | None = None, why: str = "") -> dict:
+    """A roster test whose arm (or comparator) has no feasible configuration: it keeps its place in the family with
+    p = 1 (orchestrator proposal; FR D-028 §9 pending), code 'no feasible configuration', no number printed."""
+    return dict(cell=cell, arm=arm, vs=vs, test=test, metric=metric, ivs=[], code=NO_FEASIBLE, p=1.0, holds=False,
+                per_procedure=[], all_zero=False, exploratory=False, failure_rule_hit=False, run_failures=0,
+                no_feasible=True, flags=[f"{NO_FEASIBLE}: {why or arm}"], label=f"{arm} − {vs}: {NO_FEASIBLE} ({why or arm})")
+
+
+def no_feasible_contrast(cell: str, arm: str, vs: str, procs: list, exploratory: bool = False, why: str = "") -> "Contrast":
+    """F2 / E placeholder Contrast (void intervals, never formatted), code and label 'no feasible configuration'."""
+    v = [S.void_interval(n, df) for n, df in procs]
+    c = Contrast(cell=cell, contrast=f"{arm}-vs-{vs}", cost=v, comparator_excess=0.0, vm=list(v), vs_u1=list(v),
+                 vs_R={}, ceiling=None, exploratory=exploratory, no_feasible=True)
+    c.code = c.base_code = NO_FEASIBLE; c.label = NO_FEASIBLE
+    c.flags.append(f"{NO_FEASIBLE}: {why or arm}"); c.draw_sd = float("nan"); c.sim_rate = dict(text=NO_FEASIBLE); c.bca = {}
+    return c
 IDENTICAL = "identical in every run"
 SAME_DIFF = "same difference in every run"          # constant non-zero difference (A10 recheck, A5 item)
 
@@ -462,12 +484,16 @@ def apply_family(tests: list, family: str, roster=None, alpha: float = S.ALPHA, 
         own = {}
         for c in pool:
             k = (c.cell, c.arm, "B0", "vm_ni")
+            if c.no_feasible:
+                own[k] = given.pop(k, None) or no_feasible_test(c.cell, c.arm, "B0", "vm_ni", "VM")
+                continue
             own[k] = given.pop(k) if k in given else vm_noninferiority(c.cell, c.vm, c.contrast, c.arm, "B0",
                                                                         failure_rule_hit=c.failure_rule_hit,
                                                                         run_failures=c.run_failures)
         nis = list(own.values()) + list(given.values())
         _check_roster(pool + nis, roster, family)
-        items = [(c, max(S.p_tost(iv, S.tie_margin(c.comparator_excess)) for iv in c.cost)) for c in pool]
+        items = [(c, 1.0 if c.no_feasible else max(S.p_tost(iv, S.tie_margin(c.comparator_excess)) for iv in c.cost))
+                 for c in pool]
         items += [(t, t["p"]) for t in nis]
         rej, adj = S.holm([p for _, p in items], alpha)
         for (t, _), r in zip(items, rej):
@@ -491,7 +517,7 @@ def apply_family(tests: list, family: str, roster=None, alpha: float = S.ALPHA, 
         for t in tests:
             if isinstance(t, Contrast):
                 t.exploratory = True
-                out.append((t, max(S.p_tost(iv, S.tie_margin(t.comparator_excess)) for iv in t.cost)))
+                out.append((t, 1.0 if t.no_feasible else max(S.p_tost(iv, S.tie_margin(t.comparator_excess)) for iv in t.cost)))
             else:
                 t["exploratory"] = True; out.append((t, t.get("p", float("nan"))))
         return out
@@ -528,6 +554,8 @@ def cost_class(c: Contrast) -> str:
     Taken from the code BEFORE the item-9 relabel, so that [d] can overlap a T (§5.2: overlay, not a class)."""
     if c.holm_pass is None:
         raise ValueError(f"{c.cell}: apply Holm F2 first")
+    if c.no_feasible:
+        return "e"                                   # FR §9.1: NF, a class of its own
     if c.base_code == "L":
         return "c"
     vm = getattr(c, "vm_test", None)
@@ -553,6 +581,10 @@ def _fail_slot(t) -> bool:
     return bool(t.get("failure_rule_hit")) or str(t.get("code", "")).startswith("inconclusive (run failures")
 
 
+def _nf_slot(t) -> bool:
+    return bool(t.no_feasible if isinstance(t, Contrast) else t.get("no_feasible"))
+
+
 def _number(ivs, what):
     """FR §8.1: a void interval is never formatted as a number."""
     if any(S.is_void(iv) for iv in ivs):
@@ -573,18 +605,21 @@ def droop_clause(f4: list) -> dict:
         raise ValueError("apply Holm F4 first")
     vm_of = {t["cell"]: t for t in vm}
     failed = sorted({t["cell"] for t in cost + vm if _fail_slot(t)})
-    keep = [t for t in cost if t["cell"] not in failed]
+    nf = sorted({t["cell"] for t in cost + vm if _nf_slot(t)})          # B1 without a feasible configuration
+    keep = [t for t in cost if t["cell"] not in failed and t["cell"] not in nf]
     n_d = len(keep)
     if n_d == 0:
-        return dict(x1=None, x2=None, v=0, r=0, n_d=0, failed_slots=failed,
-                    clause="the droop comparison failed (run failures).")
+        txt = ("the droop comparison failed (no feasible droop configuration)." if nf and not failed else
+               "the droop comparison failed (run failures)." if failed and not nf else
+               "the droop comparison failed (run failures; no feasible droop configuration).")   # FR §9.2; mixed: issue
+        return dict(x1=None, x2=None, v=0, r=0, n_d=0, failed_slots=failed, no_feasible_slots=nf, clause=txt)
     est = sorted(round(_number(t["ivs"], f"droop {t['cell']}"), 2) + 0.0 for t in keep)
     x1, x2 = est[0], est[-1]
     v = sum(vm_of[t["cell"]]["code"] == "W" for t in keep); r = sum(vm_of[t["cell"]]["code"] == "L" for t in keep)
     rng = f"{x1:+.2f}" if x1 == x2 else f"{x1:+.2f}–{x2:+.2f}"          # one token, en dash, no spaces (FR §8)
     txt = (f"the nominal-model controller changed cost {rng} %; violation-minutes fell in "
            f"{v if v else 'none'} of {n_d}" + (f", rose in {r}" if r else "") + ".")
-    return dict(x1=x1, x2=x2, v=v, r=r, n_d=n_d, failed_slots=failed, clause=txt)
+    return dict(x1=x1, x2=x2, v=v, r=r, n_d=n_d, failed_slots=failed, no_feasible_slots=nf, clause=txt)
 
 
 def _count(n: int, d: int, unit: str = "") -> str:
@@ -604,64 +639,92 @@ def abstract_counts(f2: list, audits: dict | None = None, f4: list | None = None
     if len(cs) != N_SLOTS or len(vms) != N_SLOTS:
         raise ValueError(f"F2 must hold {N_SLOTS} cost and {N_SLOTS} VM tests, got {len(cs)} and {len(vms)}")
     cls = {c.cell: cost_class(c) for c in cs}
-    n = {k: sum(v == k for v in cls.values()) for k in "abc"}
+    n = {k: sum(v == k for v in cls.values()) for k in "abce"}
     k = sum(c.worse for c in cs if cls[c.cell] == "a")
     k_any = sum(c.worse_any for c in cs if cls[c.cell] == "a")
     fails = [c.cell for c in cs if c.failure_rule_hit]
+    nfs = [c.cell for c in cs if c.no_feasible]
     f = len(fails)
     assert all(cls[x] == "b" for x in fails)
-    D = [c for c in cs if c.item9 and cls[c.cell] != "c" and not c.failure_rule_hit]   # CI form; §8.2
+    D = [c for c in cs if c.item9 and cls[c.cell] not in ("c", "e") and not c.failure_rule_hit]   # CI form; §8.2, §9.1
     audits = audits or {}
     au = {c.cell: audits.get(c.cell, "not run") for c in D}
     f_audit = sum(v == "failed" for v in au.values())
-    m = {x: sum(vm_class(t) == x for t in vms) for x in ("m1", "m2", "m3")}
+    vm_nf = {t["cell"] for t in vms if t.get("no_feasible")}
+    n_m = N_SLOTS - len(vm_nf)                                                # FR §9.1: [n_m] = 6 - e
+    m = {x: sum(vm_class(t) == x for t in vms if t["cell"] not in vm_nf) for x in ("m1", "m2", "m3")}
     L = [c for c in cs if cls[c.cell] == "c"]
     vm_only = [c for c in L if not all(iv.ci95[0] > 0 for iv in c.cost)]   # D-028 §6.2: cost harm not shown
     cp = len(vm_only)
     x = [_number(c.cost, c.cell) for c in L if c not in vm_only]          # [x]: cost-harm losses only
     y = [-_number(c.cost, c.cell) for c in D]
-    assert n["a"] + n["b"] + n["c"] == N_SLOTS and sum(m.values()) == N_SLOTS
+    assert n["a"] + n["b"] + n["c"] + n["e"] == N_SLOTS and sum(m.values()) == n_m
     d = len(D)
     U = "0.25 % of the no-control cost"
     parts = []
+
+    def cnt(v):                                       # the first clause carries "of 6 comparisons" (or "all 6 ...")
+        return _count(v, d, "comparisons") if not parts or v == N_SLOTS else str(v)
     if n["a"]:
-        parts.append(f"non-inferior at {U} in {_count(n['a'], d, 'comparisons')}" + (f" ({k} statistically worse)" if k else ""))
+        parts.append(f"non-inferior at {U} in {cnt(n['a'])}" + (f" ({k} statistically worse)" if k else ""))
     if n["b"]:
-        first = not parts
-        cnt = _count(n["b"], d, "comparisons") if first or n["b"] == N_SLOTS else str(n["b"])
-        parts.append(f"inconclusive in {cnt}" + (f" ({f} failed runs)" if f else ""))
+        parts.append(f"inconclusive in {cnt(n['b'])}" + (f" ({f} with run failures)" if f else ""))      # FR §9.3 (2)
     if n["c"]:
-        first = not parts
-        cnt = _count(n["c"], d, "comparisons") if first or n["c"] == N_SLOTS else str(n["c"])
         paren = ("(via violation-minutes)" if cp == n["c"] else
                  f"({_rng(x)} %" + (f"; {cp} via violation-minutes)" if cp else ")"))
-        parts.append(f"worse in {cnt} {paren}")
+        parts.append(f"worse in {cnt(n['c'])} {paren}")
+    if n["e"]:
+        parts.append(f"infeasible in {cnt(n['e'])}")                                               # FR §9.1
     cost_txt = ", ".join(parts)
     if D:
         if f_audit:
-            aw = f"exploratory; audit failed in {f_audit}"
+            aw = f"exploratory; {f_audit} audit-failed"                                          # FR §9.3 (8), §9.4
         elif any(v != "passed" for v in au.values()):
-            aw = "exploratory; not audited"
+            aw = "exploratory; not audited"                                                      # not ruled: issue list
         else:
             aw = "exploratory, audited"
         cost_txt += f"; {d} {'was' if d == 1 else 'were'} unexpectedly better ({_rng(y)} %; {aw})"   # FR §8.4 (b)
-    vp = []
-    if m["m1"]:
-        vp.append(f"non-inferior in {_count(m['m1'], d)}")                           # FR §8.4 (a), §8.5
-    if m["m2"]:
-        vp.append(f"inconclusive in {_count(m['m2'], d) if not vp or m['m2'] == N_SLOTS else m['m2']}")
-    if m["m3"]:
-        vp.append(f"higher in {_count(m['m3'], d) if not vp or m['m3'] == N_SLOTS else m['m3']}")
-    vm_txt = "Violation-minutes were " + ", ".join(vp) + "."
-    out = dict(n=N_SLOTS, a=n["a"], b=n["b"], c=n["c"], c_vm=cp, k=k, k_any=k_any, d=d, f=f, failed_slots=fails,
+    if n_m == 0:
+        vm_txt = "Violation-minutes: not tested (no feasible configuration)."                   # not ruled: issue list
+    else:
+        def vc(v, first):
+            return (f"all {n_m}" if v == n_m and d == 0 else f"{v} of {n_m}") if first or v == n_m else str(v)
+        vp = []
+        for key, word in (("m1", "non-inferior"), ("m2", "inconclusive"), ("m3", "higher")):
+            if m[key]:
+                vp.append(f"{word} in {vc(m[key], not vp)}")
+        vm_txt = "Violation-minutes: " + ", ".join(vp) + "."
+    out = dict(n=N_SLOTS, a=n["a"], b=n["b"], c=n["c"], e=n["e"], n_m=n_m, c_vm=cp, k=k, k_any=k_any, d=d, f=f, failed_slots=fails, no_feasible_slots=nfs,
                f_audit=f_audit, m1=m["m1"], m2=m["m2"], m3=m["m3"], x=x, y=y, classes=cls,
                d_cells=[c.cell for c in D], audits=au,
                cost_clause=f"our nested-learning estimator was {cost_txt}.", vm_clause=vm_txt)
     if f4 is not None:
         dc = droop_clause(f4)
         out.update(x1=dc["x1"], x2=dc["x2"], v=dc["v"], r=dc["r"], n_d=dc["n_d"], droop_failed_slots=dc["failed_slots"],
-                   droop_clause=dc["clause"])
+                   droop_no_feasible_slots=dc["no_feasible_slots"], droop_clause=dc["clause"])
+        out["text"] = abstract_text(out)
     return out
+
+
+# FR_ruling_B24_B25 §1 (final, §9.4): the fixed sentences of the abstract, verbatim; the three filled clauses go in.
+ABSTRACT_FIXED = (
+    "We benchmark adaptive sensitivity estimators feeding one fixed online-feedback-optimisation Volt/VAR controller, "
+    "stability-certified on a sampled operating envelope, in PV-rich feeders. None of 15 feeder–regime cells passed "
+    "both gates for adaptive estimation: identifiability and pre-specified value. Where topology changes were "
+    "identifiable (33-bus), perfect sensitivity knowledge is worth on average 0.18–0.35 % of the no-control cost by "
+    "weighting (95 % CIs within 0.03–0.48; t-interval 0.58, marginal; controller-dependent), mostly in one post-hoc "
+    "configuration (0.52 %, exploratory); where value is larger (post-fault MV feeder, 0.37 %), changes are "
+    "unidentifiable.")
+ABSTRACT_VS_C = "Versus the best tuned non-oracle alternative (adaptive, droop included), "
+ABSTRACT_NULL = ("Where perfect knowledge is worth under 0.25 %, any estimator between baseline and oracle passes; "
+                 "the null rests on the value gate.")
+ABSTRACT_VS_DROOP = "Versus tuned local-voltage droop (not designed for this cost), "
+
+
+def abstract_text(ab: dict) -> str:
+    """The whole abstract (FR §1): fixed sentences + cost clause + VM clause + mandatory sentence + droop clause."""
+    return " ".join([ABSTRACT_FIXED, ABSTRACT_VS_C + ab["cost_clause"], ab["vm_clause"], ABSTRACT_NULL,
+                     ABSTRACT_VS_DROOP + ab["droop_clause"]])
 
 
 OFO_DROOP = "certified OFO outperformed tuned droop"

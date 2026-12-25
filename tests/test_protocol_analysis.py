@@ -204,7 +204,7 @@ def test_zero_violation_minutes_everywhere_through_the_driver():
     assert all(x["code"] == "no difference shown" and x["all_zero"] and x["p"] == 1.0 for x in vm4)
     assert all(x["code"] == "NI" for x, _ in out["F5"])
     ab = out["abstract"]
-    assert (ab["a"], ab["m1"], ab["v"], ab["r"]) == (6, 6, 0, 0) and ab["vm_clause"] == "Violation-minutes were non-inferior in all 6."
+    assert (ab["a"], ab["m1"], ab["v"], ab["r"]) == (6, 6, 0, 0) and ab["vm_clause"] == "Violation-minutes: non-inferior in all 6."
     assert ab["droop_clause"].endswith("violation-minutes fell in none of 6.")
     assert out["wording_ofo_droop"]["33-i"].endswith("the claim rests on cost alone)")
     col = an.s_all_column("33-ii", "VM")
@@ -375,7 +375,7 @@ def test_failure_rule_slots_in_abstract_and_droop_clause():
     _, out = run(SR.make(CFG, delta={("33-ii", "N3"): -0.3}, fail=fl, rng=np.random.default_rng(5)))
     ab = out["abstract"]
     assert ab["f"] == 1 and ab["failed_slots"] == ["33-ii"] and ab["classes"]["33-ii"] == "b"
-    assert "33-ii" not in ab["d_cells"] and "(1 failed runs)" in ab["cost_clause"]          # §8.2: never in [d]
+    assert "33-ii" not in ab["d_cells"] and "(1 with run failures)" in ab["cost_clause"]          # §8.2: never in [d]
     c = f2(out)[("33-ii", "tost")]
     assert any(f.startswith("item 9 on 4 of 5 draws; slot under the failure rule; not counted") for f in c.flags)
     assert ab["n_d"] == 5 and ab["droop_failed_slots"] == ["33-i"] and ab["droop_clause"].endswith("of 5.")
@@ -396,7 +396,7 @@ def test_audits_read_from_the_result_file(tmp_path):
     assert out["audits"]["33-ii"] == "passed" and "exploratory, audited" in out["abstract"]["cost_clause"]
     p.write_text(json.dumps(dict(format=A.AUDIT_FORMAT, audits={"33-ii": dict(a, c_audit_estimate=0.2 * est)})))
     _, out = run(data, audits=p)
-    assert out["audits"]["33-ii"] == "failed" and "audit failed in 1" in out["abstract"]["cost_clause"]
+    assert out["audits"]["33-ii"] == "failed" and "1 audit-failed" in out["abstract"]["cost_clause"]
     p.write_text(json.dumps(dict(format="x", audits={})))
     with pytest.raises(ValueError, match="format"):
         run(data, audits=p)
@@ -421,3 +421,44 @@ def test_known_truth_codes_through_the_driver():
     tun = SR.tuning(CFG, scores={"33-i": {"B1": 0.5}, "MV-mix": {"B1": 0.5}})
     an = A.Analysis(SR.make(CFG), CFG, tun, SR.CEILINGS, entropy=S.STATS_ENTROPY, B=B)
     assert an.comparator["33-i"] == an.comparator["MV-mix"] == "B1" and an.comparator["33-iii"] == "B0"
+
+
+# ------------------------------------- arms without a feasible configuration (analyse_gaps item 1; FR §9 pending)
+def test_infeasible_baseline_keeps_its_place_with_p_one():
+    B8F = ("B8", "B7", "B8_30min", "B8_inf")
+    tun = SR.infeasible(SR.infeasible(SR.tuning(CFG, scores={"33-iii": {"B5": 0.1}}), "33-iii", "B5", "B8"), "33-i", "B1")
+    data = SR.make(CFG, omit_arms={"33-iii": ("B5",) + B8F, "33-i": ("B1",)}, rng=np.random.default_rng(21))
+    an, out = run(data, tun)
+    assert an.comparator["33-iii"] != "B5" and an.comparator["33-i"] != "B1"        # excluded from the choice
+    for f in ("F3", "F4", "F5", "E"):
+        assert len(out[f]) == len(CFG["rosters"][f])                                  # every hypothesis keeps its place
+    nf = [(t, p) for f in ("F4", "F5") for t, p in out[f] if t["code"] == O.NO_FEASIBLE]
+    assert {(t["cell"], t["arm"], t["vs"]) for t, _ in nf} >= {("33-iii", "B5", "B0"), ("33-iii", "B8_30min", "B0"),
+                                                               ("33-i", "B0", "B1")}
+    assert all(p == 1.0 and not t.get("holm_pass") for t, p in nf)
+    c = f2(out)[("33-iii", "tost")]
+    assert "B5" not in c.vs_R and any("counted as not beating N3: B5" in x for x in c.flags)
+    rk = {r["arm"]: r for r in out["F2_beside"]["33-iii"]["eval_rank"]}
+    assert rk["B5"]["rank"] is None and O.NO_FEASIBLE in rk["B5"]["note"]
+    ab = out["abstract"]
+    assert "33-i" in out["F2_beside"] and ab["n_d"] == 5 and "of 5" in ab["droop_clause"]
+    col = an.s_all_column("33-iii", "cost")
+    assert col["marks"]["B5"] == O.NO_FEASIBLE and col["point"]["B5"] is None
+    with pytest.raises(ValueError, match="has evaluation runs"):
+        A.Analysis(SR.make(CFG), CFG, tun, SR.CEILINGS, entropy=S.STATS_ENTROPY, B=B)
+
+
+def test_infeasible_n3_in_mv_mix_fills_its_f2_slots():
+    tun = SR.infeasible(SR.tuning(CFG), "MV-mix", "N3")
+    an, out = run(SR.make(CFG, omit_arms={"MV-mix": ("N3",)}, rng=np.random.default_rng(22)), tun)
+    mv = [t for t, p in out["F2"] if isinstance(t, O.Contrast) and t.cell.startswith("MV-mix")]
+    assert len(mv) == 3 and all(c.code == c.label == O.NO_FEASIBLE and not c.holm_pass for c in mv)
+    assert all(p == 1.0 for t, p in out["F2"] if (t.no_feasible if isinstance(t, O.Contrast) else t.get("no_feasible")))
+    ab = out["abstract"]
+    assert ab["a"] + ab["b"] + ab["c"] == 6 and ab["no_feasible_slots"] == ["MV-mix:background", "MV-mix:ii", "MV-mix:iii"]
+    assert all(ab["classes"][m] == "e" for m in ab["no_feasible_slots"]) and (ab["e"], ab["n_m"]) == (3, 3)
+    assert "infeasible in 3" in ab["cost_clause"] and ab["vm_clause"].startswith("Violation-minutes: ")
+    assert "of 3" in ab["vm_clause"] or "all 3" in ab["vm_clause"]
+    assert not any(m in ab["d_cells"] for m in ab["no_feasible_slots"])
+    assert an.escalation["MV-mix"]["status"].startswith("not applicable")
+    assert len(ab["text"].split()) <= 200 and ab["text"].startswith(O.ABSTRACT_FIXED)

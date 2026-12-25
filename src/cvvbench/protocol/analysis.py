@@ -283,6 +283,10 @@ class Analysis:
         self.b1_1547_status = dict(b1_1547_status or {})
         self._fail = {}
         self.escalated = set()
+        for (mc, a) in list(self.d.runs):
+            if MATRIX_CELL[mc] in tuning and a in self.infeasible(MATRIX_CELL[mc]):
+                raise ValueError(f"{mc}: arm {a} has '{O.NO_FEASIBLE}' but has evaluation runs (launcher and "
+                                 "analysis must use the same rule)")
         self.comparator = {c: self.select_comparator(c) for c in tuning}      # first pass: the cell's own C-
         self.comparator_R = dict(self.comparator)
         self.escalation = self._escalation_rule()                             # §A6.3 point form, from the data
@@ -327,6 +331,18 @@ class Analysis:
             self.audit_file = read_audits(audits); self.audits = None
             self.inputs["audits"] = dict(path=str(audits), sha256=G2.sha256(audits))
 
+    # ----- arms without a feasible configuration (D-022 item 8; tuning.all_trials_infeasible)
+    def infeasible(self, cell: str) -> set:
+        """Arms of the cell's tuning scores marked infeasible; B7 and B8's variants follow B8 (B7 reuses B8)."""
+        nf = {a for a, v in self.tuning.get(cell, {}).items() if v.get("infeasible")}
+        if "B8" in nf:
+            nf |= {"B7", "B8_30min", "B8_inf"}
+        return nf
+
+    def _nf(self, mc: str, *arms) -> list:
+        bad = self.infeasible(MATRIX_CELL[mc])
+        return [a for a in arms if a in bad]
+
     # ----- D-027 §2, §9
     def cset(self, cell: str) -> list:
         return self.cfg["comparator_set"]["escalated_cell" if cell in self.escalated else cell]
@@ -348,7 +364,12 @@ class Analysis:
             R = self._r_cset(cell)
             if set(R) == set(F) or cell not in slots:
                 continue
-            extra = [a for a in F if a not in R]
+            nf = self.infeasible(cell)
+            if "N3" in nf:
+                out[cell] = dict(triggered=False, run=False, slots={}, status=f"not applicable (N3: {O.NO_FEASIBLE})")
+                continue
+            R = [r for r in R if r not in nf]                    # an infeasible arm counts as not beating N3
+            extra = [a for a in F if a not in R and a not in nf and a not in self._r_cset(cell)]
             point = {}
             for mc in slots[cell]:
                 est = {}
@@ -392,6 +413,8 @@ class Analysis:
     # ----- failures
     def fail(self, mc: str, arm: str) -> dict:
         k = (mc, arm)
+        if self._nf(mc, arm):                     # no runs by rule; never a run failure
+            return dict(failed=[], k=0, whole_draw=[], cert_breach=False, rule=False, no_feasible=True)
         if k not in self._fail:
             cell = MATRIX_CELL[mc]
             f = self.d.failures(mc, arm, self.cfg["draws"][cell], self.cfg["seeds"])
@@ -462,13 +485,17 @@ class Analysis:
         cell = MATRIX_CELL[mc]; comp = self.resolve(vs, mc)
         if comp not in self.cset(cell):
             raise ValueError(f"{mc}: comparator {comp} not in C- (D-027 §2)")
+        bad = self._nf(mc, arm, comp)
+        if bad:
+            return O.no_feasible_contrast(mc, arm, comp, self.cfg["procedures"][mc], exploratory, why=", ".join(bad))
+        refs = [r for r in self.cset(cell) if not self._nf(mc, r)]
         rule, dropped = self._pair_fail(mc, arm, comp)
         rule = rule or self._pair_fail(mc, arm, "B0")[0]
         k = len(dropped | set(self.fail(mc, "B0")["failed"]))
         c = O.Contrast(cell=mc, contrast=f"{arm}-vs-{comp}", cost=self.intervals(mc, arm, comp, "cost"),
                        comparator_excess=self.excess(mc, comp),
                        vm=self.intervals(mc, arm, "B0", "VM"), vs_u1=self.intervals(mc, arm, "U1", "cost"),
-                       vs_R={r: self.intervals(mc, arm, r, "cost") for r in self.cset(cell)},
+                       vs_R={r: self.intervals(mc, arm, r, "cost") for r in refs},
                        ceiling=self.ceilings[mc], other_weightings=tuple(self.other.get(mc, ())),
                        vm_ceiling_ge1=float(self.ceilings[mc].get("vm_mean", 0.0)) >= 1.0,
                        exploratory=exploratory, run_failures=k, failure_rule_hit=rule,
@@ -478,6 +505,9 @@ class Analysis:
             p, _ = self.paired(mc, arm, comp, "cost")
             c.draws_used = len(p.draws)
         O.decide(c)
+        gone = self._nf(mc, *self.cset(cell))
+        if gone:                                  # thresholds: 'counts as not beating it' (item 9 (iii), escalation)
+            c.flags.append(f"C- arms with {O.NO_FEASIBLE}, counted as not beating N3: {', '.join(gone)}")
         c.draw_sd, c.sim_rate = self.draw_sd(mc, p)                     # FR §8.3 (N-4): printed on every T row
         c.bca = self.bca(mc, p, c.cost)                                 # A10 N-10: reported, never changes a code
         if len(self.cfg["draws"][cell]) == 3:
@@ -537,6 +567,8 @@ class Analysis:
     def eval_rank(self, cell: str) -> list:
         rows = []
         for a in self.cset(cell):
+            if a in self.infeasible(cell):
+                rows.append(dict(arm=a, score=None, rank=None, note=f"not ranked ({O.NO_FEASIBLE})")); continue
             if any(self.fail(mc, a)["rule"] or self.fail(mc, "U1")["rule"] for mc in RANK_MC[cell]):
                 rows.append(dict(arm=a, score=None, rank=None, note="not ranked (run failures)")); continue
             sc = [self._pe(mc, a, "U1") for mc in RANK_MC[cell]]
@@ -573,38 +605,73 @@ class Analysis:
                                      for iv in ivs)) + "; descriptive, outside every family")
             res[mc] = r
         st = self.b1_1547_status
-        keep = [r["cost"]["estimate"] for r in res.values() if not r["cost"]["failure_rule_hit"]
-                and r["cost"]["estimate"] is not None]
-        if res:
-            if keep:
+        FEED = {"case33bw": ("33-i", "33-ii", "33-iii"), "mvrural_x2": ("MV-mix:background", "MV-mix:ii", "MV-mix:iii")}
+        NAME = {"case33bw": "the 33-bus feeder", "mvrural_x2": "the MV feeder"}
+
+        def phrase(fd):                       # FR §8.7, §9.3 (5): "the best droop within the standard's ranges ..."
+            rows = {mc: r for mc, r in res.items() if mc in FEED[fd]}
+            if rows:
+                keep = [r["cost"]["estimate"] for r in rows.values() if not r["cost"]["failure_rule_hit"]
+                        and r["cost"]["estimate"] is not None]
+                if not keep:
+                    return "failed (run failures)"
                 v = sorted(round(x, 2) + 0.0 for x in keep)
-                rng = f"{v[0]:+.2f}" if v[0] == v[-1] else f"{v[0]:+.2f}–{v[-1]:+.2f}"
-                clause = f"the best droop within the standard's ranges gave {rng} % (descriptive)"
-            else:
-                clause = "the B1-1547 comparison failed (run failures)"          # not ruled: issue list
-        elif st and any(v == "rows" for v in st.values()):
-            raise ValueError("B1-1547: status 'rows' but no B1_1547 runs in the tables")
-        elif st and all(v == "B1-1547 = B1" for v in st.values()):
-            clause = B1_1547_CLAUSE["same"]
-        elif st and all(str(v).startswith("no compliant trial") for v in st.values()):
-            clause = B1_1547_CLAUSE["none"]
-        elif st and all(v == "not run (wall time)" for v in st.values()):
-            clause = B1_1547_CLAUSE["wall"]
-        else:
-            clause = None if not st else f"mixed B1-1547 status {st} (issue list)"
+                return f"gave {v[0]:+.2f} %" if v[0] == v[-1] else f"gave {v[0]:+.2f}–{v[-1]:+.2f} %"
+            sv = st.get(fd)
+            if sv == "rows":
+                raise ValueError(f"B1-1547 on {fd}: status 'rows' but no B1_1547 runs in the tables")
+            if sv is None:
+                return None
+            if sv == "B1-1547 = B1":
+                return "was the same configuration"
+            if str(sv).startswith("no compliant trial"):
+                return "none"
+            if sv == "not run (wall time)":
+                return "was not run (wall time)"
+            return f"status {sv!r}"
+        fds = [fd for fd in FEED if fd in st or any(mc in res for mc in FEED[fd])]
+        ph = {fd: phrase(fd) for fd in fds}
+        ph = {fd: v for fd, v in ph.items() if v is not None}
+
+        def full(v, lead):
+            if v == "none":
+                return "no tuning trial lay within the standard's ranges"
+            return f"{lead} {v}" + (" (descriptive)" if v.startswith("gave") else "")
+        if ph and all(v.startswith("gave") for v in ph.values()):     # rows on every feeder: one range (§8.11)
+            keep = sorted(round(r["cost"]["estimate"], 2) + 0.0 for r in res.values()
+                          if not r["cost"]["failure_rule_hit"] and r["cost"]["estimate"] is not None)
+            ph = {"all": f"gave {keep[0]:+.2f} %" if keep[0] == keep[-1] else f"gave {keep[0]:+.2f}–{keep[-1]:+.2f} %"}
+        if not ph:
+            clause = None
+        elif len(set(ph.values())) == 1:
+            clause = full(next(iter(ph.values())), "the best droop within the standard's ranges")
+        else:                                 # FR §9.3 (6): per feeder
+            fs = list(ph)
+            clause = (f"on {NAME[fs[0]]} " + full(ph[fs[0]], "the best droop within the standard's ranges") + "; "
+                      + "; ".join(f"on {NAME[fd]} " + full(ph[fd], "it") for fd in fs[1:]))
         return dict(slots=res, status=st, clause=clause)
 
     def ni(self, mc: str, arm: str) -> dict:
+        if self._nf(mc, arm):
+            return O.no_feasible_test(mc, arm, "B0", "vm_ni", "VM")
         f = self.fail(mc, arm); rule, dropped = self._pair_fail(mc, arm, "B0")
         return O.vm_noninferiority(mc, self.intervals(mc, arm, "B0", "VM"), f"{arm}-vs-B0", arm, "B0",
                                    cert_breach=f["cert_breach"], failure_rule_hit=rule, run_failures=len(dropped))
 
     def diff(self, mc: str, arm: str, vs: str, metric: str) -> dict:
-        vs = self.resolve(vs, mc); rule, dropped = self._pair_fail(mc, arm, vs)
+        vs = self.resolve(vs, mc)
+        bad = self._nf(mc, arm, vs)
+        if bad:
+            return O.no_feasible_test(mc, arm, vs, O.METRIC_TESTS[metric], metric, why=", ".join(bad))
+        rule, dropped = self._pair_fail(mc, arm, vs)
         return O.difference_test(mc, arm, vs, metric, self.intervals(mc, arm, vs, metric), rule, len(dropped))
 
     def half_ceiling(self, mc: str, arm: str, vs: str) -> dict:
         comp = self.resolve(vs, mc)
+        bad = self._nf(mc, arm, comp)
+        if bad:
+            r = O.no_feasible_test(mc, arm, comp, "half_ceiling", "cost", why=", ".join(bad)); r["exploratory"] = True
+            return r
         r = O.e_half_ceiling(mc, self.intervals(mc, arm, comp, "cost"), self.ceilings[mc])
         r.update(arm=arm, vs=comp, test="half_ceiling", exploratory=True)
         return r
@@ -622,6 +689,8 @@ class Analysis:
                 ranks[cell] = self.eval_rank(cell)
             b = dict(eval_rank=ranks[cell], draw_sd=c.draw_sd, simulated=c.sim_rate, bca=c.bca,
                      escalation=self.escalation.get(cell, {}).get("status", "not applicable (C- is F-)"))
+            if c.no_feasible:
+                out[c.cell] = b; continue
             if c.code == "T":
                 c.flags.append(c.sim_rate["text"])
             best = next((r["arm"] for r in ranks[cell] if r["rank"] == 1), None)
@@ -754,6 +823,13 @@ class Analysis:
         for a in DESCRIPTIVE_ARMS:                     # FR §8.11: a descriptive column, never marked
             if a in col.get("marks", {}):
                 col["marks"][a] = "descriptive (B1-1547)"
+        cell = MATRIX_CELL[mc]
+        if cell in self.tuning:                        # rows of arms without a feasible configuration: no value
+            want = set(self.cset(cell)) | {x for f in self.cfg["rosters"].values() for e in f if e["cell"] == mc
+                                           for x in (e["arm"], e["vs"]) if x != "C"}
+            for a in sorted(want & self.infeasible(cell)):
+                col.setdefault("point", {})[a] = None
+                col.setdefault("marks", {})[a] = O.NO_FEASIBLE
         return col
 
     def _s_all_column(self, mc: str, metric: str, extras: dict | None = None) -> dict:

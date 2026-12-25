@@ -302,8 +302,8 @@ B1_1547_ROLE = "b1_1547"
 NOT_RUN_WALL = "not run (wall time)"   # only if the KR-6 wall projection fails with B1-1547 outside the cap
 # FR §8.11: B1-1547 is charged to C and runs with the core; only if C would otherwise exceed 250 CPU-h does it go
 # outside the cap and to the end of the order (costing.ladder decides; run_order(..., b1_1547_last=True)).
-RUN_ORDER = ("core", B1_1547_ROLE, "safety_pair", "secondary_T", "secondary_2", "secondary_3", "escalation_tuning",
-             "escalation", "audit")
+RUN_ORDER = ("core", B1_1547_ROLE, "safety_pair", "escalation_tuning", "escalation", "audit", "secondary_T",
+             "secondary_2", "secondary_3")       # plan §A6.3: core -> escalation -> audit -> secondaries
 
 
 def b1_1547_status(record: dict) -> str:
@@ -345,19 +345,51 @@ def run_order(rows: list, b1_1547_last: bool = False) -> list:
     return sorted(rows, key=lambda r: order.index(r.get("cell_role")))
 
 
+class MissingHyperparameters(KeyError):
+    """An arm other than B_nc, B0, U1, U2 has no entry in the frozen hp table (analyse gaps item 2): never {}."""
+
+
+class NoFeasibleConfiguration(ValueError):
+    """The arm's tuning found no feasible configuration (D-022 item 8): it has no evaluation rows (`evaluation_rows`)."""
+
+
+NO_FEASIBLE = "no feasible configuration"      # status text in every cell (thresholds tuning.all_trials_infeasible)
+
+
+def _hp_entry(tab_f, key, what):
+    try:
+        return tab_f[key]
+    except KeyError:
+        raise MissingHyperparameters(f"{what}: no entry in the frozen hp table (an empty default is never used)") from None
+
+
 def to_runspec(row: dict, hp_table: dict, offline_dir: str | None = None) -> RunSpec:
-    """Materialise a row: hp from the frozen table hp_table[feeder][arm] (B_nc/B0/U2/U1: {}), offline state path
-    <offline_dir>/<feeder>/<arm> for the offline arms; U2 on MV-mix gets refresh = 15."""
+    """Materialise a row: hp from the frozen table hp_table[feeder][arm]; only B_nc, B0, U1 and U2 may be absent
+    (they have no hp, {}); any other missing entry raises MissingHyperparameters, and an arm whose entry is None (no
+    feasible configuration) raises NoFeasibleConfiguration. Offline state path <offline_dir>/<feeder>/<arm> for the
+    offline arms; U2 on MV-mix gets refresh = 15."""
     names = {f.name for f in fields(RunSpec)}
     kw = {k: v for k, v in row.items() if k in names}
     hp_arm = B1_1547_HP if row.get("variant") == B1_1547_VARIANT else row["arm"]
-    if hp_arm == B1_1547_HP and B1_1547_HP not in hp_table.get(row["feeder"], {}):
-        raise KeyError(f"{row['feeder']}: no B1-1547 hp in the frozen table (b1_1547_status is not 'rows')")
-    hp = dict(hp_table.get(row["feeder"], {}).get(hp_arm, {}))
-    if row["arm"] == "U2" and row["cell"] == "MV-mix":
-        hp.setdefault("refresh", 15)
+    try:
+        tab_f = hp_table[row["feeder"]]
+    except KeyError:
+        tab_f = {}
+    what = f"{row['feeder']} {hp_arm}"
     if row.get("hp_key"):                                  # tuning trial / S-T top-j: hp_table[feeder][arm][hp_key]
-        hp = dict(hp_table.get(row["feeder"], {}).get(row["arm"], {}).get(row["hp_key"], {}))
+        hp = _hp_entry(_hp_entry(tab_f, row["arm"], what), row["hp_key"], f"{what} {row['hp_key']}")
+    elif row["arm"] in UNTUNABLE and hp_arm == row["arm"]:
+        try:
+            hp = tab_f[hp_arm]
+        except KeyError:
+            hp = {}
+    else:
+        hp = _hp_entry(tab_f, hp_arm, what)
+    if hp is None:
+        raise NoFeasibleConfiguration(f"{what}: {NO_FEASIBLE}; the arm has no evaluation rows")
+    hp = dict(hp)
+    if row["arm"] == "U2" and row["cell"] == "MV-mix" and not row.get("hp_key"):
+        hp.setdefault("refresh", 15)
     kw["hp"] = hp
     if row["arm"] in offline.OFFLINE_ARMS:
         if offline_dir is None:
@@ -401,8 +433,25 @@ def summary(rows: list) -> dict:
     return {k: {"runs": v["runs"], "arms": sorted(v["arms"])} for k, v in out.items()}
 
 
+B1_1547_DECISIONS = ("in C", "outside the cap, runs last (KR-6)", NOT_RUN_WALL)
+
+
+def check_checkpoint(ck: dict | None) -> dict:
+    """The checkpoint's run decisions recorded in run_matrix.yaml `checkpoint` (taken from timing, never after a
+    trigger): escalation_not_run = cells whose escalation does not fit (RL-15: 'triggered, not run'), any subset of
+    ESCALATION_ORDER; b1_1547 = costing.ladder's decision."""
+    ck = {**dict(escalation_not_run=[], b1_1547="in C"), **(ck or {})}
+    ck["escalation_not_run"] = list(ck["escalation_not_run"])
+    bad = [c for c in ck["escalation_not_run"] if c not in ESCALATION_ORDER]
+    if bad or len(set(ck["escalation_not_run"])) != len(ck["escalation_not_run"]):
+        raise ValueError(f"checkpoint escalation_not_run {ck['escalation_not_run']}: cells of {ESCALATION_ORDER}, once")
+    if ck["b1_1547"] not in B1_1547_DECISIONS:
+        raise ValueError(f"checkpoint b1_1547 {ck['b1_1547']!r}: one of {B1_1547_DECISIONS}")
+    return ck
+
+
 def generate(decision_path: str | None, n_seeds: int = 10, mv_months: int = 12, secondaries: tuple = (),
-             draft: bool = False) -> dict:
+             draft: bool = False, escalation_not_run: tuple = (), b1_1547: str = "in C") -> dict:
     if decision_path is None:
         if not draft:
             raise FileNotFoundError("projection_decision.json from scripts/run_timing.py is required (D-021)")
@@ -427,8 +476,82 @@ def generate(decision_path: str | None, n_seeds: int = 10, mv_months: int = 12, 
                 draws=dict(evaluation_event_cells=[0, 1, 2, 3, 4], evaluation_other=[0, 1, 2], tuning=list(schedules.TP_DRAWS),
                            sparse_check=schedules.ST_DRAW, recording=dict(cell="REC", draw=seeds.TUNING_DRAW_MIN, days=36),
                            timing=seeds.TIMING_DRAW),
+                checkpoint=check_checkpoint(dict(escalation_not_run=list(escalation_not_run), b1_1547=b1_1547)),
                 n_runs=len(rows), summary=summary(rows), runs=rows,
                 n_tuning_runs=len(tun), tuning_summary=summary(tun), tuning_runs=tun)
+
+
+# ------------------------------------------------- evaluation rows after tuning (launcher and analysis, one source)
+def arm_status(records: dict) -> dict:
+    """{feeder: {arm: 'no feasible configuration'}} for every arm whose tuning selection is not OK (D-022 item 8).
+    B7 and B8 (both latencies) follow B8. Arms are base names (row['arm']); every cell of the feeder."""
+    out = {}
+    for f, rec in records.items():
+        st = {a: NO_FEASIBLE for a, v in (rec.get("arms") or {}).items() if v["selection"].get("status") != "OK"}
+        if "B8" in st:
+            for a in REUSES_B8:
+                st[a] = NO_FEASIBLE
+        out[f] = st
+    return out
+
+
+def _drop_infeasible(rows, status):
+    return [r for r in rows if r["arm"] not in status.get(r["feeder"], {}) or r.get("variant") == B1_1547_VARIANT]
+
+
+def core_rows(run_matrix: dict, records: dict) -> tuple[list, dict]:
+    """The core evaluation rows that run, from the frozen run matrix and the tuning records: the matrix's `runs`
+    without the arms that have no feasible configuration, plus the B1-1547 rows (b1_1547_rows; none if the
+    checkpoint wrote 'not run (wall time)'). Returns (rows, info) with info = dict(arm_status, b1_1547, checkpoint)."""
+    ck = check_checkpoint(run_matrix.get("checkpoint"))
+    lad = run_matrix["ladder"]
+    st = arm_status(records)
+    rows = _drop_infeasible([r for r in run_matrix["runs"] if r.get("cell_role") not in ("escalation", "escalation_tuning", "audit")], st)
+    b15 = {f: b1_1547_status(rec) for f, rec in records.items()}
+    if ck["b1_1547"] == NOT_RUN_WALL:
+        b15 = {f: (NOT_RUN_WALL if v == "rows" else v) for f, v in b15.items()}
+    else:
+        rows += [dict(r, projection=run_matrix.get("projection", r.get("projection")))
+                 for r in b1_1547_rows(records, int(lad["seeds"]), int(lad["mv_months"]))]
+    return rows, dict(arm_status=st, b1_1547=b15, checkpoint=ck)
+
+
+def escalation_rows(cells, run_matrix: dict, records: dict) -> tuple[list, dict]:
+    """Evaluation rows of the triggered escalations (matrix.escalation, role 'escalation'), except the cells the
+    checkpoint recorded as not fitting ('triggered, not run') and the arms with no feasible configuration. An MV-mix
+    escalation needs the escalation tuning record merged into records (tuning.merge_escalation_record)."""
+    ck = check_checkpoint(run_matrix.get("checkpoint"))
+    lad = dict(seeds=run_matrix["ladder"]["seeds"], mv_months=run_matrix["ladder"]["mv_months"])
+    st = arm_status(records)
+    status, rows = {}, []
+    for c in cells:
+        if c in ck["escalation_not_run"]:
+            status[c] = "triggered, not run"; continue
+        rr = [dict(r, projection=run_matrix.get("projection", "wolfe3")) for r in escalation(c, lad) if r["cell_role"] == "escalation"]
+        rows += _drop_infeasible(rr, st); status[c] = "run"
+    return rows, status
+
+
+def audit_rows(comparators: dict, run_matrix: dict, th: dict | None = None) -> list:
+    """D-019 audit (c), plan §A10.2 item 9: the audited cells' N3 and comparator, with U1 and B_nc for the cost
+    normalisation, on the same draws with the 5 fresh seeds of the SeedSequence branch `audit` (seed ids
+    AUDIT_BASE + 0..4), the same episode as the core; role 'audit'. comparators: {matrix cell: comparator arm}."""
+    if th is None:
+        th = yaml.safe_load((ARMS_YAML.parents[2] / "prereg" / "thresholds.yaml").read_text())
+    ab = th["seeds"]["audit_branch"]
+    if int(ab["seed_base"]) != seeds.AUDIT_BASE:
+        raise ValueError("thresholds seeds.audit_branch.seed_base differs from seeds.AUDIT_BASE")
+    ids = [int(ab["seed_base"]) + int(i) for i in ab["ids"]]
+    mv_days = schedules.YEAR_DAYS if int(run_matrix["ladder"]["mv_months"]) == 12 else MV_6M_DAYS
+    rows = []
+    for cell, comp in sorted(comparators.items()):
+        if comp in ("N3", "U1", "B_nc", "B7", "B8"):
+            raise ValueError(f"{cell}: {comp} cannot be the audited comparator")
+        draws = range(5) if cell in ("33-ii", "33-iii") else range(3)
+        extra = {} if (cell != "MV-mix" or mv_days == schedules.YEAR_DAYS) else dict(days=mv_days, episode_days=mv_days)
+        for r in _arm_rows(cell, [(a, None) for a in ("N3", comp, "U1", "B_nc")], draws, len(ids), **extra):
+            rows.append(dict(r, seed=ids[r["seed"]], cell_role="audit", projection=run_matrix.get("projection", "wolfe3")))
+    return rows
 
 
 def write(doc: dict, out: pathlib.Path) -> None:
