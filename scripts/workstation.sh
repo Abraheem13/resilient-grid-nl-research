@@ -40,7 +40,7 @@ cmd_setup() {
   case "$PWD" in /mnt/*) stop "clone the repository into the Linux home folder (cd ~), not under /mnt";; esac
   command -v curl >/dev/null || stop "curl is missing: sudo apt-get install -y curl"
   if ! command -v uv >/dev/null || [ "$(uv --version | cut -d' ' -f2)" != "$UV_VERSION" ]; then
-    say "installing uv $UV_VERSION"; curl -LsSf "https://astral.sh/uv/$UV_VERSION/install.sh" | sh; hash -r
+    say "installing uv $UV_VERSION"; curl -LsSf "https://github.com/astral-sh/uv/releases/download/$UV_VERSION/uv-installer.sh" | sh; hash -r
   fi
   say "Python 3.13 and the pinned packages"; uv python install 3.13; uv sync --frozen
   say "frozen input files"; mkdir -p "$CVVBENCH_DATA"

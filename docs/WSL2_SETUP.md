@@ -35,7 +35,7 @@ Then `wsl --shutdown` and reopen Ubuntu.
 
 ```bash
 sudo apt-get update && sudo apt-get install -y git curl build-essential
-curl -LsSf https://astral.sh/uv/0.11.32/install.sh | sh
+curl -LsSf https://github.com/astral-sh/uv/releases/download/0.11.32/uv-installer.sh | sh
 source "$HOME/.local/bin/env"
 uv --version            # expect: uv 0.11.32
 uv python install 3.13
