@@ -829,9 +829,12 @@ How to read the table:
   - Rule: `outcomes.budget_flag`. "ok" within ±5 % of N3, otherwise "L" or "H". This is A6's rule in `protocol.budget.table` and prereg §A6 items 7–8.
   - The flags are printed beside the F2 row ("budget flags vs N3 (S/U, +-5 %): B0 ok/ok, B1 no estimator, …") and are stored in `audit_detail[mc]["b_budget_flags"]` with their ratios. A flag never excludes an arm (§A6 item 8).
   - B1 and B_nc with empty values read "no estimator". An NF arm reads "no feasible configuration".
-- **Part (d), `Analysis.audit_u1(mc, c)`.** It uses the evaluation data and checks every procedure of the cell: N3 − U1 (the contrast's `vs_u1` estimate) ≥ −h, where h = U1's 95 % CI half-width.
-  - The result goes to `audit_detail[mc]["d_u1"]`, as `{procedure: n3_minus_u1, u1_half_width, ok}`.
-  - How h is obtained is issue 15-a.
+- **Part (d), `Analysis.audit_u1(mc, c)`, as ruled in FR §9.7 item 1.**
+  - The test uses the evaluation data. Part (d) fails if, under any procedure of the cell, the point estimate of N3 − U1 (the contrast's `vs_u1` estimate) is < −h.
+  - h = the **smaller** of two 95 % CI half-widths, minimum over every procedure:
+    - (i) the CI of B_nc − U1 on the cell's primary endpoint;
+    - (ii) the paired CI of N3 − U1.
+  - The result goes to `audit_detail[mc]["d_u1"]` as `{per_procedure: {procedure: n3_minus_u1, u1_half_width, paired_half_width, ok}, h, h_from}`. Both half-widths are reported.
 - **Status (`_audit_status`).**
   - The status is "passed" only if (a), (b), (c) and (d) were all done and all passed.
   - A part that could not be done gives "not run", with a flag that names it:
@@ -865,10 +868,13 @@ How to read the table:
   - The file refusals: /1, b, c, d, another key, non-bool, non-cell.
 - `tests/test_protocol_outcomes.py::test_budget_flag_band_matches_a6_rule`.
 - `tests/synth_runs.py::budget(cfg, over, missing)` gives synthetic S and U in the `extras_from_arms` form.
-- Results: outcomes/stats/metrics/tables/g2 97 passed; analysis 26 passed. They were run first on a scratch copy of the tree, which matches the working tree byte for byte, and then rerun (§15.5).
+- Results: outcomes/stats/metrics/tables/g2 97 passed; analysis 27 passed after FR §9.7 (the new test included). They were first run on a scratch copy of the tree (byte-identical files), then on the working tree.
 
 ### 15.4 Issues (not settled by FR)
-- **15-a. "U1's 95 % CI half-width" (item 9 (d)).** U1's own cost is not in the tables, because x and num are excess over U1, so U1's x is 0. I use the 95 % CI of (B_nc − U1) on the cell's primary endpoint. U1's cost in % J_nc is 100 − (B_nc − U1) per window, or per day in whole-run cells, so the two have the same half-width. I compare the point estimate of N3 − U1 with −h under every procedure. FR to confirm both readings: the interval used, and point estimate under every procedure rather than the CI limit.
-- **15-b. (b) with a missing value.** If the arms table is absent, part (b) is "not run". If the table is present but a C⁻ arm with an estimator has empty S or U, I treat (b) as failed ("flags not reportable"), with the arm named. FR to confirm that this gives "failed" and not "not run".
-- **15-c. Which arms are flagged.** I flag the cell's whole comparator set (C⁻, or F⁻ when escalated), not only the selected comparator, because trigger (iii) is a claim against all of C⁻. FR to confirm.
-- **15-d. Float exactly at ±5 %.** At exactly ±5 % the float comparison can go either way: 95/100 − 1 is −0.05000000000000004, which reads L. I use A6's rule unchanged, so `budget.table` and the audit agree. A6 to decide whether a tolerance is wanted.
+- **15-a. Closed, changed** (FR §9.7 item 1, favours the null). h = min(half-width of B_nc − U1, half-width of the paired N3 − U1), taken over every procedure. Part (d) fails if the point estimate of N3 − U1 is < −h.
+  - Test: `test_audit_d_uses_the_smaller_half_width_old_rule_passes_new_fails`.
+  - The test widens B_nc's spread ×6, with δ_N3 = −0.25. That gives N3 − U1 = −0.037, half-widths U1 0.123 / 0.185 and paired 0.020 / 0.031 (hier_boot / draw_t), so h = 0.020.
+  - Under the old rule (d) is met; under the new rule it is not, and the audit fails on (d) alone.
+- **15-b. Confirmed** (FR §9.7 item 2). No arms table gives "not run"; an empty S or U for a C⁻ arm with an estimator gives "failed".
+- **15-c. Confirmed** (FR §9.7 item 3). The whole comparator set is flagged.
+- **15-d. Stays as is** (FR §9.7 item 4: for A6, a 1e-9 tolerance is acceptable if `budget.table` and the audit share it). **Float exactly at ±5 %.** At exactly ±5 % the float comparison can go either way: 95/100 − 1 is −0.05000000000000004, which reads L. I use A6's rule unchanged, so `budget.table` and the audit agree. A6 to decide whether a tolerance is wanted.

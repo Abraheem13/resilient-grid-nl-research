@@ -408,8 +408,10 @@ def test_audit_parts_b_c_d_computed_and_only_a_from_the_file(tmp_path):
     assert fl["B6"] == dict(S="ok", U="ok", S_ratio=1.0, U_ratio=1.0) and list(fl) == CFG["comparator_set"]["33-ii"]
     assert any(f.startswith("budget flags vs N3 (S/U, +-5 %): B0 ok/ok, B1 no estimator") and "B10 ok/L" in f
                for f in c.flags)
-    assert set(det["d_u1"]) == {n for n, _ in CFG["procedures"]["33-ii"]}
-    assert all(v["ok"] and v["n3_minus_u1"] > 0 < v["u1_half_width"] for v in det["d_u1"].values())
+    pp = det["d_u1"]["per_procedure"]
+    assert set(pp) == {n for n, _ in CFG["procedures"]["33-ii"]}
+    assert det["d_u1"]["h"] == min(min(v["u1_half_width"], v["paired_half_width"]) for v in pp.values())   # FR §9.7
+    assert all(v["ok"] and v["n3_minus_u1"] > 0 < v["u1_half_width"] for v in pp.values())
     assert "exploratory, audited)" in out["abstract"]["cost_clause"]
     # (d) fails: N3 about 0.1 below U1, U1's 95 % half-width (B_nc - U1) about 0.03
     deep = {("33-ii", "N3"): -0.3}
@@ -417,7 +419,8 @@ def test_audit_parts_b_c_d_computed_and_only_a_from_the_file(tmp_path):
                  audit_data=SR.make(acfg, delta=deep, rng=np.random.default_rng(55)))
     det = out["audit_detail"]["33-ii"]
     assert out["audits"]["33-ii"] == "failed" and det["verdict"] == "defect: (d) not below U1 by more than U1's CI half-width"
-    assert all(v["ok"] == (v["n3_minus_u1"] >= -v["u1_half_width"]) and not v["ok"] for v in det["d_u1"].values())
+    h = det["d_u1"]["h"]
+    assert all(v["ok"] == (v["n3_minus_u1"] >= -h) and not v["ok"] for v in det["d_u1"]["per_procedure"].values())
     assert "exploratory; 1 audit-failed)" in out["abstract"]["cost_clause"]
     # (c) fails; (b) not reportable (a C- arm without S/U); (a) fails
     _, out = run(data, audits=p, audit_data=gone, arm_budget=bud)
@@ -451,6 +454,32 @@ def test_audit_parts_b_c_d_computed_and_only_a_from_the_file(tmp_path):
             run(data, audits=p)
     with pytest.raises(A.FrozenInputError):
         run(data, audits={"33-ii": "passed"})                                  # a status is never an input
+
+
+def test_audit_d_uses_the_smaller_half_width_old_rule_passes_new_fails(tmp_path):
+    """FR_ruling_B24_B25 §9.7 item 1: h = min(half-width of B_nc - U1, half-width of the paired N3 - U1), over every
+    procedure. B_nc's window spread is widened (it carries the control benefit's spread, which cancels in the paired
+    contrast): N3 is 0.04 below U1, inside U1's half-width (old rule passes) but outside the paired one (fails)."""
+    import json
+    delta = {("33-ii", "N3"): -0.25}
+    acfg = dict(CFG, seeds=[10000 + i for i in range(5)])
+    data = SR.make(CFG, delta=delta, rng=np.random.default_rng(5))
+    for r in data.runs[("33-ii", "B_nc")].values():
+        for w in data.win[(r["run_id"], "33-ii")]:
+            w["x"] = 0.2 + 6.0 * (w["x"] - 0.2)
+    p = tmp_path / "audits.json"
+    p.write_text(json.dumps(dict(format=A.AUDIT_FORMAT, audits={"33-ii": dict(a_no_label_leak=True)})))
+    _, out = run(data, audits=p, audit_data=SR.make(acfg, delta=delta, rng=np.random.default_rng(55)),
+                 arm_budget=SR.budget(CFG))
+    det = out["audit_detail"]["33-ii"]; d = det["d_u1"]; pp = d["per_procedure"]
+    assert all(v["n3_minus_u1"] < 0 for v in pp.values())
+    assert all(v["n3_minus_u1"] >= -v["u1_half_width"] for v in pp.values())                  # old rule: met
+    assert all(v["paired_half_width"] < v["u1_half_width"] for v in pp.values())              # both reported
+    assert d["h"] == min(v["paired_half_width"] for v in pp.values()) and d["h_from"].startswith("paired_half_width")
+    assert not any(v["ok"] for v in pp.values()) and det["reproduces"]                       # new rule: not met
+    assert out["audits"]["33-ii"] == "failed"
+    assert det["verdict"] == "defect: (d) not below U1 by more than U1's CI half-width"
+    assert det["d_note"].startswith("part (d) not met (h = ")
 
 
 def test_arm_status_argument_marks_arms_infeasible_on_every_cell_of_the_feeder():

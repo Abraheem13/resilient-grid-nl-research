@@ -788,24 +788,29 @@ class Analysis:
         return True, flags, f"budget flags vs N3 (S/U, +-5 %): {txt}"
 
     def audit_u1(self, mc: str, c: "O.Contrast"):
-        """Item 9 (d): N3's cost is not below U1's cost by more than U1's 95 % CI half-width, on the evaluation data,
-        under every procedure of the cell. N3 - U1 = the contrast's vs_u1 estimate. U1's cost interval: the interval
-        of (B_nc - U1) on the cell's primary endpoint, because U1's cost in % J_nc is 100 - (B_nc - U1) per window
-        (per day in whole-run cells), so both have the same half-width (issue 15-a). Returns (ok, detail, text); ok
-        None when either interval is undefined (failed runs) or B_nc has no runs."""
+        """Item 9 (d), as ruled in FR_ruling_B24_B25 §9.7 item 1: (d) fails if the point estimate of N3 - U1 (the
+        contrast's vs_u1, evaluation data) is below -h under any procedure of the cell, where h = the SMALLER of
+        (i) U1's 95 % CI half-width, read from the CI of (B_nc - U1) on the cell's primary endpoint (U1's cost in %
+        J_nc is 100 - (B_nc - U1)), and (ii) the half-width of the paired 95 % CI of N3 - U1, minimum over every
+        procedure. Returns (ok, detail, text); ok None when an interval is undefined (failed runs) or B_nc / U1
+        have no runs."""
         if not self.d.runs.get((mc, "B_nc")) or not self.d.runs.get((mc, "U1")):
             return None, {}, "part (d): no B_nc or U1 runs"
-        h = self.intervals(mc, "B_nc", "U1", "cost")
-        if any(S.is_void(iv) for iv in h) or any(S.is_void(iv) for iv in c.vs_u1):
+        u1 = self.intervals(mc, "B_nc", "U1", "cost")
+        if any(S.is_void(iv) for iv in u1) or any(S.is_void(iv) for iv in c.vs_u1):
             return None, {}, "part (d): U1's interval or N3 - U1 undefined (run failures)"
-        det = {}
-        for n3, u, (name, _) in zip(c.vs_u1, h, self.cfg["procedures"][mc]):
-            hw = 0.5 * (u.ci95[1] - u.ci95[0])
-            det[name] = dict(n3_minus_u1=float(n3.estimate), u1_half_width=float(hw), ok=bool(n3.estimate >= -hw))
-        ok = all(v["ok"] for v in det.values())
-        txt = "; ".join(f"{n}: N3 - U1 {v['n3_minus_u1']:.3f}, U1 half-width {v['u1_half_width']:.3f}"
-                        for n, v in det.items())
-        return ok, det, f"part (d) {'met' if ok else 'not met'} ({txt})"
+        hw = lambda iv: float(0.5 * (iv.ci95[1] - iv.ci95[0]))
+        per = {name: dict(n3_minus_u1=float(n3.estimate), u1_half_width=hw(u), paired_half_width=hw(n3))
+               for n3, u, (name, _) in zip(c.vs_u1, u1, self.cfg["procedures"][mc])}
+        cand = {(n, k): v[k] for n, v in per.items() for k in ("u1_half_width", "paired_half_width")}
+        h_at = min(cand, key=cand.get); h = cand[h_at]
+        for v in per.values():
+            v["ok"] = bool(v["n3_minus_u1"] >= -h)
+        ok = all(v["ok"] for v in per.values())
+        det = dict(per_procedure=per, h=h, h_from=f"{h_at[1]} ({h_at[0]})")
+        txt = "; ".join(f"{n}: N3 - U1 {v['n3_minus_u1']:.3f}, half-widths U1 {v['u1_half_width']:.3f}, "
+                        f"paired {v['paired_half_width']:.3f}" for n, v in per.items())
+        return ok, det, f"part (d) {'met' if ok else 'not met'} (h = {h:.3f}, {det['h_from']}; {txt})"
 
     def _audit_status(self, f2) -> dict:
         """{metric cell: 'passed' | 'failed' | 'not run'} for every F2 row whose audit runs (point or CI trigger).
