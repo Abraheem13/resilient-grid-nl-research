@@ -39,7 +39,9 @@ class IncompleteRunsError(RuntimeError):
 
 
 def read_run(root, spec, *, need_trace: bool = True):
-    """(status, manifest, trace) of one run folder. status: 'missing', 'stale', 'incomplete', or the manifest's."""
+    """(status, manifest, trace) of one run folder. status: 'missing', 'stale' (another spec, or an OK run whose
+    offline state / Gamma_0 hash differs from the file now beside the results: offline.stale_reason), 'incomplete',
+    or the manifest's."""
     d = pool.run_dir(root, spec)
     mp = d / "manifest.json"
     if not mp.exists():
@@ -49,6 +51,9 @@ def read_run(root, spec, *, need_trace: bool = True):
         return "stale", man, None
     if man.get("status") != "OK":
         return man.get("status", "UNKNOWN"), man, None
+    from . import offline
+    if offline.stale_reason(spec, man) is not None:             # O-18a: another offline state or Gamma_0 than the run's
+        return "stale", man, None
     days = sorted(d.glob("trace_day_*.npz"))
     if len(days) != spec.days or [int(p.stem[-3:]) for p in days] != list(range(spec.days)):
         return "incomplete", man, None

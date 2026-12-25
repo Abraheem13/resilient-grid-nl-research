@@ -1,0 +1,261 @@
+"""scripts/launch.py (O-18c) and portable run ids (O-18a); prompt 2026-12-25_launcher_run_ids, A8 items 1-3.
+
+The chain on a TEMPORARY frozen copy (the dry-run ladder: 5 seeds, MV-mix 6 months, days cut): launch, interrupt,
+a reboot's leftover locks, continue, status, analyse -> 'complete'; the results folder copied to another path gives
+the same codes; one offline file changed -> the analysis reads the runs 'stale' and the launcher refuses. Only the
+simulator parts are replaced (the recording, the tuning runs and evaluation, the offline states, run_one.run); the
+bookkeeping (pool: skip, claim, retry; loader; the decisions) is the real code. Synthetic data only; no learner; the
+repository's prereg/ is never written."""
+import dataclasses
+import importlib.util
+import json
+import os
+import pathlib
+import re
+import subprocess
+import sys
+
+import pytest
+
+REPO = pathlib.Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO / "tests"))
+import test_analyse_dry_runs as DRY  # noqa: E402
+
+MARK = "recs = write_records(RES)\n"
+PREFIX = "import cvvbench\n" + DRY.CHILD[:DRY.CHILD.index(MARK)]     # CUT, the to_runspec wrapper, the records
+
+CHAIN = r'''
+import contextlib, io, importlib.util
+from cvvbench.runner import offline, pool, run_one, loader
+from cvvbench.data import seeds as SD
+sp_ = importlib.util.spec_from_file_location("launch", pathlib.Path(manifest.ROOT) / "scripts" / "launch.py")
+LA = importlib.util.module_from_spec(sp_); sp_.loader.exec_module(LA)
+an = LA.AN
+assert pathlib.Path(LA.ROOT) == TMP
+
+# ---- simulator parts replaced (synthetic files with the real formats)
+def record_feeder(f, out):
+    offline._write(out, {"q": np.zeros((1, 2))}, dict(version=offline.RECORDING_VERSION, feeder=f, cell="REC",
+                   draw=SD.TUNING_DRAW_MIN, seed=0, days=[0], draw_class="tuning", status=["OK"]))
+    g0 = np.eye(2) * (1 + len(f))
+    offline._write(offline.gamma0_path(out), {"gamma0": g0}, dict(version=offline.GAMMA0_VERSION, feeder=f,
+                   recording_sha256="x", draw_class="tuning", recording_draw=SD.TUNING_DRAW_MIN, recording_cell="REC",
+                   gamma0_sha256=offline.gamma0_sha(g0)))
+LA.record_feeder = record_feeder
+LA.MB_PER_DAY = 1e-4                                                   # synthetic traces (the check itself runs)
+LA.run_tuning = lambda f, P, w, extra_arms=(): None
+def evaluate_feeder(f, P):
+    r = core_record(f); r["frozen_hp"] = tuning.frozen_hp(r); return r
+LA.evaluate_feeder = evaluate_feeder
+def escalation_record(P):
+    sha = hashlib.sha256(P.record("mvrural_x2").read_bytes()).hexdigest()
+    extra = record("mvrural_x2", tuning.mv_escalation_arms())
+    return dict(version=tuning.RECORD_VERSION, kind=tuning.ESCALATION_KIND, feeder="mvrural_x2", core_record_sha256=sha,
+                arms=extra, scores={a: {k: v["selection"].get(k) for k in ("status", "J_tune") + tuning.SCORE_KEYS}
+                                    for a, v in extra.items()},
+                frozen_hp=dict({a: {} for a in extra}, B7={}), cpu_h={a: 0.1 for a in extra})
+LA.escalation_record = escalation_record
+STATES = []
+def make_states(f, P, tab):
+    for a, keys in tab.items():
+        for k, hp in keys.items():
+            STATES.append((f, a, k))
+            offline.write_state(P.offline / f / a / k, {"w": np.zeros(1)}, dict(arm=a, feeder=f, cpu_s=36.0,
+                                hp_sha256=offline.hp_sha(hp)))
+LA.make_states = make_states
+CALLS = []; STOP = {"at": 40}
+def name(spec):
+    if spec.arm == "B8" and spec.cell == "33-iii":
+        return "B8_30min" if spec.label_latency == 30 else "B8_inf"
+    return spec.arm
+def amp_s(spec):
+    if spec.arm == "N3":
+        return 0.6 if spec.cell in LOW else 1.3
+    n = name(spec)
+    return E._amp(n) if n in E.ALL or n in E.AMP else 1.0
+def fake_run(spec, d=None, **kw):
+    CALLS.append(manifest.run_id(spec.canonical()))
+    if STOP["at"] is not None and len(CALLS) == STOP["at"]:
+        (pool.run_dir(RES / "runs", spec)).mkdir(parents=True, exist_ok=True)
+        raise KeyboardInterrupt                                       # a stop in the middle of a run
+    n = spec.days * 1440
+    g = np.random.default_rng([spec.draw, spec.seed, len(spec.cell)])
+    base = (0.03 * g.standard_normal((n, 3)), 0.1 * g.standard_normal((n, 3)),
+            np.where(g.random(n) < 0.3, g.random(n) * 0.01 + 1e-4, 0.0))
+    E._write(RES / "runs", spec, base, amp_s(spec), own=0.01 if spec.arm != "U1" else 0.0, zero_vm=True, code=code)
+    return json.loads((pool.run_dir(RES / "runs", spec) / "manifest.json").read_text())
+run_one.run = fake_run
+LOW = ("33-i", "33-iii", "MV-mix")
+
+def main(*a):
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
+        rc = LA.main([str(x) for x in a])
+    return rc, buf.getvalue()
+
+out = {}
+out["plan"] = main(RES, "--plan")
+r1 = main(RES, "--workers", 1); out["first"] = r1[0]
+if r1[0] != 130:
+    sys.stderr.write("FIRST LAUNCH: " + r1[1][-4000:])
+out["lock_after_stop"] = (RES / "launch" / "LOCK").exists()
+done1 = set(CALLS[:-1])
+# a reboot: the launcher's lock of a dead process, and a run LOCK left in a folder that is not finished
+(RES / "launch" / "LOCK").write_text("4194000 x")
+P = LA.Paths(RES)
+specs, _ = LA._specs(P, LA.stage_rows(P, "core"))
+todo = [s for s in specs if loader.read_run(P.runs, s, need_trace=False)[0] != "OK"]
+d = pool.run_dir(P.runs, todo[-1]); d.mkdir(parents=True, exist_ok=True); (d / "LOCK").write_text("1")
+out["status_mid"] = main(RES, "--status")
+STOP["at"] = None; n1 = len(CALLS)
+out["second"] = main(RES, "--workers", 1)
+second = CALLS[n1:]
+out["repeated"] = len(done1 & set(second))
+out["n_calls_second"] = len(second); out["n_unique"] = len(set(CALLS))
+out["status_end"] = main(RES, "--status")
+out["decisions"] = json.loads((RES / "launch" / "decisions.json").read_text())
+out["states"] = sorted(set(STATES))
+(RES / "timing").mkdir(parents=True, exist_ok=True)
+arms = sorted({s for s in ("B_nc", "B0", "B1", "B2", "B3", "B4", "B5", "B6", "B7", "B8", "B9", "B10", "N0", "N1", "N2",
+                             "N3", "U1", "U2")})
+(RES / "timing" / "timing.json").write_text(json.dumps(dict(results={f"{f}/x/{a}": dict(wall_tick_median_s=1e-3,
+    wall_tick_p99_s=2e-3) for f in ("case33bw", "mvrural_x2") for a in arms})))
+m = an.run(RES, TMP / "out"); out["analyse"] = {k: m.get(k) for k in ("status", "escalation_triggered", "audit_cells")}
+import shutil
+MOVED = TMP / "elsewhere" / "deep" / "results"; shutil.copytree(RES, MOVED)
+m2 = an.run(MOVED, TMP / "out_moved"); out["moved_status"] = m2["status"]
+out["same_codes"] = json.loads((TMP / "out" / "codes.json").read_text()) == json.loads((TMP / "out_moved" / "codes.json").read_text())
+st = MOVED / "offline" / "case33bw" / "N3" / "frozen"
+meta = json.loads(st.with_suffix(".json").read_text())
+offline.write_state(st, {"w": np.ones(1)}, {k: v for k, v in meta.items() if k not in ("sha256", "file", "version")})
+m3 = an.run(MOVED, TMP / "out_stale"); out["stale_status"] = m3["status"]
+out["launch_stale"] = main(MOVED, "--workers", 1)
+print("RESULT " + json.dumps(out, default=str))
+'''
+
+
+@pytest.fixture(scope="module")
+def chain(tmp_path_factory):
+    assert not (REPO / "prereg" / "SHA256SUMS").exists()
+    tmp = tmp_path_factory.mktemp("launch")
+    DRY._copy_frozen(tmp)
+    env = dict(os.environ, PYTHONPATH=str(tmp / "src"))
+    p = subprocess.run([sys.executable, "-c", PREFIX + CHAIN, str(tmp), str(REPO / "tests")], env=env,
+                       capture_output=True, text=True, timeout=7200)
+    assert p.returncode == 0, p.stderr[-5000:]
+    out = json.loads(next(l for l in p.stdout.splitlines() if l.startswith("RESULT "))[7:])
+    assert not (REPO / "prereg" / "SHA256SUMS").exists()
+    return tmp, out
+
+
+ARM_WORD = re.compile(r"\b(B\d{1,2}|N\d|U\d|B_nc|B\d_\w+)\b")
+OUTCOME_WORD = re.compile(r"(?i)\b(cost|J_\w+|VM|violation|breach|CERT_|SOLVER|ESTIMATOR_FAIL|CRASH|excess|ratio)\b")
+
+
+def test_chain_interrupt_continue_complete(chain):
+    _, out = chain
+    assert out["plan"][0] == 0 and "escalation" in out["plan"][1]
+    assert out["first"] == 130 and not out["lock_after_stop"]          # stopped; the lock released
+    rc, text = out["second"]
+    assert rc == 0, text[-3000:]
+    assert "run locks of a stopped launcher removed" in text
+    assert out["repeated"] == 0                                         # finished runs are not repeated
+    assert out["n_calls_second"] > 0
+    dec = out["decisions"]
+    assert dec["escalation"] == dict(triggered=["33-i", "33-iii", "MV-mix"], runnable=["33-i", "MV-mix"],
+                                     not_run=["33-iii"])
+    assert {"33-i", "MV-mix"} <= set(dec["audit"]["cells"])
+    assert ("mvrural_x2", "N3", "frozen") in [tuple(x) for x in out["states"]]
+    a = out["analyse"]
+    assert a["status"] == "complete", a["status"]
+    assert a["escalation_triggered"] == dec["escalation"]["triggered"]
+
+
+def test_status_prints_no_outcome(chain):
+    _, out = chain
+    for key in ("status_mid", "status_end"):
+        rc, text = out[key]
+        assert rc == 0
+        assert not ARM_WORD.search(text), (key, ARM_WORD.search(text))
+        assert not OUTCOME_WORD.search(text), (key, OUTCOME_WORD.search(text))
+        assert "estimated time" in text
+    assert re.search(r"core\s+\d+ done, \d+ failed, \d+ left of \d+", out["status_mid"][1])
+    assert re.search(r"core\s+(\d+) done, 0 failed, 0 left of \1", out["status_end"][1])
+    rc, text = out["second"]                                            # the run log: decisions and counts only
+    assert not ARM_WORD.search(text) and not OUTCOME_WORD.search(text), text[-2000:]
+
+
+def test_portable_ids_and_stale(chain):
+    _, out = chain
+    assert out["moved_status"] == "complete"
+    assert out["same_codes"]                                            # O-18a: the ids hold no absolute path
+    assert out["stale_status"].startswith("incomplete: runs {'stale':"), out["stale_status"]
+    rc, text = out["launch_stale"]
+    assert rc == 3 and "stale" in text, text[-2000:]
+
+
+# ------------------------------------------------------------------ fast parts (the repository, not frozen)
+def _launch():
+    sp = importlib.util.spec_from_file_location("launch_t", REPO / "scripts" / "launch.py")
+    m = importlib.util.module_from_spec(sp); sp.loader.exec_module(m)
+    return m
+
+
+def test_refused_without_freeze(tmp_path, capsys):
+    LA = _launch()
+    assert LA.main([str(tmp_path / "res"), "--workers", "1"]) == 3
+    assert "not frozen" in capsys.readouterr().err
+    assert not (tmp_path / "res").exists()                              # nothing written before the lock
+
+
+def test_plan_before_freeze(capsys):
+    LA = _launch()
+    assert LA.main(["--plan"]) == 0
+    text = capsys.readouterr().out
+    for st in LA.STAGES:
+        assert st in text
+    assert not (REPO / "prereg" / "SHA256SUMS").exists()
+
+
+def test_run_id_independent_of_offline_root(tmp_path):
+    """O-18a unit: the same row under two offline roots has one run id; paths resolve under each root."""
+    from cvvbench.runner import manifest, matrix, run_one
+    row = dict(feeder="case33bw", cell="33-ii", draw=0, seed=0, arm="N3", cell_role="core", analysis_family="33-ii")
+    hp = {"case33bw": {"N3": {"a": 1.0}}}
+    s1 = matrix.to_runspec(row, hp, str(tmp_path / "x" / "offline"))
+    s2 = matrix.to_runspec(row, hp, str(tmp_path / "y" / "z" / "offline"))
+    assert manifest.run_id(s1.canonical()) == manifest.run_id(s2.canonical())
+    assert "offline_root" not in s1.canonical() and s1.canonical()["offline_state"] == "case33bw/N3/frozen"
+    assert s2.offline_path("offline_state") == tmp_path / "y" / "z" / "offline" / "case33bw" / "N3" / "frozen"
+    plain = run_one.RunSpec("case33bw", "33-ii", 0, 0, "B0")
+    assert "offline_root" not in plain.canonical()                     # ids of specs without offline files unchanged
+    with pytest.raises(ValueError):
+        dataclasses.replace(s1, offline_state="/abs/path")
+    with pytest.raises(ValueError):
+        dataclasses.replace(s1, offline_state="../out")
+
+
+def test_resources_refused(tmp_path):
+    LA = _launch()
+    with pytest.raises(LA.LaunchRefused, match="free disk"):
+        LA.check_resources(LA.Paths(tmp_path / "r"), 1, 10**9, 1.0)
+    with pytest.raises(LA.LaunchRefused, match="memory"):
+        LA.check_resources(LA.Paths(tmp_path / "r"), 10**6, 0, 1.0)
+
+
+def test_stale_reason_unit(tmp_path):
+    import numpy as np
+    from cvvbench.runner import matrix, offline
+    row = dict(feeder="case33bw", cell="33-ii", draw=0, seed=0, arm="N3", cell_role="core", analysis_family="33-ii")
+    s = matrix.to_runspec(row, {"case33bw": {"N3": {}}}, str(tmp_path / "off"))
+    assert offline.stale_reason(s, {}) is not None                      # files missing
+    offline.write_state(s.offline_path("offline_state"), {"w": np.zeros(1)}, dict(arm="N3", feeder="case33bw"))
+    g0 = np.eye(2)
+    offline._write(s.offline_path("gamma0"), {"gamma0": g0}, dict(version=offline.GAMMA0_VERSION, feeder="case33bw",
+                   gamma0_sha256=offline.gamma0_sha(g0)))
+    man = dict(offline_state_sha256=offline._sha_file(s.offline_path("offline_state").with_suffix(".npz")),
+               gamma0_sha256=offline.gamma0_sha(g0))
+    assert offline.stale_reason(s, man) is None
+    offline._write(s.offline_path("gamma0"), {"gamma0": 2 * g0}, dict(version=offline.GAMMA0_VERSION, feeder="case33bw",
+                   gamma0_sha256=offline.gamma0_sha(2 * g0)))
+    assert "gamma0" in offline.stale_reason(s, man)

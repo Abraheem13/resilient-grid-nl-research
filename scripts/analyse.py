@@ -17,6 +17,9 @@ Analysis after the freeze); everything else from the results folder. Steps:
   4. analysis; A5's point-form rule decides the escalations: their rows (matrix.escalation_rows; MV-mix with the
      escalation tuning record) join a second pass, except cells the checkpoint recorded as 'triggered, not run';
      the audited cells' audit rows (matrix.audit_rows, seed branch `audit`) are loaded into tables/audit/;
+     the analysis reads the rows of ANALYSED_ROLES only (the safety pair and the secondaries share keys with core
+     runs; they are in the tables, not in A.Data); the decisions come from escalation_decision / audit_decision,
+     the functions scripts/launch.py uses, and must equal the launcher's launch/decisions.json if present;
      -> codes.json, abstract.json / abstract.txt;
   5. arms.csv (loader.arms_table) -> Tab. S-ALL (Analysis.s_all_full) -> s_all.json;
   6. manifest.json: sha256 of every input and output, code tree, package pins, versions, status.
@@ -32,7 +35,9 @@ Results folder layout (docs/RUN_TABLES.md, "Results folder"):
   <results>/tuning_record/<feeder>.json   runner.tuning.write_record, one per feeder (TP-1 case33bw, TP-2 mvrural_x2)
   <results>/timing/timing.json    the timing checkpoint (scripts/run_timing.py); wall time per tick
   <results>/tuning_record/mvrural_x2_escalation.json   the MV-mix escalation's tuning (tuning.escalation_record)
-  <results>/audits/audits.json    audit parts the code cannot compute (a: test_no_label_leak on the frozen tree)
+  <results>/audits/audits.json    audit part (a) only, format cvvbench.audits/2: test_no_label_leak on the frozen
+                                  tree; (b) and (d) are computed by the Analysis (A5)
+  <results>/launch/               scripts/launch.py: decisions.json (escalation, audit), launch.log
 """
 from __future__ import annotations
 
@@ -81,8 +86,9 @@ def der_count(feeder: str) -> int:
     return len(d["der_buses"] if "der_buses" in d else d["pv"]["buses"])
 
 
-def lock(out: pathlib.Path) -> dict:
-    """Step 1. Raises AnalysisRefused (or CodeChangedError) before anything is read from the results."""
+def check_freeze() -> dict:
+    """The freeze lock shared with scripts/launch.py: prereg/SHA256SUMS valid, the code tree equal to the frozen
+    one (manifest.check_code), the code constants equal thresholds.yaml, thresholds and run matrix listed."""
     from cvvbench.protocol import analysis as A
     from cvvbench.runner import manifest
     if not (manifest.PREREG / "SHA256SUMS").exists() or not manifest.frozen():
@@ -91,8 +97,6 @@ def lock(out: pathlib.Path) -> dict:
     bad = A.check_constants()
     if bad:
         raise AnalysisRefused(f"code constants differ from thresholds.yaml: {bad}")
-    if out.exists() and any(out.iterdir()):
-        raise AnalysisRefused(f"{out} exists and is not empty: every analysis writes a new folder")
     for f in ("thresholds.yaml", "run_matrix.yaml"):
         if not (manifest.PREREG / f).exists():
             raise AnalysisRefused(f"prereg/{f} is missing")
@@ -102,6 +106,14 @@ def lock(out: pathlib.Path) -> dict:
             raise AnalysisRefused(f"{f} is not listed in prereg/SHA256SUMS")
     return dict(code_tree_sha256=manifest.frozen_code_sha(), sha256sums=_sha(manifest.PREREG / "SHA256SUMS"),
                 thresholds=_sha(manifest.PREREG / "thresholds.yaml"), run_matrix=_sha(manifest.PREREG / "run_matrix.yaml"))
+
+
+def lock(out: pathlib.Path) -> dict:
+    """Step 1. Raises AnalysisRefused (or CodeChangedError) before anything is read from the results."""
+    out = pathlib.Path(out)
+    if out.exists() and any(out.iterdir()):
+        raise AnalysisRefused(f"{out} exists and is not empty: every analysis writes a new folder")
+    return check_freeze()
 
 
 def tuning_records(results: pathlib.Path) -> tuple[dict, dict]:
@@ -120,9 +132,118 @@ def tuning_records(results: pathlib.Path) -> tuple[dict, dict]:
     return recs, sha
 
 
+ANALYSED_ROLES = ("core", "b1_1547", "escalation")   # the rows A.Data sees (O-19a); audit rows go to audit_data
+DECISIONS = pathlib.Path("launch") / "decisions.json"   # written by scripts/launch.py; compared here
+
+
+def analysed(back: dict):
+    """A.Data of the rows the analysis reads. A.Data keys runs by (metric cell, arm id, draw, seed) only, and the
+    safety pair (33-ii B2 / N3, projection off) and the secondaries (S2 a_d 0.20, S3 no dither) share those keys with
+    core runs: passed through, they would replace core runs. They stay in the tables on disk (completeness)."""
+    from cvvbench.protocol import analysis as A
+    keep = [r for r in back["runs"] if r.get("cell_role") in ANALYSED_ROLES]
+    ids = {r["run_id"] for r in keep}
+    return A.Data(keep, [w for w in back["windows"] if w["run_id"] in ids], [d for d in back["days"] if d["run_id"] in ids])
+
+
+def escalation_decision(an, checkpoint: dict) -> dict:
+    """A5's point-form rule (Analysis.escalation) and the checkpoint: the ONE function that decides the escalations,
+    for this script and for scripts/launch.py."""
+    trig = sorted(c for c, e in an.escalation.items() if e["triggered"])
+    runnable = [c for c in trig if c not in checkpoint["escalation_not_run"]]
+    return dict(triggered=trig, runnable=runnable, not_run=sorted(set(trig) - set(runnable)))
+
+
+def audit_decision(res: dict, esc: dict) -> dict:
+    """The audited cells (F2 contrasts with c.audit, A5) without the escalations 'triggered, not run', and their
+    comparators (selected on the tuning draws): the ONE function that decides the audit, here and in the launcher."""
+    from cvvbench.protocol import analysis as A
+    audited = sorted({A.MATRIX_CELL[c.cell] for c, _ in res["F2"] if getattr(c, "audit", False)})
+    cells = [c for c in audited if c not in set(esc["not_run"])]
+    return dict(audited=audited, cells=cells, comparators={c: res["comparator"][c] for c in cells})
+
+
+class Session:
+    """Steps 2-4 on one results folder, shared by run() and scripts/launch.py (the launcher's decisions are made by
+    the same code on the same rows; it writes the tables to a scratch folder and prints only the decision)."""
+
+    def __init__(self, results, out):
+        import yaml
+        from cvvbench.protocol import analysis as A
+        from cvvbench.runner import manifest, matrix
+        self.results, self.out = pathlib.Path(results), pathlib.Path(out)
+        self.recs, self.rsha = tuning_records(self.results)
+        self.rm = yaml.safe_load((manifest.PREREG / "run_matrix.yaml").read_text())
+        self.rows, self.info = matrix.core_rows(self.rm, self.recs)     # frozen generator: launcher and analysis
+        self.offline_dir = str(self.results / "offline")
+        self.audits = self.results / "audits" / "audits.json"
+        self.cfg = A.load_config()
+        self.audit_data = None
+        self.arm_status = self.info["arm_status"]
+        self.esc_sha = None
+
+    def hp_table(self) -> dict:
+        from cvvbench.runner import tuning
+        return {f: tuning.frozen_hp(self.recs[f]) for f in FEEDERS}
+
+    def load(self, rows_, sub):                                         # 3: loader -> tables on disk -> read back
+        from cvvbench.runner import loader, matrix
+        hp_table = self.hp_table()
+        specs = [matrix.to_runspec(r, hp_table, self.offline_dir) for r in rows_]
+        T_ = loader.load_tables(self.results / "runs", rows_, specs, require_complete=False)
+        loader.write_tables(T_, self.out / sub)
+        comp = T_["completeness"]
+        bad = {s_: n for s_, n in comp["by_status"].items() if s_ in ("missing", "stale", "incomplete", "no_reference")}
+        if bad:
+            return T_, None, f"runs {bad} must be run or re-run, never analysed ({sub}/completeness.json)"
+        nf = [r for r in comp["runs"] if r["status"] != "OK" and not r.get("final")]
+        if nf:
+            return T_, None, f"{len(nf)} failed runs without their retry (final: false)"
+        return T_, loader.read_tables(self.out / sub), None
+
+    def analysis(self, back):                                           # 4: G2 file, entropy, B: frozen (A5)
+        from cvvbench.protocol import analysis as A
+        return A.Analysis(analysed(back), self.cfg, A.tuning_from_record(self.recs),
+                          audits=self.audits if self.audits.exists() else None,
+                          b1_1547_status=self.info["b1_1547"], arm_status=self.arm_status,
+                          audit_data=self.audit_data)                   # both always passed: nothing skipped
+
+    def merge_mv_escalation(self) -> str | None:
+        """§A6.3: F's untuned arms tuned on TP-2 first; None, or the reason the record cannot be used."""
+        from cvvbench.runner import matrix, tuning
+        p = self.results / "tuning_record" / "mvrural_x2_escalation.json"
+        if not p.exists():
+            return (f"MV-mix escalation triggered; its tuning record {p.name} is missing "
+                    "(tuning.escalation_record)")
+        self.recs = dict(self.recs, mvrural_x2=tuning.merge_escalation_record(
+            self.recs["mvrural_x2"], json.loads(p.read_text()), self.rsha["mvrural_x2"]))
+        self.esc_sha = _sha(p)
+        self.arm_status = matrix.arm_status(self.recs)
+        return None
+
+    def escalation_rows(self, esc: dict):
+        from cvvbench.runner import matrix
+        return matrix.escalation_rows(esc["triggered"], self.rm, self.recs)
+
+    def audit_rows(self, aud: dict) -> list:
+        from cvvbench.runner import matrix
+        return matrix.audit_rows(aud["comparators"], self.rm) if aud["cells"] else []
+
+
+def check_launcher(results: pathlib.Path, esc: dict | None = None, aud: dict | None = None) -> str | None:
+    """The launcher's recorded decisions (launch/decisions.json), if any, must equal the analysis' own."""
+    p = results / DECISIONS
+    if not p.exists():
+        return None
+    rec = json.loads(p.read_text())
+    for k, mine in (("escalation", esc), ("audit", aud)):
+        if mine is not None and k in rec and rec[k] != json.loads(json.dumps(mine)):
+            return f"the launcher's {k} decision {rec[k]} differs from the analysis' {mine}"
+    return None
+
+
 def run(results, out) -> dict:
     results, out = pathlib.Path(results).resolve(), pathlib.Path(out).resolve()
-    import yaml
     from cvvbench import _env
     from cvvbench.protocol import analysis as A
     from cvvbench.runner import loader, manifest, matrix, tuning
@@ -145,84 +266,58 @@ def run(results, out) -> dict:
         return man
 
     try:
-        recs, rsha = tuning_records(results)                           # 2
-        man["inputs"]["tuning_record"] = rsha
-        rm = yaml.safe_load((manifest.PREREG / "run_matrix.yaml").read_text())
-        rows, info = matrix.core_rows(rm, recs)                         # frozen generator: launcher and analysis
+        S = Session(results, out)                                       # 2
+        man["inputs"]["tuning_record"] = S.rsha
+        rows, info, rm = S.rows, S.info, S.rm
         planned = [r for r in rm["runs"] if r.get("cell_role") == "core"]
         man["checkpoint"] = info["checkpoint"]; man["b1_1547"] = info["b1_1547"]; man["arm_status"] = info["arm_status"]
-        offline_dir = str(results / "offline")
-        audits = results / "audits" / "audits.json"
-        man["inputs"]["audits"] = _sha(audits) if audits.exists() else None
-        cfg = A.load_config()
-        state = dict(recs=recs, audit_data=None)
+        man["inputs"]["audits"] = _sha(S.audits) if S.audits.exists() else None
+        man["analysed_roles"] = list(ANALYSED_ROLES)
 
-        def load(rows_, sub):                                          # 3: loader -> tables on disk -> read back
-            hp_table = {f: tuning.frozen_hp(state["recs"][f]) for f in FEEDERS}
-            specs = [matrix.to_runspec(r, hp_table, offline_dir) for r in rows_]
-            T_ = loader.load_tables(results / "runs", rows_, specs, require_complete=False)
-            loader.write_tables(T_, out / sub)
-            comp = T_["completeness"]
-            bad = {s_: n for s_, n in comp["by_status"].items() if s_ in ("missing", "stale", "incomplete", "no_reference")}
-            if bad:
-                return T_, None, f"runs {bad} must be run or re-run, never analysed ({sub}/completeness.json)"
-            nf = [r for r in comp["runs"] if r["status"] != "OK" and not r.get("final")]
-            if nf:
-                return T_, None, f"{len(nf)} failed runs without their retry (final: false)"
-            return T_, loader.read_tables(out / sub), None
-
-        def analysis(back):                                             # 4: G2 file, entropy, B: frozen (A5)
-            return A.Analysis(A.Data(back["runs"], back["windows"], back["days"]), cfg,
-                              A.tuning_from_record(state["recs"]), audits=audits if audits.exists() else None,
-                              b1_1547_status=man["b1_1547"], arm_status=man["arm_status"],
-                              audit_data=state["audit_data"])               # both always passed: nothing skipped
-
-        T, back, why = load(rows, "tables")
+        T, back, why = S.load(rows, "tables")
         if why:
             return finish("incomplete: " + why)
-        an = analysis(back)
-        trig = sorted(c for c, e in an.escalation.items() if e["triggered"])          # A5's point-form rule
+        an = S.analysis(back)
+        esc = escalation_decision(an, info["checkpoint"])               # A5's point-form rule
+        trig = esc["triggered"]
         man["escalation_triggered"] = trig
         if trig:                                                        # the rule, never an argument, adds rows
-            runnable = [c for c in trig if c not in info["checkpoint"]["escalation_not_run"]]
-            if "MV-mix" in runnable:                                    # §A6.3: F's untuned arms tuned on TP-2 first
-                p = results / "tuning_record" / "mvrural_x2_escalation.json"
-                if not p.exists():
-                    return finish(f"incomplete: MV-mix escalation triggered; its tuning record {p.name} is missing "
-                                  "(tuning.escalation_record)")
-                state["recs"] = dict(recs, mvrural_x2=tuning.merge_escalation_record(
-                    recs["mvrural_x2"], json.loads(p.read_text()), rsha["mvrural_x2"]))
-                man["inputs"]["tuning_record_escalation"] = {"mvrural_x2": _sha(p)}
-                man["arm_status"] = matrix.arm_status(state["recs"])
-            er, est = matrix.escalation_rows(trig, rm, state["recs"])
+            if "MV-mix" in esc["runnable"]:
+                why = S.merge_mv_escalation()
+                if why:
+                    return finish("incomplete: " + why)
+                man["inputs"]["tuning_record_escalation"] = {"mvrural_x2": S.esc_sha}
+                man["arm_status"] = S.arm_status
+            er, est = S.escalation_rows(esc)
             man["escalation_rows"] = est
-            planned += [r for c in runnable for r in matrix.escalation(c, dict(seeds=rm["ladder"]["seeds"],
+            planned += [r for c in esc["runnable"] for r in matrix.escalation(c, dict(seeds=rm["ladder"]["seeds"],
                         mv_months=rm["ladder"]["mv_months"])) if r["cell_role"] == "escalation"]
             rows = rows + er
-            T, back, why = load(rows, "tables")
+            T, back, why = S.load(rows, "tables")
             if why:
                 return finish(f"incomplete: escalation {est}: " + why)
-            an = analysis(back)
-            again = sorted(c for c, e in an.escalation.items() if e["triggered"])
+            an = S.analysis(back)
+            again = escalation_decision(an, info["checkpoint"])["triggered"]
             if again != trig:
                 raise RuntimeError(f"escalation rule changed between passes: {trig} -> {again}")
         man["escalation"] = {c: e["status"] for c, e in an.escalation.items()}
         res = an.run()
-        audited = sorted({A.MATRIX_CELL[c.cell] for c, _ in res["F2"] if getattr(c, "audit", False)})
-        not_run = set(info["checkpoint"]["escalation_not_run"]) & set(trig)
-        man["audit_cells"] = audited
-        aud = [c for c in audited if c not in not_run]                  # 'triggered, not run': not audited
-        if aud:                                                         # 5: audit seeds (branch audit), frozen generator
-            ar = matrix.audit_rows({c: res["comparator"][c] for c in aud}, rm)
-            _, aback, why = load(ar, "tables/audit")
+        aud = audit_decision(res, esc)
+        man["audit_cells"] = aud["audited"]
+        why = check_launcher(results, esc, aud)
+        if why:
+            return finish("incomplete: " + why)
+        if aud["cells"]:                                                # 5: audit seeds (branch audit), frozen generator
+            _, aback, why = S.load(S.audit_rows(aud), "tables/audit")
             if why:
-                return finish(f"incomplete: audit of {aud}: " + why)
-            state["audit_data"] = A.Data(aback["runs"], aback["windows"], aback["days"])
-            an = analysis(back)                                         # part (c) computed from tables/audit/ (A5)
+                return finish(f"incomplete: audit of {aud['cells']}: " + why)
+            S.audit_data = A.Data(aback["runs"], aback["windows"], aback["days"])
+            an = S.analysis(back)                                       # part (c) computed from tables/audit/ (A5)
             res = an.run()
         man["inputs"]["analysis"] = an.inputs                           # G2 path + sha256, entropy, B, audits
-        hp_table = {f: tuning.frozen_hp(state["recs"][f]) for f in FEEDERS}
-        recs = state["recs"]
+        hp_table = S.hp_table()
+        recs = S.recs
+        offline_dir = S.offline_dir
         ran = {(r["feeder"], r["cell"], r["arm"], r.get("variant") or "") for r in rows}
         dropped = [r for r in planned if (r["feeder"], r["cell"], r["arm"], r.get("variant") or "") not in ran]
         codes = {k: res[k] for k in res if k != "abstract"}

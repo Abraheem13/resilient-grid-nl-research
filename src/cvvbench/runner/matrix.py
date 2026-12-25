@@ -368,8 +368,9 @@ def _hp_entry(tab_f, key, what):
 def to_runspec(row: dict, hp_table: dict, offline_dir: str | None = None) -> RunSpec:
     """Materialise a row: hp from the frozen table hp_table[feeder][arm]; only B_nc, B0, U1 and U2 may be absent
     (they have no hp, {}); any other missing entry raises MissingHyperparameters, and an arm whose entry is None (no
-    feasible configuration) raises NoFeasibleConfiguration. Offline state path <offline_dir>/<feeder>/<arm> for the
-    offline arms; U2 on MV-mix gets refresh = 15."""
+    feasible configuration) raises NoFeasibleConfiguration. Offline state <feeder>/<arm>/<hp_key or frozen> and the
+    Gamma_0 <feeder>/rec_gamma0, both relative to offline_dir (RunSpec.offline_root, O-18a: the run id does not
+    depend on where the results lie); U2 on MV-mix gets refresh = 15."""
     names = {f.name for f in fields(RunSpec)}
     kw = {k: v for k, v in row.items() if k in names}
     hp_arm = B1_1547_HP if row.get("variant") == B1_1547_VARIANT else row["arm"]
@@ -396,11 +397,13 @@ def to_runspec(row: dict, hp_table: dict, offline_dir: str | None = None) -> Run
     if row["arm"] in offline.OFFLINE_ARMS:
         if offline_dir is None:
             raise offline.OfflineStateError(f"{row['arm']} needs an offline state directory")
-        kw["offline_state"] = str(pathlib.Path(offline_dir) / row["feeder"] / row["arm"] / (row.get("hp_key") or "frozen"))
+        kw["offline_state"] = f"{row['feeder']}/{row['arm']}/{row.get('hp_key') or 'frozen'}"
     if row["arm"] in fiv_arms():                           # I-070: one Gamma_0 file per feeder, for every F_IV arm
         if offline_dir is None:
             raise offline.OfflineStateError(f"{row['arm']} has an F_IV front-end and needs the REC Gamma_0")
-        kw["gamma0"] = str(offline.gamma0_path(pathlib.Path(offline_dir) / row["feeder"] / "rec"))
+        kw["gamma0"] = f"{row['feeder']}/{offline.gamma0_path(offline.REC_NAME).name}"
+    if offline_dir is not None and ("offline_state" in kw or "gamma0" in kw):
+        kw["offline_root"] = str(pathlib.Path(offline_dir).absolute())   # O-18a: not in the run id (canonical)
     return RunSpec(**kw)
 
 

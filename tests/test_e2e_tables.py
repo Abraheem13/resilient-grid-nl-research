@@ -53,10 +53,31 @@ def _arm_spec(name):
 UNCERTIFIED = ("B1", "B_nc")      # droop and no control: not projected onto H, violations allowed
 
 
+def fake_offline(spec) -> dict:
+    """Synthetic offline state / Gamma_0 files for a spec that names them (created once) and the hashes a real run
+    records (O-18a: loader.read_run reads an OK run whose hashes differ from the files as 'stale')."""
+    from cvvbench.runner import offline
+    out = {}
+    p = spec.offline_path("offline_state")
+    if p is not None:
+        if not p.with_suffix(".npz").exists():
+            offline._write(p, {"w": np.zeros(1)}, dict(version=offline.STATE_VERSION, arm=spec.arm, feeder=spec.feeder,
+                                                       cpu_s=36.0))
+        out["offline_state_sha256"] = offline._sha_file(p.with_suffix(".npz"))
+    p = spec.offline_path("gamma0")
+    if p is not None:
+        g0 = np.zeros((2, 2))
+        if not p.with_suffix(".npz").exists():
+            offline._write(p, {"gamma0": g0}, dict(version=offline.GAMMA0_VERSION, feeder=spec.feeder,
+                                                   gamma0_sha256=offline.gamma0_sha(g0)))
+        out["gamma0_sha256"] = offline._g0_sha_of(p.with_suffix(".npz"))
+    return out
+
+
 def _write(root, spec, base, amp, m=3, own=0.0, zero_vm=False, code="c" * 64):
     d = pool.run_dir(root, spec); d.mkdir(parents=True, exist_ok=True)
     man = dict(spec=spec.canonical(), run_id=manifest.run_id(spec.canonical()), status="OK", ofo=dict(rho=RHO, v_ref=1.0),
-               code_tree_sha256=code, traj_sha256="t" * 64, energised_buses=dict(min=1, max=1))
+               code_tree_sha256=code, traj_sha256="t" * 64, energised_buses=dict(min=1, max=1), **fake_offline(spec))
     import json
     (d / "manifest.json").write_text(json.dumps(man))
     v_ref = M.v_ref_for(spec.feeder)

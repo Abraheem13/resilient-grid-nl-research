@@ -283,6 +283,8 @@ def _write_run(root, spec, rng, *, status="OK", m=3, code="c" * 64, final=False,
     d = pool.run_dir(root, spec); d.mkdir(parents=True, exist_ok=True)
     man = dict(spec=spec.canonical(), run_id=manifest.run_id(spec.canonical()), status=status, ofo=dict(rho=RHO, v_ref=1.0),
                code_tree_sha256=code, traj_sha256="t" * 64, energised_buses=dict(min=33, max=33))
+    import test_e2e_tables as E                       # O-18a: the offline files and hashes a real run records
+    man.update(E.fake_offline(spec))
     if final:
         man.update(final=True, attempts=2)
     (d / "manifest.json").write_text(json.dumps(man))

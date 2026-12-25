@@ -137,7 +137,43 @@ uv run --frozen python scripts/make_run_matrix.py --decision ~/timing_ckpt/proje
     --out prereg/run_matrix.yaml --seeds 10 --mv-months 12
 ```
 
-## 9. Optional: self-hosted CI runner (**untested**)
+## 9. Production run (after the freeze; `scripts/launch.py`)
+
+The launcher is the only way to start production runs. It refuses unless `prereg/SHA256SUMS` is valid and the code
+tree equals the frozen one. Run it inside `tmux`, so that closing the terminal does not stop it. Choose `WORKERS`
+from `checkpoint.json` (`workers`); the launcher checks memory (about 2 GB per worker) and disk before it starts.
+
+```bash
+sudo apt-get install -y tmux                          # once
+cd ~/resilient-grid-nl-research
+export RES=~/cvvbench-results WORKERS=<workers from checkpoint.json>
+
+# What will run (allowed at any time; runs nothing)
+uv run --frozen python scripts/launch.py $RES --plan
+
+# Start (in tmux: detach with Ctrl-b d, reattach with `tmux attach -t cvv`)
+tmux new -s cvv "cd ~/resilient-grid-nl-research && uv run --frozen python scripts/launch.py $RES --workers $WORKERS; bash"
+
+# Progress, from another shell: runs done / failed / left per stage and the estimated hours. No costs, no outcomes.
+uv run --frozen python scripts/launch.py $RES --status
+tail -n 20 $RES/launch/launch.log
+```
+
+After a reboot, a power cut or Ctrl-C, run the same start command again. Finished runs are kept, interrupted runs
+continue from their last 30-day checkpoint, and the locks left by the stopped launcher are removed. A failed run is
+retried once; a second failure is final and is never retried. If the launcher stops with `REFUSED: ... stale`, an
+offline file was changed after runs used it: stop and tell the orchestrator. Do not delete anything.
+
+When the last stage reports `all stages complete`, run the analysis and copy the results back (**transfer
+untested**; the run ids do not depend on the folder, so the copy can be analysed anywhere):
+
+```bash
+uv run --frozen python scripts/analyse.py $RES --out ~/cvvbench-analysis-$(date +%Y%m%d)
+tar -C ~ -czf /mnt/c/Users/<windows-user>/Downloads/cvvbench-results.tar.gz cvvbench-results
+sha256sum /mnt/c/Users/<windows-user>/Downloads/cvvbench-results.tar.gz
+```
+
+## 10. Optional: self-hosted CI runner (**untested**)
 
 Not needed for this project. On a shared machine, install it only with the administrator's permission: it lets the
 repository's workflows run commands on that computer.

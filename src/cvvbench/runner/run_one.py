@@ -70,9 +70,30 @@ class RunSpec:
     analysis_family: str = "timing"
     cell_role: str = "timing"
     allow_unratified_projection: bool = False   # tests only (a method or vertex set A5 has not ratified)
+    offline_root: str | None = None       # O-18a: with a root, offline_state / gamma0 are POSIX paths relative to it
+
+    def __post_init__(self):
+        if self.offline_root is not None:
+            for k in ("offline_state", "gamma0"):
+                v = getattr(self, k)
+                if v is not None and (pathlib.PurePosixPath(v).is_absolute() or pathlib.PureWindowsPath(v).is_absolute()
+                                      or ".." in pathlib.PurePosixPath(v).parts or "\\" in v):
+                    raise ValueError(f"{k} {v!r}: with offline_root it is a relative POSIX path inside the root")
 
     def canonical(self) -> dict:
-        return dataclasses.asdict(self)
+        """The run id's input. offline_root is left out, so the id does not depend on where the results folder
+        lies (O-18a); the content of the offline files is bound by the hashes in the manifest instead
+        (offline.stale_reason). Without offline_root the key is absent too: ids of such specs are unchanged."""
+        d = dataclasses.asdict(self)
+        d.pop("offline_root")
+        return d
+
+    def offline_path(self, k: str) -> pathlib.Path | None:
+        """offline_state or gamma0 as a path on this machine (without suffix)."""
+        v = getattr(self, k)
+        if v is None:
+            return None
+        return pathlib.Path(self.offline_root) / v if self.offline_root is not None else pathlib.Path(v)
 
 
 class RunAborted(RuntimeError):

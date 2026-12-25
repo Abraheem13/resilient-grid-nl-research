@@ -207,13 +207,13 @@ def check_gamma0(spec, cls, off_meta=None):
         raise OfflineStateError("hp['gamma0'] is set by the runner from the REC recording only (I-070)")
     if getattr(spec, "gamma0", None) is None:
         raise OfflineStateError(f"{spec.arm} has an F_IV front-end and no pooled Gamma_0 was given (I-070)")
-    arrays, meta = _read(spec.gamma0)
+    arrays, meta = _read(spec.offline_path("gamma0"))
     if meta.get("version") != GAMMA0_VERSION or meta.get("feeder") != spec.feeder:
         raise OfflineStateError("not a Gamma_0 file of this feeder")
     g0 = np.ascontiguousarray(arrays["gamma0"], dtype=float)
     if gamma0_sha(g0) != meta.get("gamma0_sha256"):
         raise OfflineStateError("Gamma_0 bytes differ from the recorded hash")
-    rec = pathlib.Path(meta.get("recording_file", ""))
+    rec = recording_file(spec, meta)
     if not rec.exists() or _sha_file(rec) != meta.get("recording_sha256"):
         raise OfflineStateError("Gamma_0 does not match its recording (missing or SHA-256 differs)")
     run_cls = seeds.draw_class(spec.draw)
@@ -297,14 +297,14 @@ def check_offline_state(spec) -> tuple[dict, dict]:
     """Validate spec.offline_state for spec (no estimator needed). Returns (state arrays, meta)."""
     if spec.offline_state is None:
         raise OfflineStateError(f"{spec.arm} has an offline phase and no offline state was given (I-055, D-020 item 11)")
-    state, meta = _read(spec.offline_state)
+    state, meta = _read(spec.offline_path("offline_state"))
     if meta.get("version") != STATE_VERSION:
         raise OfflineStateError("not an offline-state file")
     if meta.get("arm") != spec.arm or meta.get("feeder") != spec.feeder:
         raise OfflineStateError(f"offline state is for {meta.get('arm')}/{meta.get('feeder')}, run is {spec.arm}/{spec.feeder}")
     if meta.get("hp_sha256") != hp_sha(spec.hp):
         raise OfflineStateError("offline state was made with other hyper-parameters")
-    rec = pathlib.Path(meta.get("recording_file", ""))
+    rec = recording_file(spec, meta)
     if not rec.exists() or _sha_file(rec) != meta.get("recording_sha256"):
         raise OfflineStateError("offline state does not match its recording (missing or SHA-256 differs)")
     rcls, run_cls = meta.get("draw_class"), seeds.draw_class(spec.draw)
@@ -313,3 +313,50 @@ def check_offline_state(spec) -> tuple[dict, dict]:
     if rcls not in ("timing", "tuning"):
         raise OfflineStateError(f"recording draw class {rcls!r} is not allowed")
     return state, meta
+
+
+# ------------------------------------------------------------------------------- 4. portable layout (O-18a)
+REC_NAME = "rec"          # <offline root>/<feeder>/rec.npz: the REC recording (tuning.prepare_offline, matrix.to_runspec)
+
+
+def recording_file(spec, meta) -> pathlib.Path:
+    """The recording an offline state or Gamma_0 was made from. With spec.offline_root (production layout) it is
+    <root>/<feeder>/rec.npz, wherever the folder now lies; the absolute `recording_file` in the meta is then only a
+    note. Without a root (tests, timing): the recorded absolute path, as before."""
+    if getattr(spec, "offline_root", None) is not None:
+        return pathlib.Path(spec.offline_root) / spec.feeder / (REC_NAME + ".npz")
+    return pathlib.Path(meta.get("recording_file", ""))
+
+
+_HASH_CACHE: dict = {}
+
+
+def _cached(p: pathlib.Path, fn):
+    st = p.stat()
+    k = (str(p.resolve()), st.st_size, st.st_mtime_ns, fn.__name__)
+    if k not in _HASH_CACHE:
+        _HASH_CACHE[k] = fn(p)
+    return _HASH_CACHE[k]
+
+
+def _g0_sha_of(npz: pathlib.Path) -> str:
+    with np.load(npz, allow_pickle=False) as z:
+        return gamma0_sha(np.ascontiguousarray(z["gamma0"], dtype=float))
+
+
+def stale_reason(spec, man: dict) -> str | None:
+    """O-18a: a finished run is bound to the offline files it used. None if the files beside the results hold the
+    bytes the manifest recorded (offline_state_sha256 = SHA-256 of the state's .npz, gamma0_sha256 = hash of the
+    Gamma_0 array); else the reason, and the run reads 'stale' (loader.read_run): a rebuilt offline state is never
+    mixed with old runs."""
+    for k, key, fn in (("offline_state", "offline_state_sha256", _sha_file), ("gamma0", "gamma0_sha256", _g0_sha_of)):
+        p = spec.offline_path(k)
+        if p is None:
+            continue
+        npz = p.with_suffix(".npz")
+        if not npz.exists():
+            return f"{k} file {npz.name} is missing"
+        got = _cached(npz, fn)
+        if (man or {}).get(key) != got:
+            return f"{k} {npz.name}: the run used {str((man or {}).get(key))[:12]}, the file is {got[:12]}"
+    return None

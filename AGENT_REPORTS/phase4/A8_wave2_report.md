@@ -613,6 +613,71 @@ Synthetic data and TEMPORARY frozen copies only. No git. The repository's prereg
 - **O-18b.** Parts (b) and (d) of the audit are A5's (§14.1); the file keeps (a).
 - **O-18c.** The launcher for production runs must call `matrix.core_rows`, `escalation_rows` and `audit_rows` in `run_order` (not written; no launcher exists yet).
 
+## 19. Launcher, portable run ids, analysed roles (prompt 2026-12-25_launcher_run_ids, A8 items 1-4)
+
+### 19.1 Portable run ids (O-18a, orchestrator's decision)
+- `RunSpec.offline_root` (new field, left out of `canonical()`): with a root, `offline_state` and `gamma0` are POSIX
+  paths relative to it (`case33bw/N3/frozen`, `case33bw/rec_gamma0`); absolute or `..` paths are refused.
+  `matrix.to_runspec` sets the root to `<results>/offline`. `RunSpec.offline_path(k)` resolves on this machine.
+- Specs without a root (tests, timing, golden) give the same canonical dict as before: **no stored id changed**,
+  `tests/golden/timing_draw2000.json` untouched, no trajectory hash changed.
+- With a root, the recording is `<root>/<feeder>/rec.npz` (`offline.recording_file`); the absolute
+  `recording_file` in the meta is only a note. A copied folder can be resumed, not only analysed.
+- Content binding: `offline.stale_reason(spec, manifest)` compares `offline_state_sha256` (SHA-256 of the state's
+  `.npz`) and `gamma0_sha256` (hash of the Γ₀ array) with the files now in `offline/`; `loader.read_run` reads an
+  OK run with a difference or a missing file as `stale`. The analysis then stops (`incomplete: runs {'stale': n}`),
+  and the launcher refuses before and after each run stage. Hashes are cached per (path, size, mtime).
+
+### 19.2 `scripts/launch.py` (O-18c)
+- Stages: offline_rec, tuning, tuning_record, core (core + B1-1547 + safety pair; frozen offline states first),
+  escalation_decision, escalation_tuning (MV-mix), escalation, audit_decision, audit, secondaries, b1_1547_last
+  (only if the checkpoint wrote "outside the cap, runs last").
+- Lock: `analyse.check_freeze()` (the lock of analyse.py without the output-folder check). Rows only from
+  `matrix.core_rows`, `escalation_rows`, `audit_rows`, in `run_order`.
+- Decisions: `analyse.escalation_decision(an, checkpoint)` and `analyse.audit_decision(res, esc)` on an
+  `analyse.Session`, the same objects `analyse.run` now uses. The tables go to a scratch folder that is deleted;
+  `launch/decisions.json` keeps the decision; analyse.py compares it with its own (`incomplete` if they differ).
+- Resume: `launch/LOCK` (pid); a dead launcher's lock is taken over and its run-level LOCK files are removed (else
+  pool skips them for 6 h). pool skips OK and final runs, retries a failure once. Records are never rewritten.
+- `--workers N`; pins checked (`_env.check(strict=True)`), N <= logical CPUs; disk (days left x MB/day x 1.25,
+  measured, else 0.5 MB/day) and memory (N x 1.55 GB x 1.25 + 1 GB) checked before the start.
+- `--status`: per stage done / failed / left of total, the decisions, the estimated hours (CPU-s per day of the
+  finished runs, else the priors, / workers). No arm name, cost, failure code or outcome is printed (tested by regex).
+- `--plan`: stages and run counts (upper bounds after a decision); runs nothing; allowed before the freeze.
+- docs/WSL2_SETUP.md §9: start in tmux, status, continue after a reboot, analyse, copy back.
+
+### 19.3 A bug found on the way (fixed in analyse.py; A5 to confirm)
+`A.Data` keys runs by (metric cell, arm id, draw, seed) only. The safety pair (33-ii B2/N3, projection off, draws
+0-2) and the secondaries S2/S3 have the same keys as core runs, so `analyse.run` passed them in and they replaced
+core runs of 33-ii B2 and N3 (and of 33-iii / 33-ii under S2 / S3) in every earlier dry run. Synthetic data hid it.
+Fix: `analyse.ANALYSED_ROLES = (core, b1_1547, escalation)`; the other roles stay in the tables (completeness) but
+not in `A.Data`. Nothing analyses the safety pair or S2/S3 yet (O-19a).
+
+### 19.4 Tests
+`tests/test_launch.py`: the chain on a temporary frozen copy (dry-run ladder; synthetic simulator parts, real
+bookkeeping): plan; launch stopped at run 40 (exit 130, lock released); a dead launcher's lock and a run LOCK left
+behind; status; continue (no finished run repeated); decisions (33-i, MV-mix run; 33-iii triggered, not run);
+analyse `complete`; the folder copied to another path gives identical codes.json; one offline state changed ->
+`incomplete: runs {'stale': ...}` and the launcher exits 3. Results: test_launch 8 passed (chain 25 min);
+analyse dry runs 3 passed; runner / wave2 / equal_start / a10_fix 94; b1_1547 / e2e / analyse_gaps / golden 34;
+e2e / post_freeze / analyse_gaps 17. No stored run id or golden hash changed. Fast parts: refused without the freeze, plan before the
+freeze, run id independent of the root, `stale_reason`, resource refusals. Test helpers now write the offline files
+and hashes a real run records (`test_e2e_tables.fake_offline`); `test_equal_start` checks the relative Γ₀ path.
+
+### 19.5 Open issues
+- **O-19a (A5 / orchestrator).** No analysis reads the safety pair (projection off) or S2/S3. They are run and
+  tabulated only. Who analyses them, and from which table?
+- **O-19b.** With "outside the cap, runs last", the escalation and audit decisions are made without the B1-1547
+  rows, which are not yet run. The rule does not read B1-1547, but whether `Analysis` accepts `b1_1547_status`
+  "rows" with no B1_1547 runs is untested.
+- **O-19c.** S-T rows (`hp_key` top1-top4) have no hyper-parameter table: nothing builds the top-j trials from the
+  tuning record (ties, infinite J, fewer than 4 finite trials are not specified). The launcher logs them as blocked
+  and does not run them. A rule is needed if S-T stays in the matrix.
+- **O-19d (question for the administrator).** Disk: the production matrix (10 seeds, 12 months) is 808 860
+  evaluation days + 75 420 tuning days (+ escalations, audit). A trace day is about 0.43 MB compressed (7 arrays of
+  1440 x 6 floats; not measured: draw 2000 writes no trace before the freeze), so about 0.4-0.55 TB with headroom.
+  The launcher refuses to start below that; the WSL2 virtual disk (ext4.vhdx) must have the room.
+
 ## 10. Sources
 
 A1 v2.3 §A6.2, §A6.3, §A7, §A8; A5 report §3.3, §14.9(c) and code `certC2.py`, `certC3.py`, `mvr_cert2.py`, `sim2.py` (l. 72–82), `run_g2b.py` (l. 9); A6 wave-1 report §4 (IR-1…IR-3), A6 spec §2.3, §3.5, §6.2; A7 G1 `fam12.py`, `fam3.py` and pickles; `gate3/A7_addendum_year_length.md`; FR D-020, D-022 (`FR_ruling_tuning_schedules.md`), D-023 (`FR_ruling_outcome_rules.md` §3 P-14, §4, RL-6, RL-11); I-070 prompt; `phase3/pilot_code/a8p3_v2/budget_v4.py`; `A6_tuning_schedules.md` §1–§4, §6; `protocol/metrics.py` (`tick_violation`, `run_metrics`); ISSUE_TRACKER I-064; coordinator messages on D-021, D-022 and I-064.

@@ -142,7 +142,15 @@ It then writes `tables/` (runs, windows, days, arms, completeness), `codes.json`
 - `offline/`: offline states and the REC Γ₀;
 - `tuning_record/<feeder>.json`: `tuning.write_record` (winners, terms, `cpu_h`, B1-1547 selection);
 - `timing/timing.json`: the timing checkpoint;
-- `audits/audits.json`: the audit's result file, if the audits ran.
+- `audits/audits.json`: audit part (a) only (format `cvvbench.audits/2`); parts (b) and (d) are computed by the analysis;
+- `launch/`: `scripts/launch.py` (`decisions.json` with the escalation and audit decisions, `launch.log`, `LOCK`).
+
+Run ids do not depend on where the folder lies (O-18a): `offline_state` and `gamma0` in the spec are paths relative
+to `offline/` (`RunSpec.offline_root` is left out of the id). The content is bound instead: an OK run whose
+manifest's `offline_state_sha256` (SHA-256 of the state's `.npz`) or `gamma0_sha256` differs from the file now in
+`offline/` reads `stale` (`offline.stale_reason`), and the launcher stops. The analysis reads only the rows of roles
+`core`, `b1_1547` and `escalation` (`analyse.ANALYSED_ROLES`); the safety pair and the secondaries are in the tables
+but would share keys (metric cell, arm, draw, seed) with core runs in `A.Data`.
 
 ## B1-1547 rows (FR B24/B25 §8.11)
 Variant `1547`, arm id `B1_1547`, role `b1_1547`. These are the B1 rows of every core cell, with the same draws, seeds
@@ -159,7 +167,8 @@ cap, and then they run last; if the KR-6 wall projection then fails, they read "
 - Expected runs: every row of the run matrix given, with `expected=` rows.
 - Each expected run is listed with its status: `OK`, `missing` (no folder or no manifest), a failure code (with
   `attempts` and `final`), `incomplete` (trace days missing), `stale` (manifest run_id differs from the matrix row,
-  or `code_tree_sha256` differs from the frozen value), or `no_reference` (its group lacks U1 or B_nc).
+  `code_tree_sha256` differs from the frozen value, or the offline state / Γ₀ differs from the file the run used),
+  or `no_reference` (its group lacks U1 or B_nc).
 - `load_tables(..., require_complete=True)`, the default, raises `IncompleteRunsError` unless every expected run is `OK`.
   For the final analysis A5 calls it with `require_complete=False` only to tabulate twice-failed runs (`final: true`);
   `missing`, `stale` and `incomplete` runs must be re-run, never analysed.
