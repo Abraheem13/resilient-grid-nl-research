@@ -669,3 +669,20 @@ Both wordings are prepared now. **Default, used unless a public time stamp exist
      - Methods sentence: "accuracy is measured against one mean-operating-point sensitivity per configuration, not the time-varying true sensitivity".
    - **O-22a, yes.** The instrument matrix is S_zz of the shared F_IV front-end. Arms without F_IV (B2, B3) print "not applicable", not a value.
    - **Favours:** neither side (diagnostic definitions).
+
+### 9.13 Plan–code agreement at the freeze (prereg §A17 F item 9; ruled 2026-12-25 17:28 UTC)
+- **Status:** HOD status PENDING HOD APPROVAL.
+- **Values seen:** none.
+
+1. **n_br: accepted.**
+   - P6 is redefined as "run with a certificate breach: yes or no" (0 or 1 per run). A breach aborts the run, so the tick count is dropped.
+   - A breach fires KR-5 as before.
+   - **Favours:** neither side.
+2. **S-T run with n_osc > 0: changed.** Such a run **ranks last** in the S-T ranking. Its J and its n_osc are printed beside it, marked "oscillation".
+   - **Why:** S-T compares its ranking with the tuning ranking, where the same event makes a trial infeasible (§9.10). Ranking it by J would apply a different rule to the two sides and hide what S-T is meant to show (§9.9 correction). Printing J keeps the information.
+   - **Favours:** neither side (descriptive).
+3. **Excerpts for the first 20 events only: accepted.**
+   - Later events read "not audited", and H1(a) stays "not shown".
+   - Event counts stay complete, and the number of events without an excerpt is printed.
+   - **Favours:** the null.
+4. **D3 "not applicable" for B0, B2, B3, U1 and U2 (arms without F_IV): accepted.** **Favours:** neither side.
