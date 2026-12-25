@@ -518,3 +518,22 @@ Both wordings are prepared now. **Default, used unless a public time stamp exist
    - Results gives the split by gain: passed, failed, not run, with the reason.
    - **Favours:** the null. A gain that did not pass an audit is never printed as "audited".
 3. **No violation-minute slot left** (N3 infeasible on both feeders, n_m = 0): **confirmed.** The sentence reads "Violation-minutes: not tested (no feasible configuration)." The cost clause then reads "infeasible in all 6" by §9.1. **Favours:** the null, as in §9.1.
+
+### 9.7 Audit parts (b) and (d) as computed (A5 §15.4; ruled 2026-12-25 11:39 UTC)
+1. **15-a, part (d): changed. The stricter tolerance applies.**
+   - **The tolerance.** h = the **smaller** of two 95 % CI half-widths:
+     - (i) the plan's "U1's 95 % CI half-width", read as A5 does, from the CI of B_nc − U1 on the cell's primary endpoint;
+     - (ii) the half-width of the **paired** 95 % CI of N3 − U1.
+   - **Each procedure.** Both half-widths are computed under every procedure, and the smallest value over all of them is used.
+   - **The test.** Part (d) **fails** if the point estimate of N3 − U1 is < −h. The point estimate is the plan's audit form, which A5 reads correctly.
+   - **Why.**
+     - Interval (i) also carries the window-to-window spread of the whole control benefit, which cancels in a paired contrast. Used alone, it would almost never fail (d), even when N3 clearly beats the oracle bank. Catching that case is the purpose of (d): it signals a leak or a bug.
+     - Taking the minimum keeps the plan's words as an upper bound on the tolerance and adds the paired one.
+   - **Timing.** This change is made before any outcome exists. Methods discloses it with its date and direction.
+   - **Favours: the null (against our method).** Part (d) gets stricter, so an unexpected gain passes the audit less easily.
+2. **15-b: confirmed.**
+   - A missing arms table gives "not run".
+   - A table that is present but has empty S or U for a C⁻ arm with an estimator gives **"failed"** ("flags not reportable", with the arm named).
+   - **Favours:** the null. Missing data cannot pass an audit.
+3. **15-c: confirmed.** Part (b) flags the cell's whole comparator set (C⁻, or F⁻ when escalated), not only the selected comparator, because trigger (iii) is a claim against all of C⁻. **Favours:** the null, the stricter reading.
+4. **15-d:** this is for A6. FR has no objection to a tolerance of 1e-9, provided budget.table and the audit use the same one. **Favours:** neither side.
