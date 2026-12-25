@@ -39,7 +39,6 @@ from __future__ import annotations
 import argparse
 import datetime
 import hashlib
-import inspect
 import json
 import pathlib
 import sys
@@ -156,7 +155,6 @@ def run(results, out) -> dict:
         audits = results / "audits" / "audits.json"
         man["inputs"]["audits"] = _sha(audits) if audits.exists() else None
         cfg = A.load_config()
-        params = set(inspect.signature(A.Analysis).parameters)
         state = dict(recs=recs, audit_data=None)
 
         def load(rows_, sub):                                          # 3: loader -> tables on disk -> read back
@@ -174,13 +172,10 @@ def run(results, out) -> dict:
             return T_, loader.read_tables(out / sub), None
 
         def analysis(back):                                             # 4: G2 file, entropy, B: frozen (A5)
-            kw = dict(audits=audits if audits.exists() else None, b1_1547_status=man["b1_1547"])
-            if "arm_status" in params:
-                kw["arm_status"] = man["arm_status"]
-            if "audit_data" in params and state["audit_data"] is not None:
-                kw["audit_data"] = state["audit_data"]
             return A.Analysis(A.Data(back["runs"], back["windows"], back["days"]), cfg,
-                              A.tuning_from_record(state["recs"]), **kw)
+                              A.tuning_from_record(state["recs"]), audits=audits if audits.exists() else None,
+                              b1_1547_status=man["b1_1547"], arm_status=man["arm_status"],
+                              audit_data=state["audit_data"])               # both always passed: nothing skipped
 
         T, back, why = load(rows, "tables")
         if why:
@@ -223,11 +218,8 @@ def run(results, out) -> dict:
             if why:
                 return finish(f"incomplete: audit of {aud}: " + why)
             state["audit_data"] = A.Data(aback["runs"], aback["windows"], aback["days"])
-            if "audit_data" not in params:
-                man["audit_note"] = "audit tables written (tables/audit/); Analysis has no audit_data input yet (A5)"
-            else:
-                an = analysis(back)
-                res = an.run()
+            an = analysis(back)                                         # part (c) computed from tables/audit/ (A5)
+            res = an.run()
         man["inputs"]["analysis"] = an.inputs                           # G2 path + sha256, entropy, B, audits
         hp_table = {f: tuning.frozen_hp(state["recs"][f]) for f in FEEDERS}
         recs = state["recs"]

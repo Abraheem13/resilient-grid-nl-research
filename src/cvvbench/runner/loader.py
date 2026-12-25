@@ -65,12 +65,22 @@ def read_run(root, spec, *, need_trace: bool = True):
     return "OK", man, tr
 
 
+def _key(row: dict, k):
+    v = row.get(k)
+    if k == "a_d":                     # matrix rows leave a_d out for the default box (RunSpec a_d = 0.10)
+        return 0.10 if v is None else float(v)
+    return v
+
+
 def _group(row: dict) -> tuple:
-    return tuple(row.get(k) for k in GROUP_KEYS)
+    return tuple(_key(row, k) for k in GROUP_KEYS)
 
 
 def _core_group(row: dict) -> tuple:
-    return tuple(row.get(k) if k != "cell_role" else "core" for k in GROUP_KEYS[:-2]) + (0.10, "core")
+    """The core group of a row without its own references (safety pair, S3): same feeder, cell, draw, seed, days;
+    the default box; role core. Found by the dry run on the real matrix (2026-12-25): core rows carry no a_d, so the
+    old key (a_d = 0.10 against None) never matched and every safety-pair run read 'no_reference'."""
+    return tuple(_key(row, k) for k in GROUP_KEYS[:-2]) + (0.10, "core")
 
 
 def _num(x):

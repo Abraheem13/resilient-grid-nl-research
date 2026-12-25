@@ -127,16 +127,18 @@ for f in recs:
         dd = RES / "offline" / f / a; dd.mkdir(parents=True, exist_ok=True)
         (dd / "frozen.json").write_text(json.dumps(dict(arm=a, cpu_s=36.0)))
 
+import inspect
+assert {"arm_status", "audit_data"} <= set(inspect.signature(A.Analysis).parameters)   # A5 §14.1: both inputs exist
 import importlib.util
 spec = importlib.util.spec_from_file_location("analyse", pathlib.Path(manifest.ROOT) / "scripts" / "analyse.py")
 an = importlib.util.module_from_spec(spec); spec.loader.exec_module(an)
 
-def other_results(name, infeasible=(), esc=True):
-    res = TMP / name; res.mkdir()
-    for k in ("runs", "offline", "timing"):
-        os.symlink(RES / k, res / k)
-    write_records(res, infeasible, esc)
-    return res
+def other_records(infeasible=(), esc=True):
+    """Scenarios B and C use the same results folder (the run ids hold the offline-state path) with other records."""
+    shutil.rmtree(RES / "tuning_record")
+    write_records(RES, infeasible, esc)
+    return RES
+
 
 def go(res, out, hook_on=False):
     if hook_on:
@@ -148,9 +150,9 @@ def go(res, out, hook_on=False):
         import traceback; err += " | " + traceback.format_exc().splitlines()[-3]
     return dict(manifest=m, error=err)
 
-outC = go(other_results("results_C", esc=False), TMP / "out_C")
-outB = go(other_results("results_B", infeasible=("B5",)), TMP / "out_B")
-outA = go(RES, TMP / "out_A", hook_on=True)
+outC = go(other_records(esc=False), TMP / "out_C")
+outB = go(other_records(infeasible=("B5",)), TMP / "out_B")
+outA = go(other_records(), TMP / "out_A", hook_on=True)
 def runs_csv(out):
     import pandas as pd
     p = out / "tables" / "runs.csv"
@@ -211,6 +213,7 @@ def test_A_escalations_not_run_and_audit(dry):
     A = out["A"]
     assert A["error"] is None, A["error"]
     m = A["manifest"]
+    assert "escalation_triggered" in m, m["status"]
     assert m["escalation_triggered"] == ["33-i", "33-iii", "MV-mix"], m.get("escalation_triggered")
     assert m["escalation_rows"] == {"33-i": "run", "33-iii": "triggered, not run", "MV-mix": "run"}
     assert "escalated" in m["escalation"]["33-i"] and "escalated" in m["escalation"]["MV-mix"]
@@ -219,6 +222,7 @@ def test_A_escalations_not_run_and_audit(dry):
     assert set(m["audit_cells"]) >= {"33-i", "MV-mix"}
     assert any(k.startswith("tables/audit/") for k in m["outputs"])
     assert m["status"] == "complete", m["status"]
+    assert "audit_note" not in m
     hashed = [tmp / d for d in ("src", "configs", "scripts", "prereg")] + [tmp / "pyproject.toml", tmp / "uv.lock"]
     allowed = hashed + [tmp / "results", tmp / "out_A"]
     py = [pathlib.Path(sys.prefix).resolve(), pathlib.Path(sys.base_prefix).resolve()]

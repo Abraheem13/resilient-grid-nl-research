@@ -43,9 +43,11 @@ def _arm_rows(cell, arms_lat, draws, n_seeds, **extra):
     rows = []
     for d in draws:
         for s in range(n_seeds):
-            for arm, lat in arms_lat:
+            for item in arms_lat:
+                arm, lat = item[0], item[1]
+                var = item[2] if len(item) > 2 else (f"L{lat}" if lat is not None else "")
                 r = dict(feeder=feeder, cell=cell, draw=d, seed=s, arm=arm, label_latency=None if lat in (None, "inf") else int(lat),
-                         variant=f"L{lat}" if lat is not None else "", analysis_family=cell, cell_role="core")
+                         variant=var, analysis_family=cell, cell_role="core")
                 r.update(extra)
                 rows.append(r)
     return rows
@@ -57,7 +59,7 @@ def _plain(arms):
         if a == "B7":
             out.append(("B7", 0))
         elif a == "B8":
-            out.append(("B8", L30))
+            out.append(("B8", L30, ""))      # one latency in the cell: arm id B8 (thresholds rosters); 33-iii names L30/Linf
         else:
             out.append((a, None))
     return out
@@ -212,7 +214,7 @@ def escalation(cell: str, ladder: dict) -> list:
     only); B7 reuses B8's winner."""
     lad = _check_ladder(ladder)
     n_seeds, mv_days = lad["seeds"], (schedules.YEAR_DAYS if lad["mv_months"] == 12 else MV_6M_DAYS)
-    done = {a for a, _ in (_plain(SET_R) + ([("B7", 0), ("B8", L30), ("B8", "inf")] if cell == "33-iii" else []))}
+    done = {x[0] for x in (_plain(SET_R) + ([("B7", 0), ("B8", L30), ("B8", "inf")] if cell == "33-iii" else []))}
     draws = range(5) if cell in ("33-ii", "33-iii") else range(3)
     rows = []
     if cell == "MV-mix":

@@ -140,7 +140,9 @@ for f, r in recs.items():
     r.update(version=tuning.RECORD_VERSION, feeder=f, cpu_h={a: 0.1 for a in matrix.SET_F})
     for a, v in r["arms"].items():
         v["selection"]["hp"] = {}
-    r["arms"].setdefault("B1", dict(selection=dict(status="OK", hp={}, terms=None), tuned=True))
+    for a in matrix.SET_F:                             # every arm of the matrix has frozen hp (no silent default)
+        if a not in matrix.UNTUNABLE and a not in matrix.REUSES_B8:
+            r["arms"].setdefault(a, dict(selection=dict(status="OK", hp={}, terms=dict(m_i=0.9, m_ii=0.9, m_iii=0.9, VM=0.0)), tuned=True))
     r["arms"]["B1"]["winner_inside_1547"] = True
     (RES / "tuning_record").mkdir(parents=True, exist_ok=True)
     tuning.write_record(r, RES / "tuning_record" / f"{f}.json")

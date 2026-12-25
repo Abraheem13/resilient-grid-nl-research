@@ -561,6 +561,58 @@ Synthetic data and a TEMPORARY frozen copy only. No git. The repository's prereg
 - **O-17b.** Closed: `analysis.VARIANT_ARM` (A5) already maps `"1547"` to `"_1547"`, the same as `loader.VARIANT_SUFFIX`.
 - **O-17c.** A production launcher must use the results layout above (docs/RUN_TABLES.md).
 
+## 18. Analyse gaps (prompt 2026-12-24_analyse_gaps, A8 items 1-7)
+Synthetic data and TEMPORARY frozen copies only. No git. The repository's prereg/ was not written.
+
+### 18.1 Interfaces for A5 (agreed formats; A5 builds items 1 and 5 on these)
+`scripts/analyse.py` always passes the following to `Analysis(...)`. It no longer checks the signature, and there is no `audit_note`. A5's committed Analysis takes both.
+- **`arm_status`** = `{feeder: {arm: "no feasible configuration"}}`, from `matrix.arm_status(records)`.
+  - Base arm names. B7 and B8 (both latencies) follow B8.
+  - Such an arm has **no rows** in runs, windows or days, in any cell of that feeder.
+  - arms.csv has one row per (feeder, cell, arm id) with `status` = the text and only `tuning_cpu_h` filled; every other row has `status` "OK".
+- **`audit_data`** = `Data(runs, windows, days)` read from `tables/audit/{runs,windows,days}.csv`, or None if no cell is audited. These tables have the same columns as the main tables (docs/RUN_TABLES.md, Tables 1-3).
+  - Rows: `matrix.audit_rows({matrix cell: comparator}, run_matrix)`, `cell_role` "audit".
+  - Arms: N3, the cell's F2 comparator (the F comparator in an escalated cell), U1 and B_nc. U1 and B_nc are the loader's cost references.
+  - Same draws and episode (MV months) as the core, `seed` = 10000 + 0..4 (SeedSequence branch `audit`).
+  - Part (c) = N3 − comparator on these seeds, per metric cell, same endpoint and procedure as the core; it is never typed in.
+- **Audit cells**: the matrix cells of the F2 contrasts with `c.audit` (A5's point-form trigger), minus cells whose escalation is "triggered, not run" ("exploratory; not audited"). The audit rows load after the escalation pass, and then the analysis runs again.
+- **`audits/audits.json`** (item 7: the script's folder name holds, so A5's `audit/audits.json` must change). It keeps only what code cannot compute: part (a), `test_no_label_leak` on the frozen tree. Part (b) (budget flags from arms.csv S/U) and part (d) (U1 CI half-width from the evaluation data) can be computed by A5. Proposed format `cvvbench.audits/2`: `{metric cell: {a_no_label_leak: bool}}`.
+
+### 18.2 Items
+1. **Infeasible arm.**
+   - `matrix.core_rows(run_matrix, records)` is the one generator for the launcher and the analysis. It drops the rows of every arm with no feasible configuration and adds the B1-1547 rows.
+   - `to_runspec` raises `NoFeasibleConfiguration` instead of the old TypeError.
+   - The status reaches the manifest, Analysis (`arm_status`) and arms.csv.
+2. **No silent default.** `to_runspec` raises `MissingHyperparameters` for any missing entry except B_nc, B0, U1 and U2. This includes B9 on mvrural_x2 before the escalation tuning (tested).
+3. **MV-mix escalation tuning.**
+   - Scores go in a second file, `tuning_record/mvrural_x2_escalation.json`, written by `tuning.escalation_record`. It re-runs `evaluate` with the 7 extra arms, requires the core arms to be unchanged, and stores only the extra arms, their frozen hp (B7 follows B8) and the core record's sha256.
+   - `merge_escalation_record` refuses a file made from another core record, another feeder, or one that redefines a core arm.
+   - analyse.py ends "incomplete: MV-mix escalation triggered; its tuning record … is missing" when the file is absent.
+4. **"Triggered, not run".** `run_matrix.yaml` has a `checkpoint` key, `{escalation_not_run: [...], b1_1547: ...}`, validated by `matrix.check_checkpoint` and written by `generate(..., escalation_not_run=)`. Those cells get no rows and read "triggered, not run".
+5. **Audit rows:** as in 18.1, with the loader path into `tables/audit/`. The run order is now core → B1-1547 → safety pair → escalation tuning → escalation → audit → secondaries (plan §A6.3).
+6. **Dry runs** (`tests/test_analyse_dry_runs.py`): real run matrix at the smallest ladder (5 seeds, MV-mix 6 months), only days cut.
+   - A: 33-i escalated and run; MV-mix escalated with the extra tuning; 33-iii triggered but not run; audit of 33-i and MV-mix.
+   - B: B5 infeasible on case33bw.
+   - C: the escalation tuning record is missing.
+   - Results: see 18.3.
+7. **Folder name:** `audits/audits.json` (the script's).
+
+### 18.3 What the dry runs found, and the result
+- **Two real bugs, fixed:**
+  1. `loader._core_group` never matched. Real matrix rows carry no `a_d` (None), while the key used 0.10, so every safety-pair run read `no_reference`. The a_d key is now normalised; unit test added.
+  2. B8 in 33-ii had variant `L30`, so its arm id was `B8_30min`, but the thresholds rosters name it `B8`. A cell with one latency now gives variant "" (arm id `B8`); 33-iii keeps `B8_30min` / `B8_inf`. Run ids are unchanged, because variant is not a RunSpec field.
+- **B7 "no entry"** (A5's run of the older dry run): this was the synthetic record in `test_b1_1547_analyse.py`, which had no B8. `frozen_hp` gives B7 its entry when B8 exists. The test record now lists every tuned arm; the check was not loosened.
+- **Result:** `tests/test_analyse_dry_runs.py` 3 passed (13 min, nice 10).
+  - A `complete`: escalation 33-i and MV-mix "escalated (F- comparator)", 33-iii "triggered, not run"; audit tables for the audited cells passed to Analysis; no file read outside the hashed tree and the results folder.
+  - B `complete`, with B5 status "no feasible configuration" and no case33bw B5 rows.
+  - C ends "incomplete: MV-mix escalation triggered; its tuning record … is missing".
+- **Other tests:** gaps + b1_1547 + a10 + d022 + costing + d023: 65 passed. runner + post_freeze + wave2 + equal_start + e2e + mult_adds_a6: 113 passed.
+
+### 18.4 Open issues
+- **O-18a (portability).** `RunSpec.canonical()` holds the ABSOLUTE `offline_state` and `gamma0` paths. Moving or copying a results folder therefore changes every offline arm's run id, and the analysis reads them as `missing`; the dry run hit this. Proposed fix before the freeze: paths relative to the offline root, or the offline state's sha256 instead. This changes all run ids, so it is the orchestrator's decision.
+- **O-18b.** Parts (b) and (d) of the audit are A5's (§14.1); the file keeps (a).
+- **O-18c.** The launcher for production runs must call `matrix.core_rows`, `escalation_rows` and `audit_rows` in `run_order` (not written; no launcher exists yet).
+
 ## 10. Sources
 
 A1 v2.3 §A6.2, §A6.3, §A7, §A8; A5 report §3.3, §14.9(c) and code `certC2.py`, `certC3.py`, `mvr_cert2.py`, `sim2.py` (l. 72–82), `run_g2b.py` (l. 9); A6 wave-1 report §4 (IR-1…IR-3), A6 spec §2.3, §3.5, §6.2; A7 G1 `fam12.py`, `fam3.py` and pickles; `gate3/A7_addendum_year_length.md`; FR D-020, D-022 (`FR_ruling_tuning_schedules.md`), D-023 (`FR_ruling_outcome_rules.md` §3 P-14, §4, RL-6, RL-11); I-070 prompt; `phase3/pilot_code/a8p3_v2/budget_v4.py`; `A6_tuning_schedules.md` §1–§4, §6; `protocol/metrics.py` (`tick_violation`, `run_metrics`); ISSUE_TRACKER I-064; coordinator messages on D-021, D-022 and I-064.

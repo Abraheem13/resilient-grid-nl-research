@@ -114,3 +114,12 @@ def test_arms_table_status_rows():
     assert len(b5) == 1 and b5[0]["status"] == matrix.NO_FEASIBLE and b5[0]["tuning_cpu_h"] == 0.3 and b5[0]["mult_adds"] is None
     assert next(r for r in rows if r["arm"] == "B0")["status"] == "OK"
     assert "B5" not in loader.extras_from_arms(rows)["mult_adds"].get("33-i", {})
+
+
+def test_safety_pair_finds_core_references():
+    """Real matrix rows carry no a_d; a safety-pair row must find the core U1/B_nc of its draw and seed."""
+    rows = [r for r in RM["runs"] if r["cell"] == "33-ii" and r["draw"] == 1 and r["seed"] == 2]
+    sp = next(r for r in rows if r["cell_role"] == "safety_pair")
+    core_ref = {loader._group(r) for r in rows if r["arm"] in ("U1", "B_nc") and r["cell_role"] == "core"}
+    assert len(core_ref) == 1 and loader._core_group(sp) in core_ref
+    assert loader._group(dict(sp, a_d=0.20)) != loader._group(sp)
