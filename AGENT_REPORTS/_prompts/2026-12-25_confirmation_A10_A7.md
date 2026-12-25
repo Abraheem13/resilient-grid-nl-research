@@ -1,8 +1,8 @@
 # Short confirmation before the freeze (A10 and A7, independent of each other)
-Prepared 2026-12-25; to be sent when the code of FR §9.10 is committed and the full test suite has passed. The orchestrator fills in the commit.
+Sent 2026-12-25 in two parts, because the workstation needs the repository today. **Part 1 (now):** commit ddf6dd0, everything except the oscillation count, its excerpts and its audit (FR §9.10 in the code). **Part 2 (short, later):** the diff of FR §9.10 only.
 
 Both rechecks (commit 769fa58) said "freeze after the listed fixes". Confirm the fixes; do not reopen settled rulings. New findings are welcome where they are errors, not preferences.
-Limits: a copy of the repository; synthetic data or draw 2000; no learner outcome; no prereg/SHA256SUMS; no git; at most 60 minutes.
+Limits: a copy of the repository; synthetic data or draw 2000; no learner outcome; no prereg/SHA256SUMS; no git; part 1 at most 40 minutes; the container has 4 shared cores, so run at most one test process and rely on the suite the orchestrator runs (505 passed at 90ecc67).
 
 **A10**
 1. Your findings N-1 to N-12 and B-1, F-6 (A10_recheck.md): closed or not, checked in the code and the plan, one line each.
