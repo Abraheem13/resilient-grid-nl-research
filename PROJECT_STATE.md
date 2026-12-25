@@ -6,13 +6,13 @@
 | Reference paper | Behrouz et al., "Nested Learning: The Illusion of Deep Learning Architectures", NeurIPS 2025 |
 | Target venue | **Energies (MDPI) Special Issue "AI-Enabled Resilient Power Grids: Intelligent Control, Grid-Forming Technologies, and Coordinated Energy Management"** (D-007, supersedes D-004); deadline 15 July 2027; Energies is JCR Q3 / Scopus CiteScore Q1 per MDPI; user accepts Scopus Q1 (D-008) |
 | Topical scope reference | Energies SI scope — binding (D-007); deadline 15 July 2027 binding |
-| Current phase | Phase 1 COMPLETE (Gate 1 PASS WITH CONDITIONS, 2026-12-18, D-009). Phase 2 COMPLETE (Gate 2 PASS WITH CONDITIONS, D-010). Phase 3 — Gate 3 PASS WITH CONDITIONS (D-019); Phase 4 started. Earlier record: Phase 3 ( wave 1: G1 regime gate, G2 value gate, bibliography) |
+| Current phase | Phase 1 COMPLETE (Gate 1 PASS WITH CONDITIONS, 2026-12-18, D-009). Phase 2 COMPLETE (Gate 2 PASS WITH CONDITIONS, D-010). Phase 3 — Gate 3 PASS WITH CONDITIONS (D-019); Phase 4 nearly complete (2026-12-25): code, plan v2.13 and launcher done except the oscillation count (I-098); then confirmation by A10 and A7, timing checkpoint on the workstation, freeze. Earlier record: Phase 3 ( wave 1: G1 regime gate, G2 value gate, bibliography) |
 | Research direction | **C-O2R**: outcome-neutral certified continual-adaptation benchmark for Volt/VAR under recurring and reconfiguration regimes; NL memory is one tested design point (AGENT_REPORTS/phase1/FR_gate1_decision.md) |
 | Key dates (KR-6) | G1/G2 gates 2027-02-12; pre-registration 2027-02-26; core matrix 2027-04-30; draft 2027-05-31; audit/QA/FR 2027-06-25; SI deadline 2027-07-15 |
 | Approved title | Shortlist approved (D-010). Working title FR-A confirmed by user (D-011): "Benchmarking Adaptive Sensitivity Learning for Stability-Certified Volt/VAR Control in PV-Rich Distribution Networks under Recurring Operating Regimes" — **FINAL** (D-013 R1: KR-1 triggered, no resilience wording) |
 | HOD status | PENDING HOD APPROVAL (nothing submitted yet) |
-| Compute | Dev: cloud container, 4 CPU, 15 GB RAM, no GPU. C-O2R is CPU-only (A8 Gate 1); core matrix capped ≤ 150 CPU-h. RTX 5080 workstation: Windows, ≈32 GB RAM, cores unknown (D-012), WSL2 approved (D-014) — used for CPU runs only |
-| Repository | https://github.com/Abraheem13/resilient-grid-nl-research (private) |
+| Compute | Dev: cloud container, 4 CPU, 15 GB RAM, no GPU. C-O2R is CPU-only (A8 Gate 1); core matrix capped at 250 CPU-h and 72 h wall time (D-025). RTX 5080 workstation: Windows, ≈32 GB RAM, cores unknown (D-012), WSL2 approved (D-014) — used for CPU runs only |
+| Repository | https://github.com/Abraheem13/resilient-grid-nl-research (public, D-029) |
 
 ## Phase status
 | Phase | Status |
@@ -20,8 +20,8 @@
 | 0 Special Issue & reference paper analysis | COMPLETE — Gate 0 PASS (AGENT_REPORTS/phase0/FR_gate0_decision.md) |
 | 1 Research discovery & novelty | COMPLETE — Gate 1 PASS WITH CONDITIONS (D-009; U1–U3 waived, D-006) |
 | 2 Title discovery & approval | COMPLETE — Gate 2 PASS WITH CONDITIONS (D-010); final title after G1 |
-| 3 Proposal & methodology | Gate 3 PASS WITH CONDITIONS (D-019); v2.3 edits, D-018 re-run and freeze pending |
-| 4 Implementation | STARTED 2026-12-22 (docs/PHASE4_BRIEF.md, branch phase-4) |
+| 3 Proposal & methodology | Gate 3 PASS WITH CONDITIONS (D-019); edits and re-run done; the freeze follows Phase 4 (plan v2.13, D-020 to D-029) |
+| 4 Implementation | STARTED 2026-12-22 (docs/PHASE4_BRIEF.md, branch phase-4); last code item I-098, then confirmation, timing, freeze |
 | 5 Experiments | NOT STARTED |
 | 6 Manuscript | NOT STARTED |
 | 7 Independent audit | NOT STARTED |

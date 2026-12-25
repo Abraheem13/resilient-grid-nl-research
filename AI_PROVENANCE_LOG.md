@@ -59,3 +59,9 @@ Required for MDPI AI-use disclosure (A2 Gate 1 condition S3; I-003). Every AI-ge
 | 2026-12-24 | A10; A7 | Recheck before the freeze (full prompt: _prompts/2026-12-24_recheck_A10_A7.md) | phase4/A10_recheck.md, A7_recheck.md (pending) | Independent of each other |
 | 2026-12-24 | A6 | Mult-adds per tick (full prompt: _prompts/2026-12-24_A6_mult_adds.md) | estimators/, loader.py (pending) | |
 | 2026-12-24 | FR; A5; A8 | Fixes after A10's recheck (full prompts: _prompts/2026-12-24_A10_recheck_fixes.md) | FR_ruling_B24_B25.md §8; protocol/; scripts/analyse.py (pending) | |
+| 2026-12-24 | A5; A8 | Gaps in the analysis script (full prompt: _prompts/2026-12-24_analyse_gaps.md) | protocol/, scripts/analyse.py, tests | Diff read and full suite run by orchestrator |
+| 2026-12-25 | A8; A5 | Launcher, portable run ids, audit parts (full prompt: _prompts/2026-12-25_launcher_run_ids.md) | scripts/launch.py, runner/, protocol/ | Code read by orchestrator; 493 tests passed at f3864eb |
+| 2026-12-25 | A8; A5; FR | Disk use, duplicate keys, descriptive outputs, S-T (full prompt: _prompts/2026-12-25_last_gaps.md) | runner/, protocol/, FR §9.8, §9.9 | One line of §9.9 returned by orchestrator and corrected; 505 tests passed at 90ecc67 |
+| 2026-12-25 | A6; FR; A8; A5 | Sustained-oscillation detector and its use (full prompts: _prompts/2026-12-25_oscillation.md, 2026-12-25_oscillation_apply.md) | control/oscillation.py, FR §9.10, runner/, protocol/ (pending) | Computing time measured by orchestrator (79 us per tick); faster version requested and delivered |
+| 2026-12-25 | A1 | Plan v2.13 (full prompt: _prompts/2026-12-25_A1_plan_v2_13.md) | prereg/ | Compared with the rulings by orchestrator |
+| 2026-12-25 | Orchestrator | Workstation script, timing settings, README | scripts/workstation.sh, configs/timing_hp.json, README.md | Run in fresh clones; WSL2 untested |
