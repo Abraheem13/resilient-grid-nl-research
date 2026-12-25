@@ -134,3 +134,5 @@
 - FR §9.10 logged; A8, A5 and A1 started on it. I-099 opened: the repository is public.
 - Plan v2.13 (A1): D-028 §9.8 to §9.10, launcher run order, stored data, data integrity, workstation script. Compared with the rulings by the orchestrator. Open in the code: event audit and H1(a) text (A5), n_osc columns, excerpts and tuning rule (A8), S-T and S3 wording (A5).
 - User (2026-12-25): repository for the workstation complete today; user's deadline is next weekend. Confirmation by A10 and A7 split in two parts to run in parallel with the last code item. Quality gates unchanged.
+- A10 confirmation part 1 (ddf6dd0): all earlier findings closed; freeze after R-1 to R-3 (I-100). I-078 to I-082 and I-093 closed.
+- Timing trial in the container (1 day x 1 repeat, 3 workers, machine shared with tests; not the checkpoint): C 193.8 CPU-h, wall 64.8 h; 90.5 h with all escalations; no cap hits; the file for the return is packed correctly.
