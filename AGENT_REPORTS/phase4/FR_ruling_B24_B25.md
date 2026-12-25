@@ -501,3 +501,20 @@ Both wordings are prepared now. **Default, used unless a public time stamp exist
   - the [e] clause is deleted if e = 0;
   - "of 6" or "of [n_m]" is used when d > 0.
 - **Favours:** the null. Our method's tuning failure is shown in the long form as well.
+
+### 9.6 Three rare fills (A5 §14.6; ruled 2026-12-25 10:12 UTC)
+1. **Droop clause, no slot left for both reasons: confirmed.** It reads "the droop comparison failed (run failures; no feasible droop configuration)". It replaces the whole clause after "cost),", so it is shorter than the full clause. **Favours:** neither side.
+2. **Audit status of the [d] gains:** exactly one of the following forms is printed (counts by `wc -w`):
+
+   | Case | Printed form | Words (abstract, all clauses) |
+   |---|---|---|
+   | all passed | "exploratory, audited" | 199 |
+   | none ran (audit not run, e.g. "triggered, not run") | "exploratory, not audited" | 200 |
+   | all failed | "exploratory; [f_a] audit-failed" | 200 |
+   | any mixture of passed, failed and not run | "exploratory; [p_a]/[d] audit-passed" | 200 |
+
+   - [p_a]/[d] is a single token.
+   - A mixture therefore always shows that not every gain passed, and an audit that never ran cannot go unmentioned.
+   - Results gives the split by gain: passed, failed, not run, with the reason.
+   - **Favours:** the null. A gain that did not pass an audit is never printed as "audited".
+3. **No violation-minute slot left** (N3 infeasible on both feeders, n_m = 0): **confirmed.** The sentence reads "Violation-minutes: not tested (no feasible configuration)." The cost clause then reads "infeasible in all 6" by §9.1. **Favours:** the null, as in §9.1.
