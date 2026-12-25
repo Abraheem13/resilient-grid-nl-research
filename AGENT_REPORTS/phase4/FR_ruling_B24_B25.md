@@ -642,3 +642,23 @@ Both wordings are prepared now. **Default, used unless a public time stamp exist
    - Runs that failed are named by number in the H1(a) sentence.
    - A missing n_osc value in an OK run means "not shown".
    - **Favours:** the null. Missing data cannot support a safety claim.
+
+### 9.12 Diagnostics D1–D3 (A7_confirmation.md §3, D-1; ruled 2026-12-25 17:06 UTC)
+- **Status:** HOD status PENDING HOD APPROVAL.
+- **Values seen:** none.
+
+1. **The proposal is confirmed.**
+   - **D1** (estimator probe E_{e,j}, for both X̂ᴸ and X̃, with the per-arm compression ratio) and **D2** (BWT_X, FWT_X) are kept as planned.
+   - Their inputs are stored per run: X̂ᴸ and X̃ at the end of every visit, a few kB.
+   - **D3** is reduced to λ_min and λ_max per hour. The IV error and the dither signature are dropped.
+   - The §A9 table marks D3's dropped columns "not produced (inputs not stored; decided before the freeze)", so there is no undisclosed deviation. The identifiability evidence rests on G1, which is unchanged.
+   - D1–D3 are diagnostic only: never in a code, a Holm family, the abstract or the conclusions, and never given a "best" mark.
+   - **Favours:** neither side.
+2. **Wording for D1 and D2 in the text, so that they cannot read as a claim:**
+   - **How they are described:**
+     - D1: "estimate error at visit ends against each regime's model (diagnostic, descriptive)";
+     - D2: "change in estimate error between first and later visits (diagnostic, descriptive)".
+   - **What is reported:** every arm is reported together, with no ranking language, and the compression ratio is printed beside them.
+   - **Mandatory sentence** wherever D1 or D2 are quoted: "These diagnostics describe estimate accuracy only; they were not tested, and the closed-loop value of any accuracy difference is bounded by the value gate and the F2 results."
+   - **Banned as claims for D1 and D2:** "remembers", "retains", "forgets", "memory of regimes", "continual learning works" or "mitigates forgetting", and any causal link to cost or violation-minutes. Neutral variable names such as BWT/FWT are allowed.
+   - **Favours:** the null. It blocks a selective "memory" claim for our nested-learning estimator from untested diagnostics.
