@@ -552,3 +552,16 @@ Both wordings are prepared now. **Default, used unless a public time stamp exist
    **One reservation.** Any certificate breach or sustained oscillation in a *projected* arm is still a KR-5 event under its own rule. It is reported in Results and in the H1(a) text whatever this section says.
 
    **Favours:** neither side.
+
+### 9.9 S-T score and S3 probe cost (descriptive outputs only; ruled 2026-12-25 16:43 UTC)
+1. **S-T score: confirmed** (A8_wave2_report.md §20.3, O-20a).
+   - The 90-day S-T episode has one draw. It is scored by that draw's J_tune term, (1/3)(m_ii + m_iii + m_i) + w_v · VM / 90, with the same equal family weights and w_v as D-022.
+   - A final failure, i.e. a failure after the one retry (§5.4), scores **+∞**. Such a trial is not ranked under §9.8.
+   - The table caption states that the score rests on one draw and has no CI.
+   - **Favours:** neither side.
+2. **S3 probe cost: the split is dropped.**
+   - Only the total probe cost is reported: dithered with the 0.90 box against undithered with the full box, on the same draws.
+   - The split into headroom and excitation cannot be identified from these runs (A5 §16.6, 16-b), so it is withdrawn. There is no new run.
+   - Methods says: "the probe cost combines the headroom and excitation effects; the runs do not identify the split".
+   - The plan text promising the split is corrected by A1.
+   - **Favours:** neither side. No unidentified number is printed.

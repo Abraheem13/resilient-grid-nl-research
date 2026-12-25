@@ -129,3 +129,4 @@
 - Test suite on the copy of commit f3864eb complete: 493 passed, 0 failed (459, plus launcher chain 8, gaps/B1-1547/tables 23, dry runs 3).
 - A8 (§20): compact traces (worst case 69.5 GB, 86.9 GB with headroom; seed 0 of the evaluation draws keeps full traces), B1-1547 last tested, S-T top-j table and score, descriptive inputs passed. Diff read by the orchestrator. To FR: S-T score (O-20a) and the S3 split (16-b).
 - Full test suite on a copy of commit 90ecc67: 505 passed, 0 failed (launcher chain 11, dry runs 3, others 491). A6 and FR stopped at the usage limit and were resumed at about 16:45 UTC.
+- FR §9.9 logged. Orchestrator: its line 'such a trial is not ranked' conflicts with A5's tested code (a failed S-T run ranks last) and would hide a failure; returned to FR. A1 started on plan v2.13 part 1. A6's oscillation detector measured at 79 us per tick (about 26 CPU-h over the largest matrix); a faster version requested.
