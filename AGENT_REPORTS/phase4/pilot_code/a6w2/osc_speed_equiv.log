@@ -1,0 +1,16 @@
+{'case': 'a=0.15', 'flags_v2': 0, 'flags_block': 0, 'identical': True}
+{'case': 'box', 'flags_v2': 0, 'flags_block': 0, 'identical': True}
+{'case': 'a=1.4', 'flags_v2': 43, 'flags_block': 43, 'identical': True}
+{'case': 'a=1.5', 'flags_v2': 713, 'flags_block': 713, 'identical': True}
+{'case': 'a=1.55', 'flags_v2': 3767, 'flags_block': 3767, 'identical': True}
+{'case': 'a=1.6', 'flags_v2': 6775, 'flags_block': 6775, 'identical': True}
+{'case': 'a=2.5', 'flags_v2': 8688, 'flags_block': 8688, 'identical': True}
+{'case': 'Xc=12X', 'flags_v2': 398, 'flags_block': 398, 'identical': True}
+{'case': 'Xc=20X', 'flags_v2': 8115, 'flags_block': 8115, 'identical': True}
+{'case': 'Xc=12(X+0.5K)', 'flags_v2': 216, 'flags_block': 216, 'identical': True}
+{'case': 'droop g=1 ds=0.08', 'flags_v2': 7107, 'flags_block': 7107, 'identical': True}
+{'case': 'droop g=0.5', 'flags_v2': 0, 'flags_block': 0, 'identical': True}
+ALL IDENTICAL: True
+random input                                  v2    81.3 us/tick   block   2.23 us/tick   (x36)
+stable loop a=0.15                            v2    78.8 us/tick   block   2.41 us/tick   (x33)
+unstable loop a=2.5 (R2 on most windows)      v2    79.3 us/tick   block   4.21 us/tick   (x19)

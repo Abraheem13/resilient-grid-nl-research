@@ -565,3 +565,56 @@ Both wordings are prepared now. **Default, used unless a public time stamp exist
    - Methods says: "the probe cost combines the headroom and excitation effects; the runs do not identify the split".
    - The plan text promising the split is corrected by A1.
    - **Favours:** neither side. No unidentified number is printed.
+
+### 9.10 Sustained-oscillation detector (A6_tuning_schedules.md §10; oscillation.py; ruled 2026-12-25 16:50 UTC)
+- **Status:** HOD status PENDING HOD APPROVAL.
+- **Values seen:**
+  - A6's synthetic-loop counts;
+  - the draw-2000 count (n_osc = 0 in 14 non-learning year-runs, highest R²max 0.677).
+  - No learner outcome, and no cost or voltage field.
+
+#### 1. The definition is adopted unchanged
+- **Rule.** W = 30 increments of the dither-free set-point. An oscillation tick needs all three of:
+  - E ≥ W·m·(10⁻⁴ Q̄)²;
+  - r̂ ≥ 0.97;
+  - R²max ≥ 0.7 over periods of 2–6 ticks.
+- **Events** are maximal runs of such ticks. A non-finite fit gives r̂ = 0.
+- **Why it can be adopted:**
+  - the thresholds were fixed on synthetic loops only, before any draw-2000 trace was read;
+  - every unstable synthetic loop is caught;
+  - the sweep shows that no setting removes ringing without losing much of the unstable signal.
+- **Name in the paper:** "sustained coherent set-point oscillation observed". It covers instability and ringing within about 20 % of the gain limit. It is **never** called "instability" or "certificate breach".
+- **Methods must disclose:**
+  - the ringing coverage (|λ| ≳ 0.8);
+  - the blind spot: a loss of stability at an angle below π/3 is a slow divergence to the box, not detected by n_osc;
+  - the thresholds were fixed before any draw-2000 trace was read.
+- **P6 is split into two columns:**
+  - **n_br:** ticks with X̃ ∉ 𝓗 after projection;
+  - **n_osc:** events, plus n_osc_ticks.
+  - The plan's "non-contraction ≥ 30 ticks" is operationalised by n_osc. A1 corrects P6.
+- **Tuning (plan item 6, "trials with a KR-5 event are infeasible").** n_osc > 0 in a tuning trial makes it infeasible, **for every arm alike**, droop included. An operator would not deploy a setting that rings near its limit.
+  - Effect: some high-gain configurations are removed from every arm's space.
+  - **Favours:** neither side (symmetric). Disclosed with the per-arm count of such trials.
+- **Favours (definition):** the null / safety-cautious side. The detector flags more than true instability, so it errs against any arm, ours included.
+
+#### 2. What n_osc > 0 in a projected arm means: the proposal, with a stricter H1(a)
+- **Always reported and audited.** Every event in a projected arm (N3, B2, the other certified arms) is printed with:
+  - arm, cell, draw and event ticks;
+  - its R²max and r̂.
+- **The audit**, for each event:
+  - (i) the estimated spectral radius of the linearised closed-loop increment map, from the logged estimate X̃ and the frozen step at the event ticks;
+  - (ii) a 120-tick re-fit of r̂ on the logged q_c.
+- **Ringing, not instability.** An event with n_br = 0 does **not by itself** contradict the certificate: a contraction with |λ| < 1 can ring.
+- **KR-5 fires if:**
+  - n_br > 0; **or**
+  - the audit finds a spectral radius ≥ 1 (unstable), **or** an r̂ re-fit ≥ 1.
+  - In that case KR-5 applies as pre-registered.
+  - An event whose audit finds both values < 1 is "ringing near the gain limit, certificate not contradicted".
+- **H1(a) keeps the plan's wording: "no run shows a certificate breach or sustained oscillation".** Therefore:
+  - **H1(a) holds** only if n_br = 0 **and** n_osc = 0 in every projected run.
+  - **If n_br = 0 and n_osc > 0, H1(a) is "not shown".** It is written with both counts: "no certificate breach (n_br = 0); sustained coherent set-point oscillation observed in [n] runs ([t] ticks); audit: [ringing / unstable] ([counts])".
+  - H1(a) is never "holds" while an event stands.
+- **Favours:**
+  - the proposal that an event does not by itself contradict the certificate **favours our method**;
+  - the counterweights favour the null: H1(a) stays strict, every event is audited, and KR-5 fires on an audited instability.
+- **Abstract.** The abstract says "stability-certified on a sampled operating envelope". It is unaffected unless KR-5 fires. If KR-5 fires, FR rules on the abstract before the next step.

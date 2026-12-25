@@ -1,0 +1,91 @@
+{
+ "equivalence": [
+  {
+   "case": "a=0.15",
+   "flags_v2": 0,
+   "flags_block": 0,
+   "identical": true
+  },
+  {
+   "case": "box",
+   "flags_v2": 0,
+   "flags_block": 0,
+   "identical": true
+  },
+  {
+   "case": "a=1.4",
+   "flags_v2": 43,
+   "flags_block": 43,
+   "identical": true
+  },
+  {
+   "case": "a=1.5",
+   "flags_v2": 713,
+   "flags_block": 713,
+   "identical": true
+  },
+  {
+   "case": "a=1.55",
+   "flags_v2": 3767,
+   "flags_block": 3767,
+   "identical": true
+  },
+  {
+   "case": "a=1.6",
+   "flags_v2": 6775,
+   "flags_block": 6775,
+   "identical": true
+  },
+  {
+   "case": "a=2.5",
+   "flags_v2": 8688,
+   "flags_block": 8688,
+   "identical": true
+  },
+  {
+   "case": "Xc=12X",
+   "flags_v2": 398,
+   "flags_block": 398,
+   "identical": true
+  },
+  {
+   "case": "Xc=20X",
+   "flags_v2": 8115,
+   "flags_block": 8115,
+   "identical": true
+  },
+  {
+   "case": "Xc=12(X+0.5K)",
+   "flags_v2": 216,
+   "flags_block": 216,
+   "identical": true
+  },
+  {
+   "case": "droop g=1 ds=0.08",
+   "flags_v2": 7107,
+   "flags_block": 7107,
+   "identical": true
+  },
+  {
+   "case": "droop g=0.5",
+   "flags_v2": 0,
+   "flags_block": 0,
+   "identical": true
+  }
+ ],
+ "all_identical": true,
+ "timing_us_per_tick": {
+  "random input": {
+   "v2_us": 81.26252399999127,
+   "block_us": 2.227854067460465
+  },
+  "stable loop a=0.15": {
+   "v2_us": 78.79040633333526,
+   "block_us": 2.4063088293643213
+  },
+  "unstable loop a=2.5 (R2 on most windows)": {
+   "v2_us": 79.27660200000255,
+   "block_us": 4.205497420632884
+  }
+ }
+}

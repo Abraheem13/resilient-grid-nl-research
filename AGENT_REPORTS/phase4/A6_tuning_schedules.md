@@ -400,6 +400,115 @@ B9 is lower than Phase 3 because that table used n³/3 for Cholesky. B1 is 24 (T
 - **Recommendation:** report mult-adds and wall time side by side, as P5 already says, and do not read one as a proxy for the other.
 - **Not measured:** B3, B4, B9, B10 and N0–N3 have no timing-draw time, because learner runs are not allowed under the hard limit.
 
+## 10. Sustained oscillation: definition and detector (P6, H1(a), KR-5; prompt `_prompts/2026-12-25_oscillation.md`, A5 16-a)
+
+**Code:**
+- `src/cvvbench/control/oscillation.py` (new, A6): `OscDetector` (online), `block_flags` and the reference `reference_flags`.
+- `tests/test_oscillation_a6.py`: 21 tests.
+- Pilot: `pilot_code/a6w2/osc_synthetic.py`, `osc_draw2000.py`, `osc_speed_equiv.py`, plus their `.log` and `.json`. `osc_v2_reference.py` is the per-window version that was reviewed.
+- `run_one.py` was not edited. Integration is A8's (n_osc column, checkpoint, tests).
+
+### 10.1 Definition [DECLARED]
+**Input:** one value per tick, the dither-free set-point q_c,t = q_t − d_t (for B1, the droop state; for B_nc, 0), plus Q_max,t for the floor. Increments are u_t = q_c,t − q_c,t−1. The window is the last W = 30 increments (the plan's 30 ticks).
+
+**Statistics:**
+- E = Σ‖u_k‖².
+- R²max is the largest share of E explained by one common sinusoid u_k ≈ a cos ωk + b sin ωk (a, b ∈ ℝᵐ), over 31 frequencies ω evenly spaced in [π/3, π] (periods of 2 to 6 ticks).
+- r̂ is the largest root modulus of the pooled AR(2) least-squares fit u_k+1 = c₁u_k + c₂u_k−1 over all DERs. It is the per-tick growth factor of the dominant mode.
+
+**Oscillation tick:** E ≥ W·m·(10⁻⁴ Q̄_t)² **and** r̂ ≥ 0.97 **and** R²max ≥ 0.7.
+
+**Event:** a maximal run of oscillation ticks. Each event covers at least 30 consecutive ticks of q_c.
+
+**Reported values:** n_osc (events) and n_osc_ticks.
+
+**What it does not react to, and why [ANALYSIS]:**
+- **Dither:** q_c excludes d, and the dither's effect through v is broadband over the m DERs.
+- **Sun and load:** they move with periods of hours, below π/3, and a drift gives a near-constant u.
+- **Switch, disconnection or reconnection:** these give a step or a decaying transient, so R² is low or r̂ < 1.
+- **Active box:** a pinned q_c gives u ≈ 0, which is under the floor. A moving limit follows Q_max at low frequency.
+
+**What it catches:** a loop gain beyond the limit. An eigenvalue of the increment map leaves the unit disc at an angle in [π/3, π]. The gradient loop crosses at −e^{2iφ}, so |φ| ≤ 60° is covered; a droop with too much gain crosses at −1. The growth is then held at ±b by the box, which gives R² ≈ 1 and r̂ ≈ 1.
+- **Not covered:** an instability that crosses at an angle below π/3 (|φ| > 60°, a strongly non-normal X_cᵀX). It is a slow divergence to the box, not an oscillation.
+
+**Decision on point (1), ringing: it is COUNTED.**
+- A stable loop with an alternating mode |λ| ≳ 0.8, driven by the dither, swings q_c coherently by a large share of Q_max. Examples from the logs: a = 1.4 (|λ| 0.82), a = 1.5 (0.95), X_c = 12X (0.93).
+- From 30 ticks this cannot be told apart from |λ| = 1. No threshold pair separated |λ| = 0.95 from 1.01 (sweep in §10.2).
+- So n_osc > 0 means "sustained coherent q oscillation observed: unstable, or ringing within about 20 % of the gain limit". It does **not** mean "the contraction certificate is broken".
+- For H1(a) and KR-5 this errs on the conservative side. A1 and FR should word KR-5 that way, or rule otherwise.
+
+**Decision on point (2), guarding r̂:** r̂ is part of the rule and is guarded.
+- It is computed only above the energy floor, with numpy warnings off.
+- A non-finite or degenerate fit gives r̂ = 0, i.e. no event. The values of 10⁸² and NaN in the v2 logs came from windows under the floor; those windows were never flagged.
+
+**When the thresholds were set:**
+- W = 30, R²_MIN = 0.7, R̂_MIN = 0.97 and EPS = 10⁻⁴ were set on the synthetic loops **only**, before any draw-2000 trace was looked at.
+- r̂ replaced an energy ratio (v1) after the first synthetic run. v1 flagged stable loops down to |λ| = 0.56 (54 events at a = 1.2).
+- A 2-day smoke run on draw 2000 came after the rule was fixed. Nothing was changed after (1).
+
+### 10.2 Evidence (2): synthetic loops (`osc_synthetic.log`)
+**Set-up:** linear plant with m = 6 and ‖X‖ = 0.3. It includes:
+- sun and load drift;
+- 12 switches and 6 disconnections in 7 days;
+- moving Q_max;
+- the D-018 box and the uniform dither, a_d = 0.1;
+- the frozen OFO step (ρ̄ = 0.25), with X_c given and unprojected;
+- the B1 droop.
+
+Counts are events / oscillation ticks out of 10,080.
+
+| Case | ρ(M) | \|λ_alt\| | n_osc / ticks |
+|---|---|---|---|
+| frozen gain ᾱ = 0.15; box active; X_c = 3X; X_c = 5X | ≤ 0.96 | 0 | **0 / 0** |
+| ᾱ = 1.2 / 1.4 / 1.5 (stable) | 0.69 / 0.82 / 0.95 | 0.56 / 0.82 / 0.95 | 1/2 · 16/43 · 128/713 |
+| ᾱ = 1.55 / 1.6 / 1.8 / 2.5 / 4.0 (unstable; limit between 1.50 and 1.55 with the switched X) | 1.01 – 4.2 | 1.01 – 4.2 | 205/3,767 … 32/8,718 (37 – 86 % of ticks) |
+| unprojected X_c = 9X / 10X / 11X / 12X (stable) | 0.95 | 0.45 / 0.61 / 0.77 / 0.93 | 0/0 · 1/2 · 7/22 · 77/398 |
+| unprojected X_c = 20X (unstable) | 2.19 | 2.19 | 36 / 8,115 |
+| unprojected, non-symmetric 12(X + 0.5‖X‖K) | 0.91 | 0.90 | 57 / 216 |
+| droop γ_r = 0.5, d_s = 0.08 | — | — | 0 / 0 |
+| droop γ_r = 1 (d_s = 0.08 or 0.01, plant ×1–6) | — | — | 1 – 33 events, 7,107 – 10,050 ticks |
+
+**Threshold sweep:**
+- The sweep covers R²_MIN 0.5–0.9 and R̂_MIN 0.9–1.0 (`osc_synthetic.json`, key `sweep`).
+- At R̂_MIN = 1.0, unstable loops keep 1,300 – 3,500 ticks, but stable ringing at |λ| = 0.95 still gives 72 events. **No setting removes ringing without also losing much of the unstable signal.**
+- At R²_MIN = 0.9 and R̂_MIN = 1.0, ringing at |λ| ≤ 0.82 disappears and |λ| = 0.95 keeps 45 events.
+
+### 10.3 Evidence (1): draw 2000, non-learning arms (`osc_draw2000.log`)
+**Runs:**
+- Arms: B0, B1 (runner default droop, not tuned), B5, B6, B8 (L = 30), U1 and U2 (MV refresh 15).
+- Cells: 33-ii and MV-mix, one seed, 366 days (527,040 ticks each).
+- Only q, d and Q_max were read from the trace. No cost, voltage or violation field was read, printed or written.
+
+**Result:**
+- **n_osc = 0 and 0 ticks in all 14 runs.**
+- The highest R²max of the year was 0.677 (B5, case33bw), so no window reached 0.7 whatever r̂ was.
+- **Sensitivity:**
+  - at R²_MIN 0.6 and R̂_MIN 0.9: 1 event (B1, MV);
+  - at R²_MIN 0.5 and R̂_MIN 0.9: 8 events, 14 ticks in total (B1 ×2 feeders, U1, B5, B8).
+- **Code version:** these runs used the per-window v2 code before the r̂ guard. The guard can only remove events, and the block version gives identical flags (§10.4), so I did not re-run them.
+
+### 10.4 Cost and equivalence (`osc_speed_equiv.log`)
+**Change:** ticks are buffered and evaluated in blocks of 1,440 (or at `flush()` / `state_dict()`), vectorised.
+- E and the five AR(2) sums are sliding-window sums.
+- The 2×2 pinv runs batched, only above the floor.
+- The 31-frequency fit runs only where the floor and r̂ pass.
+- The 30-value window carries over blocks, days and checkpoints.
+
+**Equivalence:** the per-tick flags are **identical** to the reviewed v2 on all 12 synthetic loops checked (all 10,080 ticks each). The tests also check:
+- block flags against the reference, on 7 loops;
+- checkpoint resume at ticks 5, 31, 1000, 1440, 1471 and 2000, which gives the same count;
+- a silent degenerate window.
+
+**Measured, one thread, m = 6, shared host:**
+
+| Input | v2 (µs/tick) | Block version (µs/tick) |
+|---|---|---|
+| random input | 81 | **2.2** |
+| stable loop | 79 | **2.4** |
+| unstable loop (fit on most windows) | 79 | **4.2** |
+
+At 2.4 µs per tick, the largest matrix (808,860 days) costs about **0.8 CPU-h** instead of about 26.
+
 ## Issues identified
 - **A6-T1 (Major, budget, I-059):** offline initialisation in tuning was unbudgeted. Measured (container prior), it adds +8.0 / +9.0 CPU-h; FR confirms the core at about 140 / 149 (D-022 item 6). Conservative margin to 150 is about 1 CPU-h; it must be re-timed on the production host.
 - **A6-T2 (Minor):** J_mix needs changes to the 33-i exogenous generation and to the 33-i J_exc/J_ss masks (A8 `schedules.py`/`exo.py`; A5 metrics).
@@ -408,6 +517,8 @@ B9 is lower than Phase 3 because that table used n³/3 for Cholesky. B1 is 24 (T
 - **A6-T6 (Minor, D-022 3):** the REC cell key, its streams and the 36-day recording run are A8's. The test `test_rec_streams_differ_from_tuning_day0` is in place and **skips** until `"REC"` is in `seeds.CELL_ID`.
 - **A6-T7 (Minor, I-090, A8 test):** three assertions in A8's `tests/test_e2e_tables.py` encode "mult-adds undeclared; B1/B_nc budget None" (line 156 `pytest.raises(ValueError, match="mult_adds")`, and `test_budget_of_matches_estimator_budget`). They fail now **by design**. The proposed replacement is in `pilot_code/a6w2/I090_proposed_test_e2e_tables.diff`. With that change, the file passed 8/8 on a temporary copy, which was then deleted. A8 or the orchestrator should apply it. I did not edit A8's file.
 - **A6-T8 (Note, I-090):** `docs/RUN_TABLES.md` Table 4 (A8) should list the three new arms.csv columns.
+- **A6-T9 (Major for the wording, §10.1):** n_osc counts lightly damped ringing (|λ| ≳ 0.8) as well as instability. From 30 ticks the two cannot be separated. KR-5 and H1(a) should read n_osc > 0 as "oscillation observed", not "certificate broken". This needs a decision by A1 and FR.
+- **A6-T10 (Note, A8):** to integrate, call `OscDetector.update(q_c, qmax)` once per tick with q_c = q − d, save `state_dict()` in the checkpoint, and read `n_osc` and `n_osc_ticks` at the end of the run. It never feeds back.
 - **A6-T5 (Note):** FR's "A6 §4.3" for B3 is §4.4 in the specification. The rule was written there.
 
 ## Open questions

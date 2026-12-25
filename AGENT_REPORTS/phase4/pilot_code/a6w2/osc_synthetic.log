@@ -1,0 +1,28 @@
+stable frozen gain a=0.15                            rho(M)= 0.961 |lam_alt|= 0.000  n_osc=   0 ticks=     0  R2max p99 (windows with r_hat>=0.9)=1.000
+stable, box active (over-voltage)                    rho(M)= 0.961 |lam_alt|= 0.000  n_osc=   0 ticks=     0  R2max p99 (windows with r_hat>=0.9)=1.000
+stable, X_c 3x too large                             rho(M)= 0.958 |lam_alt|= 0.000  n_osc=   0 ticks=     0  R2max p99 (windows with r_hat>=0.9)=1.000
+gain sweep a=0.8                                     rho(M)= 0.793 |lam_alt|= 0.040  n_osc=   0 ticks=     0  R2max p99 (windows with r_hat>=0.9)=1.000
+gain sweep a=1.2                                     rho(M)= 0.689 |lam_alt|= 0.559  n_osc=   1 ticks=     2  R2max p99 (windows with r_hat>=0.9)=1.000
+gain sweep a=1.4                                     rho(M)= 0.819 |lam_alt|= 0.819  n_osc=  16 ticks=    43  R2max p99 (windows with r_hat>=0.9)=1.000
+gain sweep a=1.5                                     rho(M)= 0.949 |lam_alt|= 0.949  n_osc= 128 ticks=   713  R2max p99 (windows with r_hat>=0.9)=1.026
+gain sweep a=1.55                                    rho(M)= 1.014 |lam_alt|= 1.014  n_osc= 205 ticks=  3767  R2max p99 (windows with r_hat>=0.9)=1.039
+gain sweep a=1.6                                     rho(M)= 1.079 |lam_alt|= 1.079  n_osc= 115 ticks=  6775  R2max p99 (windows with r_hat>=0.9)=1.033
+gain sweep a=1.65                                    rho(M)= 1.144 |lam_alt|= 1.144  n_osc=  51 ticks=  8194  R2max p99 (windows with r_hat>=0.9)=1.019
+gain sweep a=1.8                                     rho(M)= 1.339 |lam_alt|= 1.339  n_osc=  39 ticks=  8484  R2max p99 (windows with r_hat>=0.9)=1.016
+gain sweep a=2.5                                     rho(M)= 2.249 |lam_alt|= 2.249  n_osc=  34 ticks=  8688  R2max p99 (windows with r_hat>=0.9)=1.015
+gain sweep a=4.0                                     rho(M)= 4.198 |lam_alt|= 4.198  n_osc=  32 ticks=  8718  R2max p99 (windows with r_hat>=0.9)=1.071
+unprojected X_c = 5.0 X                              rho(M)= 0.955 |lam_alt|= 0.000  n_osc=   0 ticks=     0  R2max p99 (windows with r_hat>=0.9)=1.000
+unprojected X_c = 9.0 X                              rho(M)= 0.950 |lam_alt|= 0.454  n_osc=   0 ticks=     0  R2max p99 (windows with r_hat>=0.9)=1.000
+unprojected X_c = 10.0 X                             rho(M)= 0.948 |lam_alt|= 0.612  n_osc=   1 ticks=     2  R2max p99 (windows with r_hat>=0.9)=1.000
+unprojected X_c = 11.0 X                             rho(M)= 0.947 |lam_alt|= 0.769  n_osc=   7 ticks=    22  R2max p99 (windows with r_hat>=0.9)=1.000
+unprojected X_c = 12.0 X                             rho(M)= 0.946 |lam_alt|= 0.927  n_osc=  77 ticks=   398  R2max p99 (windows with r_hat>=0.9)=1.014
+unprojected X_c = 20.0 X                             rho(M)= 2.186 |lam_alt|= 2.186  n_osc=  36 ticks=  8115  R2max p99 (windows with r_hat>=0.9)=1.012
+unprojected X_c = 8.0(X + 0.5||X|| K) non-symmetric  rho(M)= 0.924 |lam_alt|= 0.280  n_osc=   0 ticks=     0  R2max p99 (windows with r_hat>=0.9)=1.000
+unprojected X_c = 12.0(X + 0.5||X|| K) non-symmetric rho(M)= 0.905 |lam_alt|= 0.901  n_osc=  57 ticks=   216  R2max p99 (windows with r_hat>=0.9)=1.002
+unprojected X_c = 12.0(X + 1.0||X|| K) non-symmetric rho(M)= 0.905 |lam_alt|= 0.821  n_osc=  22 ticks=    60  R2max p99 (windows with r_hat>=0.9)=0.981
+droop gamma_r=0.5 d_s=0.08 plant x1.0                rho(M)=   nan |lam_alt|=   nan  n_osc=   0 ticks=     0  R2max p99 (windows with r_hat>=0.9)=0.798
+droop gamma_r=1.0 d_s=0.08 plant x1.0                rho(M)=   nan |lam_alt|=   nan  n_osc=  26 ticks=  7107  R2max p99 (windows with r_hat>=0.9)=1.045
+droop gamma_r=1.0 d_s=0.01 plant x1.0                rho(M)=   nan |lam_alt|=   nan  n_osc=  33 ticks=  9444  R2max p99 (windows with r_hat>=0.9)=1.046
+droop gamma_r=1.0 d_s=0.01 plant x3.0                rho(M)=   nan |lam_alt|=   nan  n_osc=   1 ticks= 10050  R2max p99 (windows with r_hat>=0.9)=1.052
+droop gamma_r=1.0 d_s=0.01 plant x6.0                rho(M)=   nan |lam_alt|=   nan  n_osc=   1 ticks= 10050  R2max p99 (windows with r_hat>=0.9)=1.052
+droop gamma_r=0.6 d_s=0.01 plant x6.0                rho(M)=   nan |lam_alt|=   nan  n_osc=   1 ticks= 10050  R2max p99 (windows with r_hat>=0.9)=1.039

@@ -1,0 +1,26 @@
+case33bw   33-ii   B0   OK  days=366 n_osc=0 ticks=0 R2 p99/max=0.355/0.628 r_hat p99/max=0.962/2.391 cpu=214s
+case33bw   33-ii   B1   OK  days=366 n_osc=0 ticks=0 R2 p99/max=0.313/0.637 r_hat p99/max=0.676/18969283146286880440237009117442395277289563128465536110812119952274132337862639616.000 cpu=179s
+case33bw   33-ii   B5   OK  days=366 n_osc=0 ticks=0 R2 p99/max=0.349/0.677 r_hat p99/max=0.962/108.878 cpu=519s
+case33bw   33-ii   B6   OK  days=366 n_osc=0 ticks=0 R2 p99/max=0.357/0.593 r_hat p99/max=0.960/3.401 cpu=412s
+case33bw   33-ii   B8   OK  days=366 n_osc=0 ticks=0 R2 p99/max=0.357/0.604 r_hat p99/max=0.960/20.772 cpu=407s
+case33bw   33-ii   U1   OK  days=366 n_osc=0 ticks=0 R2 p99/max=0.360/0.590 r_hat p99/max=0.964/4.571 cpu=268s
+case33bw   33-ii   U2   OK  days=366 n_osc=0 ticks=0 R2 p99/max=0.358/0.590 r_hat p99/max=0.960/3.159 cpu=843s
+mvrural_x2 MV-mix  B0   OK  days=366 n_osc=0 ticks=0 R2 p99/max=0.379/0.575 r_hat p99/max=0.691/26584753360029.867 cpu=216s
+/home/user/resilient-grid-nl-research/.venv/lib/python3.13/site-packages/numpy/linalg/_linalg.py:2262: RuntimeWarning: overflow encountered in divide
+  s = divide(1, s, where=large, out=s)
+/home/user/resilient-grid-nl-research/src/cvvbench/control/oscillation.py:66: RuntimeWarning: invalid value encountered in scalar subtract
+  return float(max(abs(c1 + s), abs(c1 - s)) / 2.0)
+/home/user/resilient-grid-nl-research/.venv/lib/python3.13/site-packages/numpy/linalg/_linalg.py:3407: RuntimeWarning: invalid value encountered in matmul
+  return _core_matmul(x1, x2)
+/home/user/resilient-grid-nl-research/src/cvvbench/control/oscillation.py:62: RuntimeWarning: invalid value encountered in matmul
+  c1, c2 = np.linalg.pinv(G, rcond=1e-10) @ np.array([x1 @ y, x2 @ y])
+/home/user/resilient-grid-nl-research/.venv/lib/python3.13/site-packages/numpy/linalg/_linalg.py:2265: RuntimeWarning: invalid value encountered in multiply
+  res = matmul(transpose(vt), multiply(s[..., newaxis], transpose(u)))
+/home/user/resilient-grid-nl-research/.venv/lib/python3.13/site-packages/numpy/lib/_function_base_impl.py:4596: RuntimeWarning: invalid value encountered in subtract
+  diff_b_a = b - a
+mvrural_x2 MV-mix  B1   OK  days=366 n_osc=0 ticks=0 R2 p99/max=0.290/0.663 r_hat p99/max=0.565/nan cpu=97s
+mvrural_x2 MV-mix  B5   OK  days=366 n_osc=0 ticks=0 R2 p99/max=0.378/0.611 r_hat p99/max=0.693/60648950009654.711 cpu=461s
+mvrural_x2 MV-mix  B6   OK  days=366 n_osc=0 ticks=0 R2 p99/max=0.380/0.574 r_hat p99/max=0.692/28549225997287.152 cpu=477s
+mvrural_x2 MV-mix  B8   OK  days=366 n_osc=0 ticks=0 R2 p99/max=0.382/0.608 r_hat p99/max=0.696/52766402286649.250 cpu=382s
+mvrural_x2 MV-mix  U1   OK  days=366 n_osc=0 ticks=0 R2 p99/max=0.381/0.575 r_hat p99/max=0.694/26588139784217.867 cpu=245s
+mvrural_x2 MV-mix  U2   OK  days=366 n_osc=0 ticks=0 R2 p99/max=0.381/0.574 r_hat p99/max=0.694/26751346524778.906 cpu=378s
