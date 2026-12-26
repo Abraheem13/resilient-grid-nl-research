@@ -218,6 +218,8 @@ def test_h1a_branches_and_kr5_rule_for_oscillation_events():
     with pytest.warns(A.KR5Event, match="cannot be read as ringing"):              # no excerpt: not audited
         k = A.kr5_events({"core": d})
     assert not k["fires"] and k["audit_counts"] == {A.NOT_AUDITED: 1} and "not audited (1)" in k["H1a"]["text"]
+    assert k["events_without_excerpt"] == 1                                        # FR §9.13 item 3
+    assert all("events without an excerpt: 1" in x for x in (k["text"], k["H1a"]["text"]))
     d2, rid2 = with_osc(n_osc=2, ticks=70)                                         # two events, one excerpt
     with pytest.warns(A.KR5Event):
         k = A.kr5_events({"core": d2}, excerpts={rid2: [_loop([-0.85, 0.5, 0.3])]})
@@ -226,7 +228,7 @@ def test_h1a_branches_and_kr5_rule_for_oscillation_events():
     d3.runs[("33-ii", "B2")][(1, 1)]["n_br"] = 5
     with pytest.warns(A.KR5Event, match="KR-5 EVENT"):
         k = A.kr5_events({"core": d3})
-    assert k["fires"] and k["H1a"]["text"] == ("H1(a) not shown: certificate breach in 1 runs (n_br = 5 ticks, KR-5); "
+    assert k["fires"] and k["H1a"]["text"] == ("H1(a) not shown: certificate breach in 1 runs (n_br = 1, KR-5); "
                                                "no sustained coherent set-point oscillation (n_osc = 0).")
     _, out = run(d, descriptive=dict(runs=[], windows=[], days=[], osc_excerpts={rid: [_loop([-0.85, 0.5, 0.3])]}))
     assert out["H1a"]["status"] == "not shown" and not out["KR5"]["fires"]

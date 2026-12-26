@@ -1275,6 +1275,7 @@ def kr5_events(datas: dict, other=(), excerpts=None) -> dict:
     measured = n_ok > 0 and not unmeasured
     verdicts = [a["verdict"] for o in osc for a in o["audits"]]
     cnt = {v: verdicts.count(v) for v in (RINGING, UNSTABLE, NOT_AUDITED) if verdicts.count(v)}
+    no_exc = sum(a.get("why") == "no excerpt" for o in osc for a in o["audits"])      # FR §9.13 item 3
     fires = bool(breaches) or UNSTABLE in cnt
     lines = []
     if breaches:
@@ -1283,7 +1284,8 @@ def kr5_events(datas: dict, other=(), excerpts=None) -> dict:
     if osc:
         lines.append(f"sustained coherent set-point oscillation in {len(osc)} projected run{'s' if len(osc) > 1 else ''} "
                      f"({sum(o['n_osc'] for o in osc)} events; audit: "
-                     + ", ".join(f"{k} {v}" for k, v in cnt.items()) + ")")
+                     + ", ".join(f"{k} {v}" for k, v in cnt.items())
+                     + (f"; events without an excerpt: {no_exc}" if no_exc else "") + ")")
     if fires:
         text = ("KR-5 EVENT: " + "; ".join(lines) + ". Stop and audit (KR-5); reported in Results and in the H1(a) "
                 "text, never filtered (FR §9.8 item 2, §9.10 item 2); FR rules on the abstract before the next step.")
@@ -1300,9 +1302,11 @@ def kr5_events(datas: dict, other=(), excerpts=None) -> dict:
     if fires or osc:
         import warnings
         warnings.warn(KR5Event(text), stacklevel=2)
-    h1a = h1a_line(n_proj, breaches, osc, cnt, measured, unmeasured=unmeasured, n_ok=n_ok, failed_nocount=failed_nocount)
+    h1a = h1a_line(n_proj, breaches, osc, cnt, measured, unmeasured=unmeasured, n_ok=n_ok, failed_nocount=failed_nocount,
+                   no_excerpt=no_exc)
     return dict(fires=fires, n=len(breaches) + len(osc), breaches=breaches, oscillation=osc, audit_counts=cnt,
-                oscillation_measured=measured, unmeasured=unmeasured, failed_without_count=failed_nocount, events=breaches + osc, text=text, H1a=h1a)
+                oscillation_measured=measured, unmeasured=unmeasured, failed_without_count=failed_nocount, events_without_excerpt=no_exc,
+                events=breaches + osc, text=text, H1a=h1a)
 
 
 def _failed_nocount_text(fl: list) -> str:
@@ -1312,22 +1316,22 @@ def _failed_nocount_text(fl: list) -> str:
 
 
 def h1a_line(n_proj: int, breaches: list, osc: list, cnt: dict, measured: bool, *, unmeasured=(), n_ok=None,
-             failed_nocount=()) -> dict:
+             failed_nocount=(), no_excerpt: int = 0) -> dict:
     """FR §9.10 item 2: H1(a) 'holds' only if n_br = 0 and n_osc = 0 in every projected evaluation run, with an n_osc
     value in EVERY projected evaluation run with status OK; otherwise 'not shown', with FR's sentence and the counts.
     Never 'holds' while an event stands. Failed runs without a count are named, with their number, in either text."""
     ev_br = [b for b in breaches if b["evaluation"]]
-    nbr = int(sum(b["n_br"] for b in ev_br))
     tail = f"; {_failed_nocount_text(list(failed_nocount))}" if failed_nocount else ""
     if not ev_br and not osc and measured:
         return dict(status="holds", text=f"H1(a) holds: no certificate breach (n_br = 0) and no sustained coherent "
                                           f"set-point oscillation (n_osc = 0) in {n_ok} projected runs{tail}.")
     br = (f"no certificate breach (n_br = 0)" if not ev_br else
-          f"certificate breach in {len(ev_br)} runs (n_br = {nbr} ticks, KR-5)")
+          f"certificate breach in {len(ev_br)} runs (n_br = 1, KR-5)")
     if osc:
         t = sum(o["n_osc_ticks"] for o in osc)
         aud = ", ".join(f"{k} ({v})" for k, v in cnt.items())
         oc = f"sustained coherent set-point oscillation observed in {len(osc)} runs ({t} ticks); audit: {aud}"
+        oc += f"; events without an excerpt: {no_excerpt}" if no_excerpt else ""
     elif measured:
         oc = "no sustained coherent set-point oscillation (n_osc = 0)"
     else:

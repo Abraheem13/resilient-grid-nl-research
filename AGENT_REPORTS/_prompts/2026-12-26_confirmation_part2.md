@@ -1,0 +1,6 @@
+# Confirmation part 2 before the freeze (2026-12-26)
+Diff to check: `git diff ddf6dd0..HEAD -- src scripts tests prereg configs` (read-only git is allowed), on the copy /tmp/claude-0/s/127954732872/scratchpad/orch/snap/repo or the repository itself. Write nothing outside your own page. Synthetic data only; draw 2000 only for non-learning arms; one process at a time, the full test suite is running beside you.
+Rules: FR_ruling_B24_B25.md §9.10 to §9.13; plan v2.16.
+- A10 (append "Part 2" to AGENT_REPORTS/phase4/A10_confirmation.md): R-1 to R-3 closed? Can H1(a) read "holds" while a count is missing, an event stands or a run failed unnamed? Does the oscillation rule or the S-T rule treat any arm differently? Can D1 to D3 reach a code, the abstract or a claim? Is the tuning record bound both ways?
+- A7 (append "Part 2" to AGENT_REPORTS/phase4/A7_confirmation.md): D-1 and K-1 closed? Item 4 of the earlier prompt: is the spectral radius computed for the loop that really runs (sign, step, ridge, projected estimate, true sensitivity at the tick)? Is the detector fed the dither-free set-point in every mode? Is a resumed run identical in counts, excerpts and probe? Is n_osc of a learning arm withheld before the freeze?
+Findings: must fix before the freeze, or note. End with one line: "freeze" or "freeze after [items]". Reply under 60 words.
