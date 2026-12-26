@@ -96,3 +96,9 @@ No. Only two rulings favour N3, and both carry counterweights in the code and in
 - **`SYNTHETIC_SESSION`:** it is a module constant inside the hashed tree. Changing it at runtime is a deliberate bypass, like any monkeypatch. Note only.
 
 **freeze after P2-1 (name every failed projected run in H1(a)) and P2-2 (refuse "no tuning folder" outside synthetic sessions)**
+
+## Closing check (commit fb1aeec)
+- **P2-1: closed.** I re-ran `h1a.py` (`a10p2/h1a_fixed.log`). A failed run that carries a count is now named: "1 failed projected run counted only up to the failure (core 33-ii N3 d0 s3 (SOLVER_FAIL))", and the same for ESTIMATOR_FAIL. A failed run without a count is still named. A CERT_BREACH run gives "not shown" and fires KR-5, with the run named.
+- **P2-2: closed.** Outside a synthetic session, `rederive_records` now raises `AnalysisRefused` for any record whose `tuning/<feeder>` folder is missing. This includes the escalation record.
+
+**freeze**
