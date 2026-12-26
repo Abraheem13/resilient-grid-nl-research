@@ -417,7 +417,7 @@ def run(results, out) -> dict:
         man["finished_utc"] = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
         for p in sorted(out.rglob("*")):
             if p.is_file() and p.name != "manifest.json":
-                man["outputs"][str(p.relative_to(out))] = _sha(p)
+                man["outputs"][p.relative_to(out).as_posix()] = _sha(p)
         _json(man, out / "manifest.json")
         return man
 

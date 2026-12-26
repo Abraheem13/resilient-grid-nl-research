@@ -149,7 +149,7 @@ def test_matrix_assigns_one_gamma0_per_feeder():
     specs = [matrix.to_runspec(r, ANY_HP, "/off") for r in rows]
     by_f = {}
     for s in specs:
-        by_f.setdefault(s.feeder, set()).add((s.gamma0, str(s.offline_path("gamma0"))))   # O-18a: relative to the root
+        by_f.setdefault(s.feeder, set()).add((s.gamma0, s.offline_path("gamma0").as_posix().split(":")[-1]))   # O-18a: relative to the root
     assert by_f == {"case33bw": {("case33bw/rec_gamma0", "/off/case33bw/rec_gamma0")},
                     "mvrural_x2": {("mvrural_x2/rec_gamma0", "/off/mvrural_x2/rec_gamma0")}}
     assert all(matrix.to_runspec(r, ANY_HP, "/off").gamma0 is None for r in doc["runs"] if r["arm"] not in FIV)

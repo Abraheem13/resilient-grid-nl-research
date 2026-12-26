@@ -81,11 +81,13 @@ def check_code() -> str:
 def code_tree_sha() -> str:
     """SHA-256 over src/, configs/, scripts/, pyproject.toml and uv.lock (sorted paths), for manifest.json."""
     h = hashlib.sha256()
-    files = sorted(p for d in ("src", "configs", "scripts") for p in (ROOT / d).rglob("*")
-                   if p.is_file() and "__pycache__" not in p.parts and p.suffix != ".pyc")
+    files = sorted((p for d in ("src", "configs", "scripts") for p in (ROOT / d).rglob("*")
+                    if p.is_file() and "__pycache__" not in p.parts and p.suffix != ".pyc"),
+                   key=lambda p: p.relative_to(ROOT).parts)          # Windows paths would sort without case
     files += [ROOT / "pyproject.toml", ROOT / "uv.lock"]
     for p in files:
-        h.update(str(p.relative_to(ROOT)).encode()); h.update(b"\0"); h.update(p.read_bytes()); h.update(b"\0")
+        h.update(p.relative_to(ROOT).as_posix().encode()); h.update(b"\0")      # "/" on every platform
+        h.update(p.read_bytes()); h.update(b"\0")
     return h.hexdigest()
 
 

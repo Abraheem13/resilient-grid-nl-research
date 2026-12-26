@@ -66,7 +66,7 @@ cmd_check() {
   need_setup
   say "frozen inputs"; py scripts/build_inputs.py --out "$HOME_DIR/check" || stop "the inputs do not match; send this output"
   say "golden hashes and core tests"
-  uv run --frozen pytest -q -p no:cacheprovider -m "not slow" tests/test_golden.py tests/test_env.py tests/test_data.py \
+  uv run --frozen pytest -q -p no:cacheprovider -m "not slow" tests/test_golden.py tests/test_golden_tolerance.py tests/test_env.py tests/test_data.py \
     tests/test_ac_solver.py tests/test_projection.py tests/test_runner.py tests/test_equal_start.py \
     tests/test_osc_runner.py tests/test_probe.py \
     || stop "a test failed; start no run and send this output"
