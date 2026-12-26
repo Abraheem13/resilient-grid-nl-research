@@ -24,6 +24,7 @@ import pathlib
 import numpy as np
 
 from ..control import oscillation as O
+from . import checkpoint
 
 EXCERPT_VERSION = "cvvbench-osc-excerpt-v1"
 HALF = 120                    # ticks before and after the event start (prompt _oscillation_apply A8 item 1)
@@ -154,7 +155,7 @@ class OscRecorder:
         final = self.out_dir / excerpt_name(p["k"])
         tmp = self.out_dir / f".{final.stem}.tmp.npz"
         np.savez_compressed(tmp, **arr)
-        os.replace(tmp, final)
+        checkpoint.replace(tmp, final)
 
     # ---------------------------------------------------------------------------------------------- checkpoint
     def state_dict(self) -> dict:

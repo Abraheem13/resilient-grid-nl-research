@@ -72,7 +72,8 @@ def run_with_retry(spec, d: pathlib.Path) -> dict:
     r = _attempt(spec, d)
     if r["status"] in NOT_FAILURES:
         return r
-    (d / "manifest.json").replace(d / "attempt1.json"); _wipe(d)
+    checkpoint.replace(d / "manifest.json", d / "attempt1.json")
+    _wipe(d)
     r = _attempt(spec, d)
     if r["status"] not in NOT_FAILURES:
         j = json.loads((d / "manifest.json").read_text())

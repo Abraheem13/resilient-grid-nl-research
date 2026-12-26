@@ -475,8 +475,10 @@ def launch(results, workers: int) -> int:
     AN.check_freeze()                                      # the analysis' own lock: frozen prereg and code tree
     check_env(workers)
     removed = take_lock(P)
+    from cvvbench import _env
+    awake = _env.keep_awake()                              # Windows: no sleep while the launcher runs (own request)
     try:
-        log(P, f"launch {VERSION}, {workers} workers, pid {os.getpid()}"
+        log(P, f"launch {VERSION}, {workers} workers, pid {os.getpid()}" + ("; sleep held off" if awake else "")
                + (f"; {removed} run locks of a stopped launcher removed" if removed else ""))
         st = status(P, workers, quiet=True)
         mb = st["left_mb"]

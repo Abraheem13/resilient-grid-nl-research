@@ -259,3 +259,69 @@ def max_rel(ref: dict, got: dict) -> float:
     for part in ("episodes", "metrics"):
         walk(ref.get(part), got.get(part), 0.0)
     return worst[0]
+
+
+# ------------------------------------------------------------------ violation and cost functions at their limits
+# Ruling 2026-12-26 (orchestrator): the I-064 guard stays, so the golden episodes carry no vm_flag / v_int before the
+# freeze. v_true is compared above (vm_flag and v_int are functions of it only); this block checks the functions
+# themselves on a synthetic voltage array at, just below and just above every limit, against stored Linux values.
+LIMITS_NAME = "violation_limits.json"
+LIMITS_VERSION = "cvvbench-violation-limits-v1"
+LIMIT_OFFSETS = (0.0, 1e-12, -1e-12, 1e-9, -1e-9, 1e-6, -1e-6)
+
+
+def limit_array() -> np.ndarray:
+    """Synthetic all-bus voltages (n, 3): one row per (limit, offset) with the other buses at 1.0, plus rows with two
+    and three buses at limits at once. Values only, no network."""
+    from ..protocol import metrics as M
+    lims = (1.0 - M.BAND, 1.0 + M.BAND)
+    rows = [[L + o, 1.0, 1.0] for L in lims for o in LIMIT_OFFSETS]
+    rows += [[lims[0] + o, lims[1] - o, 1.0] for o in LIMIT_OFFSETS]
+    rows += [[lims[1] + o, lims[1] + 2 * o, lims[0] - o] for o in LIMIT_OFFSETS]
+    rows += [[1.0, 1.0, 1.0]]
+    return np.array(rows, float)
+
+
+def _runner_violation_row(vb: np.ndarray):
+    """The runner's per-tick formula (run_one, I-064 block), row by row: test_golden_tolerance checks that run_one
+    still has exactly this expression."""
+    from ..protocol.metrics import BAND
+    dev = np.maximum(0.0, np.abs(vb - 1.0) - BAND)
+    return bool(dev.max() > 0), float(dev.sum())
+
+
+RUNNER_VIOLATION_EXPR = "dev = np.maximum(0.0, np.abs(vb - 1.0) - BAND)"
+
+
+def limit_values() -> dict:
+    from ..protocol import metrics as M
+    V = limit_array()
+    flag, vint = M.tick_violation(V)
+    rows = [_runner_violation_row(v) for v in V]
+    q = np.tile(np.array([0.1, -0.2, 0.3]), (len(V), 1)) * np.linspace(0.5, 1.5, len(V))[:, None]
+    cost = {f: [float(x) for x in M.tick_cost(V, q, 0.5, M.v_ref_for(f))] for f in ("case33bw", "mvrural_x2")}
+    return dict(version=LIMITS_VERSION, platform=platform_tag(), band=float(M.BAND), offsets=list(LIMIT_OFFSETS),
+                vm_flag=[bool(x) for x in flag], v_int=[float(x) for x in vint],
+                runner_vm_flag=[r[0] for r in rows], runner_v_int=[r[1] for r in rows], cost=cost)
+
+
+def compare_limits(ref: dict, got: dict) -> list:
+    out = []
+    if ref.get("version") != LIMITS_VERSION:
+        out.append(f"reference version {ref.get('version')!r}, expected {LIMITS_VERSION}")
+    for k in ("band", "offsets", "vm_flag", "runner_vm_flag", "v_int", "runner_v_int", "cost"):
+        _cmp(k, ref.get(k), got.get(k), 0.0, out)
+    return out
+
+
+# ------------------------------------------------------------------ after the freeze, on the production PC
+# Ruling 2026-12-26 (c): after the freeze the same golden comparison WITH vm_flag and v_int is made on the PC before
+# the first production run (scripts/make_golden.py --post-freeze-check; workstation.ps1 run calls it). Its Linux
+# reference is made after the freeze too (make_golden.py --tolerance --write then writes POSTFREEZE_NAME).
+POSTFREEZE_NAME = "tolerance_postfreeze_draw2000.json"
+
+
+def check_complete_after_freeze(rec: dict) -> list:
+    """After the freeze every episode must carry vm_flag and v_int (nothing withheld)."""
+    return [f"{k}: {e.get('withheld')} withheld after the freeze" for k, e in rec.get("episodes", {}).items()
+            if e.get("withheld")]

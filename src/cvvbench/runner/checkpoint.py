@@ -10,6 +10,42 @@ import pathlib
 import numpy as np
 
 
+_RETRY_S = (0.05, 0.1, 0.2, 0.4, 0.8, 1.6, 3.2)      # Windows only: about 6 s in all
+
+
+def replace(src, dst) -> None:
+    """os.replace, atomic on both platforms. On Windows a target that another process holds open (a reader such as
+    `launch.py --status`, an antivirus or indexer scan) raises PermissionError for a moment: retried for about 6 s,
+    then raised. Linux: one plain os.replace (unchanged behaviour)."""
+    if os.name != "nt":
+        os.replace(src, dst)
+        return
+    import time
+    for w in _RETRY_S:
+        try:
+            os.replace(src, dst)
+            return
+        except PermissionError:
+            time.sleep(w)
+    os.replace(src, dst)
+
+
+def unlink(p, missing_ok: bool = False) -> None:
+    """Path.unlink with the same Windows retry as replace()."""
+    p = pathlib.Path(p)
+    if os.name != "nt":
+        p.unlink(missing_ok=missing_ok)
+        return
+    import time
+    for w in _RETRY_S:
+        try:
+            p.unlink(missing_ok=missing_ok)
+            return
+        except PermissionError:
+            time.sleep(w)
+    p.unlink(missing_ok=missing_ok)
+
+
 def _flatten(prefix, obj, out):
     if isinstance(obj, dict):
         for k, v in obj.items():
@@ -41,8 +77,8 @@ def save(run_dir: pathlib.Path, tick: int, state: dict) -> pathlib.Path:
     np.savez(tmp, **flat)
     digest = hashlib.sha256(tmp.read_bytes()).hexdigest()
     (run_dir / f".ckpt_{tick:08d}.sha256.tmp").write_text(digest, encoding="utf-8", newline="\n")
-    os.replace(tmp, final)
-    os.replace(run_dir / f".ckpt_{tick:08d}.sha256.tmp", run_dir / f"ckpt_{tick:08d}.sha256")
+    replace(tmp, final)
+    replace(run_dir / f".ckpt_{tick:08d}.sha256.tmp", run_dir / f"ckpt_{tick:08d}.sha256")
     return final
 
 
@@ -60,10 +96,10 @@ def latest(run_dir: pathlib.Path):
 
 def clear(run_dir: pathlib.Path) -> None:
     for p in list(run_dir.glob("ckpt_*")) + list(run_dir.glob(".ckpt_*")):
-        p.unlink()
+        unlink(p)
 
 
 def write_json_atomic(path: pathlib.Path, obj) -> None:
     tmp = path.with_suffix(path.suffix + ".tmp")
     tmp.write_text(json.dumps(obj, indent=1, sort_keys=True, default=str), encoding="utf-8", newline="\n")
-    os.replace(tmp, path)
+    replace(tmp, path)

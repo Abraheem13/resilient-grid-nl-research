@@ -100,9 +100,14 @@ cmd_run() {
   [ -f prereg/SHA256SUMS ] || stop "the plan is not frozen yet; production runs are not allowed"
   local w="${WORKERS:-}"
   [ -n "$w" ] || w="$(py -c "import json;print(json.load(open('$TIMING/checkpoint.json'))['workers']['workers'])")" || stop "no timing result; set WORKERS=<n>"
+  if [ -z "${CVV_CHECKED:-}" ]; then      # once per start, in the foreground (not again inside tmux)
+    say "post-freeze golden check (vm_flag, v_int, cost, metrics against the reference)"
+    py scripts/make_golden.py --post-freeze-check --out "$HOME_DIR/postfreeze_check.json" \
+      || stop "the post-freeze golden check failed; start no run and send $HOME_DIR/postfreeze_check.json"
+  fi
   if [ -z "${TMUX:-}" ] && command -v tmux >/dev/null; then
     tmux has-session -t cvv 2>/dev/null && stop "already running; watch it with: tmux attach -t cvv"
-    tmux new-session -d -s cvv "WORKERS=$w CVV_HOME='$HOME_DIR' bash scripts/workstation.sh run; exec bash"
+    tmux new-session -d -s cvv "CVV_CHECKED=1 WORKERS=$w CVV_HOME='$HOME_DIR' bash scripts/workstation.sh run; exec bash"
     say "started with $w workers in the background. Watch: tmux attach -t cvv   (leave with Ctrl-b, then d)"
   else
     py scripts/launch.py "$RESULTS" --workers "$w"

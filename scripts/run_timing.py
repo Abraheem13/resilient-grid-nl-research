@@ -146,7 +146,9 @@ if __name__ == "__main__":
     learn = [x for x in a.arms if x in manifest.LEARNING_ARMS]
     if learn and not a.include_learning:
         raise SystemExit(f"learning arms {learn} are timed only with --include-learning (timing draw, timing output only)")
-    hps = json.loads(pathlib.Path(a.hp_json).read_text()) if a.hp_json else {}
+    hps = json.loads(pathlib.Path(a.hp_json).read_text(encoding="utf-8")) if a.hp_json else {}
+    from cvvbench import _env as _e
+    _e.keep_awake()                                        # Windows: no sleep during the timing (own request)
     res3, h3 = time_all(a.arms, "wolfe3", a, hps, out)
     method, hits = decide(h3)
     res, h = (res3, h3)

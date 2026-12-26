@@ -61,3 +61,31 @@ def test_platform_file_choice(tmp_path, monkeypatch):
     assert golden.has_own_hashes("windows-x86_64")
     assert golden.golden_path(golden.REFERENCE_PLATFORM) == tmp_path / golden.GOLDEN_NAME
     assert golden.platform_tag() in ("linux-x86_64", "windows-x86_64", "linux-arm64", "macos-arm64", "macos-x86_64")
+
+
+def test_violation_and_cost_functions_at_the_limits():
+    """Ruling 2026-12-26 (b): vm_flag / v_int / cost on a synthetic voltage array at, just below and just above every
+    limit (offsets 0, +-1e-12, +-1e-9, +-1e-6 p.u.) against stored Linux values: flags exact, values <= 1e-9 relative.
+    The runner's own per-tick expression is checked too, and must still be the one in run_one."""
+    import inspect
+    from cvvbench.runner import run_one
+    assert golden.RUNNER_VIOLATION_EXPR in inspect.getsource(run_one)
+    ref = golden.load(golden.GOLDEN_DIR / golden.LIMITS_NAME)
+    got = golden.limit_values()
+    bad = golden.compare_limits(ref, got)
+    assert not bad, "\n".join(bad[:40])
+    assert got["vm_flag"] == got["runner_vm_flag"]
+    assert ref["platform"] == golden.REFERENCE_PLATFORM
+
+
+def test_post_freeze_check_refuses_before_the_freeze():
+    import pathlib
+    import subprocess
+    import sys
+    from cvvbench.runner import manifest
+    if manifest.frozen():
+        pytest.skip("frozen: the check itself runs (workstation run)")
+    root = pathlib.Path(__file__).resolve().parents[1]
+    r = subprocess.run([sys.executable, str(root / "scripts" / "make_golden.py"), "--post-freeze-check"],
+                       capture_output=True, text=True, cwd=root)
+    assert r.returncode != 0 and "only after the freeze" in (r.stdout + r.stderr)
