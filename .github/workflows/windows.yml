@@ -22,7 +22,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [check, tol]
+        part: [check, tol, b1]
     runs-on: windows-latest
     timeout-minutes: 200
     steps:
@@ -35,13 +35,16 @@ jobs:
           Move-Item (Get-ChildItem unz -Directory).FullName resilient-grid-nl-research
           cd resilient-grid-nl-research
           powershell -NoProfile -ExecutionPolicy Bypass -File scripts\workstation.ps1 setup *>&1 | Tee-Object -FilePath ..\setup.log
-          exit $LASTEXITCODE
+          $c = $LASTEXITCODE; if ($c -ne 0) { Get-Content ..\setup.log | Where-Object { $_ } | Select-Object -Last 4 | ForEach-Object { "::notice::setup: $_" } }; exit $c
       - name: tests
         shell: powershell
         run: |
           cd $env:USERPROFILE\resilient-grid-nl-research
           if ("${{ matrix.part }}" -eq "check") {
             powershell -NoProfile -ExecutionPolicy Bypass -File scripts\workstation.ps1 check *>&1 | Tee-Object -FilePath ..\part.log
+          } elseif ("${{ matrix.part }}" -eq "b1") {
+            $env:CVVBENCH_DATA = "$env:USERPROFILE\cvvbench\data"
+            & "$env:USERPROFILE\cvvbench\uv\uv.exe" run --frozen pytest -q -p no:cacheprovider -rfE --tb=short tests/test_b1_1547_analyse.py 2>&1 | Tee-Object -FilePath ..\part.log
           } else {
             $env:CVVBENCH_DATA = "$env:USERPROFILE\cvvbench\data"; $env:PYTHONUTF8 = "1"
             & "$env:USERPROFILE\cvvbench\uv\uv.exe" run --frozen python .github\win_tol.py 2>&1 | Tee-Object -FilePath ..\part.log
