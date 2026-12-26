@@ -140,3 +140,9 @@
 - Plan v2.14 (A1): D-028 §9.11 and §9.12, wording 'pre-specified (hash-recorded)' throughout, failure rule stated once (D-027 §4). Diff read by the orchestrator; constants equal to the code. R-3 of I-100 done.
 - A5 §18: H1(a) needs a count in every OK projected run; voided labels name the failed arm (R-1 of I-100 done). A8 §21: oscillation count in every run, tested. A8 and A5 now on the probe file and D1 to D3 (I-101).
 - Drafting of the outcome-free paper sections (introduction, related work, methods, results skeleton) started early because of the user's date; Phase 6 itself is not opened, and the drafts stay outside the public repository.
+
+## 2026-12-26
+- The production PC is available: Core Ultra 7 265K (20 cores), 64 GB RAM, 780 GB free, Windows 11 Enterprise, WSL not yet installed. This replaces the 32 GB assumption of D-012 (belief, not measured). Disk need (up to 87 GB) is covered.
+- The usage limit of 25 December stopped A3, A8 and A9; A8's last work (analyse.py: folder check, probes) was complete, was read by the orchestrator and is part of the confirmation, part 2.
+- Plan v2.16 (D-028 §9.12 item 3, §9.13): A1 finds no remaining difference between plan and code.
+- Full test suite started on a copy of fd97039; confirmation part 2 (A10, A7) started on the diff ddf6dd0..e779ca0.

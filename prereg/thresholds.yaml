@@ -1,4 +1,4 @@
-# prereg/thresholds.yaml -- DRAFT (A1 v2.14, 2026-12-25; D-028 incl. its 6-9.12 applied; the version to freeze once the timing values are in). NOT FROZEN.
+# prereg/thresholds.yaml -- DRAFT (A1 v2.16, 2026-12-26; D-028 incl. its 6-9.13 applied; the version to freeze once the timing values are in). NOT FROZEN.
 # Every pre-registered number the code reads, with the section of prereg/preregistration.md that fixes it.
 # Values are copied from that text; none is new. Seven fields are null PLACEHOLDERS (one more null, the escalation ceiling, is null by rule), filled at the freeze (never before,
 # never after seeing results) and recorded in the SHA-256 manifest (preregistration.md A17 C-1, C-5). Every null below,
@@ -103,7 +103,14 @@ metrics:                 # A9
   diagnostics:            # D1-D3; D-028 9.12 (PENDING HOD APPROVAL); diagnostic only: never in a code, a Holm family, the abstract or the conclusions, never a "best" mark
     d1: {name: estimator_probe_E_ej, estimates: [X_hat_L, X_tilde], against: every_regime_AC_truth, with: per_arm_compression_ratio, text: "estimate error at visit ends against each regime's model (diagnostic, descriptive)"}
     d2: {name: [BWT_X, FWT_X], text: "change in estimate error between first and later visits (diagnostic, descriptive)"}
-    d1_d2_inputs_stored: {per: run, file: probe_file_small, content: X_hat_L_and_X_tilde_at_end_of_every_visit, size: few_kB}
+    d1_d2_inputs_stored: {per: run_of_an_arm_with_an_estimate, not_for: [B1, B_nc], file: probe.npz, format: cvvbench-probe-v1, content: "X_raw and X_proj at run start, every visit end, the tick before every entry, run end; hourly lambda_min/lambda_max (F_IV arms)", size: "up to about 0.46 MB per run before compression (A8 22.2)"}   # FR 9.12 said "a few kB"; the hourly D3 values make it larger
+    definitions:          # D-028 9.12 item 3 (A5 19-a, 19-b; A8 O-22a)
+      entering_estimate: estimate_on_the_tick_before_entry_e_starts   # not the end of visit e-1; used in BWT_X / FWT_X
+      regime_truth: "sensitivity at the mean operating point of configuration j, one matrix per regime, built as X0"
+      d3_instrument_matrix: S_zz_of_the_shared_F_IV_front_end
+      d3_without_f_iv: {arms: [B0, B2, B3, U1, U2], print: "not applicable"}   # D-028 9.13 item 4
+      methods_sentences: ["the entering estimate is taken on the tick before each visit starts, after any intervening base-configuration ticks",
+                          "accuracy is measured against one mean-operating-point sensitivity per configuration, not the time-varying true sensitivity"]
     d1_d2_reporting: {arms: all_together, ranking_language: none, compression_ratio: printed_beside}
     d1_d2_mandatory_sentence: "These diagnostics describe estimate accuracy only; they were not tested, and the closed-loop value of any accuracy difference is bounded by the value gate and the F2 results."
     d1_d2_banned_as_claims: [remembers, retains, forgets, "memory of regimes", "continual learning works", "mitigates forgetting", causal_link_to_cost_or_violation_minutes]   # neutral names BWT/FWT allowed
@@ -427,6 +434,7 @@ tuning:                  # A7 items 4-6, 11-12
               fewer_than_j_finite: {rows: fewer, print: "[k] finite of [T] trials"}}
     score: "(1/3)(m_ii + m_iii + m_i) + w_v * VM / 90"   # one draw's J_tune term; equal family weights and w_v as D-022
     final_failure: {after: one_retry, score: .inf, rank: last, shown_as: failed}   # corrected by FR 2026-12-25 16:44 UTC; never left out
+    n_osc_gt_0: {rank: last, print: [J, n_osc], mark: oscillation}   # D-028 9.13 item 2; analysis.secondary_t, tuning.st_scores
     caption: "the score rests on one draw and has no CI"
     use: reported_only_never_changes_a_winner_comparator_or_code
   sparse_density_episode: {start_day: "U{0..276}", switch_days_per_config: 6, events: 3, configs: uniform}   # S-T (RL-10)
@@ -456,7 +464,7 @@ budget:                  # A6.2, A6.3, A12
   expected_core_cpu_h: {central: 179.6, conservative: 188.4, checkpoint: null}   # A8 12.2, learning arms on pilot priors (up to ~19 CPU-h more); checkpoint fixes C
 
 safety:                  # P6, KR-5, H1(a); D-028 9.10 (definition PENDING HOD APPROVAL); A6_tuning_schedules.md 10; control/oscillation.py
-  p6_columns: {n_br: "ticks with X~ not in H after projection", n_osc: events_of_sustained_coherent_set_point_oscillation, n_osc_ticks: ticks_in_those_events}
+  p6_columns: {n_br: "run with a certificate breach: yes or no (0 or 1 per run; a breach aborts the run)", n_osc: events_of_sustained_coherent_set_point_oscillation, n_osc_ticks: ticks_in_those_events}
   oscillation_detector: {signal: dither_free_set_point_q_c, W_increments: 30, energy_min: "W*m*(1e-4*Qbar)^2", r_hat_min: 0.97, r2max_min: 0.7, periods_ticks: [2, 6],
                          event: maximal_run_of_oscillation_ticks, non_finite_fit: r_hat_0, thresholds_fixed: on_synthetic_loops_before_any_draw_2000_trace}
   name_in_paper: "sustained coherent set-point oscillation observed"   # never "instability" or "certificate breach" for an unaudited event
@@ -468,7 +476,8 @@ safety:                  # P6, KR-5, H1(a); D-028 9.10 (definition PENDING HOD A
                      not_audited: "audit not computed (no excerpt, a missing part, or fewer than 120 ticks), reason printed; never read as ringing; H1(a) stays not shown; Results says its certificate status is unknown"}   # D-028 9.11 item 1
   spectral_radius: {map: "linearised closed-loop increment map I - alpha(X~^T X + rho I)", box: not_applied, over: oscillating_ticks, value: per_tick_maximum}   # D-028 9.11 items 2, 4 (17-f disclosed)
   r_hat_refit: {ticks: 120, window: "the 120 ticks of q_c ending at the last event tick inside the excerpt"}
-  excerpt: {max_ticks_after_event_start: 120, longer_event_text: "first 120 ticks audited"}   # D-028 9.11 item 4
+  excerpt: {max_ticks_after_event_start: 120, longer_event_text: "first 120 ticks audited", events_with_excerpt: first_20_per_run,
+            later_events: not_audited, event_counts: complete, print: number_of_events_without_an_excerpt}   # D-028 9.11 item 4, 9.13 item 3; H1(a) then not shown
   kr5_scope: {breach_cert_breach_or_n_br: every_projected_run_incl_tuning_and_S-T, osc_audit: projected_arms}   # D-028 9.11 item 3
   h1a_scope: projected_evaluation_runs_only   # tuning trials removed by n_osc disclosed by count per arm
   h1a_holds_needs: n_osc_value_in_every_projected_evaluation_run_with_status_OK   # missing value in an OK run -> not shown; failed runs named by number in the H1(a) sentence (D-028 9.11 item 5)

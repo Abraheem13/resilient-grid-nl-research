@@ -23,6 +23,11 @@ processors=8
 memory=20GB
 ```
 
+**The production PC (2026-12-26):** Core Ultra 7 265K (20 cores, no hyper-threading), 64 GB, about 780 GB free:
+`processors=20` and `memory=48GB`, which allows 19 workers. Its cores are of two kinds (performance and efficiency), so
+the wall time with all workers can be longer than the single-process timing suggests. Keep the Ubuntu window open while
+the runs go on, because Windows may stop WSL when no window is open.
+
 Set `processors` from the administrator's answer. Leave at least 8 to 12 GB for Windows on a shared machine. The
 measured peak per worker is about 1.55 GB (resident set, `run_timing.py` smoke run on the container; the checkpoint
 re-measures it on this host), so plan for roughly 2 GB per worker with the 1.25 headroom: `memory=20GB` supports about
