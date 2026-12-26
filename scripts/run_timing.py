@@ -38,23 +38,21 @@ def _hp(arm, cell, hps):
 
 def _peak_rss_mb() -> float:
     """Peak resident memory of this process so far (MB). The timing process holds both feeders' worlds and libraries,
-    as a production worker does, so its peak is the memory per worker."""
-    import resource
-    return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024.0
+    as a production worker does, so its peak is the memory per worker. Linux and Windows (_env.peak_rss_mb)."""
+    from cvvbench import _env
+    return _env.peak_rss_mb()
 
 
 def _ram_gb() -> float:
-    for line in open("/proc/meminfo"):
-        if line.startswith("MemTotal:"):
-            return int(line.split()[1]) / 1024.0 / 1024.0
-    raise RuntimeError("no MemTotal in /proc/meminfo")
+    from cvvbench import _env
+    return _env.ram_total_mb() / 1024.0
 
 
 def _loadavg() -> float:
-    try:
-        return float(open("/proc/loadavg").read().split()[0])
-    except OSError:
-        return float("nan")
+    """1-minute load average; NaN where the platform has none (Windows: reported as not available)."""
+    from cvvbench import _env
+    v = _env.loadavg_1min()
+    return float("nan") if v is None else v
 
 
 def time_all(arms, method, a, hps, out):
@@ -155,9 +153,9 @@ if __name__ == "__main__":
     if method == "wolfe2":
         print(f"D-021 revert: wolfe3 cap hits in {hits}; re-timing every arm with wolfe2 v2", flush=True)
         res, h = time_all(a.arms, "wolfe2", a, hps, out)
-    (out / "timing.json").write_text(json.dumps(dict(results=res, health=h, wolfe3_pass=dict(results=res3, health=h3)), indent=1))
+    (out / "timing.json").write_text(json.dumps(dict(results=res, health=h, wolfe3_pass=dict(results=res3, health=h3)), indent=1), encoding="utf-8", newline="\n")
     (out / "projection_decision.json").write_text(json.dumps(dict(method=method, rule="D-021", wolfe3_hits=hits,
-                                                                  arms=a.arms, days=a.days, repeats=a.repeats), indent=1))
+                                                                  arms=a.arms, days=a.days, repeats=a.repeats), indent=1), encoding="utf-8", newline="\n")
     print(f"projection decision: {method}")
     # D-025 checkpoint record: C, memory, workers, wall time, escalations, ladder step (timing fields only)
     import os
@@ -167,7 +165,7 @@ if __name__ == "__main__":
                             reserve_gb=a.reserve_gb, reserve_cores=a.reserve_cores, headroom=a.headroom)
     ck.update(projection=method, arms_timed=a.arms, days=a.days, repeats=a.repeats,
               learning_arms_included=bool(set(a.arms) & manifest.LEARNING_ARMS))
-    (out / "checkpoint.json").write_text(json.dumps(ck, indent=1, default=str))
+    (out / "checkpoint.json").write_text(json.dumps(ck, indent=1, default=str), encoding="utf-8", newline="\n")
     w = ck["workers"]
     print(f"workers {w['workers']} (RAM allows {w['by_ram']}, cores allow {w['by_cores']}; peak RSS {w['peak_rss_mb']:.0f} MB)")
     for m, r in ck["models"].items():

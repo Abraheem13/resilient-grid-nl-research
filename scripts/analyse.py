@@ -59,7 +59,7 @@ def _sha(p) -> str:
 
 
 def _json(obj, path):
-    pathlib.Path(path).write_text(json.dumps(obj, indent=1, sort_keys=True, default=_enc))
+    pathlib.Path(path).write_text(json.dumps(obj, indent=1, sort_keys=True, default=_enc), encoding="utf-8", newline="\n")
 
 
 def _enc(x):
@@ -417,7 +417,7 @@ def run(results, out) -> dict:
         man["finished_utc"] = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
         for p in sorted(out.rglob("*")):
             if p.is_file() and p.name != "manifest.json":
-                man["outputs"][str(p.relative_to(out))] = _sha(p)
+                man["outputs"][p.relative_to(out).as_posix()] = _sha(p)
         _json(man, out / "manifest.json")
         return man
 
@@ -496,7 +496,7 @@ def run(results, out) -> dict:
             A.write_diagnostics_csv(res["diagnostics"], out / "tables" / "diagnostics.csv")
         _json(res["abstract"], out / "abstract.json")
         if isinstance(res["abstract"], dict) and isinstance(res["abstract"].get("text"), str):
-            (out / "abstract.txt").write_text(res["abstract"]["text"] + "\n")
+            (out / "abstract.txt").write_text(res["abstract"]["text"] + "\n", encoding="utf-8", newline="\n")
         timing_p = results / "timing" / "timing.json"                   # 5
         timing = json.loads(timing_p.read_text()) if timing_p.exists() else None
         man["inputs"]["timing"] = _sha(timing_p) if timing_p.exists() else None

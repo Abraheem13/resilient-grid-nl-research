@@ -35,6 +35,8 @@ def check(strict: bool = True) -> dict:
     problems = []
     if _NUMPY_WAS_LOADED:
         problems.append("numpy was imported before cvvbench._env; OPENBLAS_CORETYPE may not have applied")
+    if os.name == "nt" and not sys.flags.utf8_mode:      # native Windows: every text file is read as UTF-8
+        problems.append("Python UTF-8 mode is off: set PYTHONUTF8=1 (scripts/workstation.ps1 does)")
     for lib in info:
         if lib.get("num_threads", 1) != 1:
             problems.append(f"{lib.get('internal_api')} has {lib.get('num_threads')} threads")
@@ -46,6 +48,114 @@ def check(strict: bool = True) -> dict:
     if strict and problems:
         raise EnvPinError("; ".join(problems))
     return rec
+
+
+# ------------------------------------------------------------------ platform helpers (native Windows fallback, 2026-12-26)
+# Linux: /proc and resource, as before. Windows: kernel32 through ctypes (no new package). Used by scripts/run_timing.py
+# and scripts/launch.py; they change no result (memory, load and pid checks only).
+IS_WINDOWS = os.name == "nt"
+
+
+def _win_memstatus():
+    import ctypes
+
+    class MEMORYSTATUSEX(ctypes.Structure):
+        _fields_ = [("dwLength", ctypes.c_ulong), ("dwMemoryLoad", ctypes.c_ulong),
+                    ("ullTotalPhys", ctypes.c_ulonglong), ("ullAvailPhys", ctypes.c_ulonglong),
+                    ("ullTotalPageFile", ctypes.c_ulonglong), ("ullAvailPageFile", ctypes.c_ulonglong),
+                    ("ullTotalVirtual", ctypes.c_ulonglong), ("ullAvailVirtual", ctypes.c_ulonglong),
+                    ("ullAvailExtendedVirtual", ctypes.c_ulonglong)]
+    st = MEMORYSTATUSEX(); st.dwLength = ctypes.sizeof(MEMORYSTATUSEX)
+    if not ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(st)):
+        raise OSError("GlobalMemoryStatusEx failed")
+    return st
+
+
+def _meminfo_kb(key: str) -> float | None:
+    try:
+        with open("/proc/meminfo") as fh:
+            for line in fh:
+                if line.startswith(key + ":"):
+                    return float(line.split()[1])
+    except OSError:
+        return None
+    return None
+
+
+def ram_total_mb() -> float:
+    """Physical memory (MB): /proc/meminfo MemTotal, or GlobalMemoryStatusEx on Windows."""
+    if IS_WINDOWS:
+        return _win_memstatus().ullTotalPhys / 2 ** 20
+    kb = _meminfo_kb("MemTotal")
+    if kb is None:
+        raise RuntimeError("no MemTotal in /proc/meminfo")
+    return kb / 1024.0
+
+
+def mem_available_mb() -> float | None:
+    """Available memory (MB): MemAvailable, or ullAvailPhys on Windows; None if unknown."""
+    if IS_WINDOWS:
+        try:
+            return _win_memstatus().ullAvailPhys / 2 ** 20
+        except OSError:
+            return None
+    kb = _meminfo_kb("MemAvailable")
+    return None if kb is None else kb / 1024.0
+
+
+def peak_rss_mb() -> float:
+    """Peak resident memory of this process (MB): ru_maxrss (KB on Linux), or PeakWorkingSetSize on Windows."""
+    if IS_WINDOWS:
+        import ctypes
+
+        class PMC(ctypes.Structure):
+            _fields_ = [("cb", ctypes.c_ulong), ("PageFaultCount", ctypes.c_ulong)] + [
+                (n, ctypes.c_size_t) for n in ("PeakWorkingSetSize", "WorkingSetSize", "QuotaPeakPagedPoolUsage",
+                                               "QuotaPagedPoolUsage", "QuotaPeakNonPagedPoolUsage",
+                                               "QuotaNonPagedPoolUsage", "PagefileUsage", "PeakPagefileUsage")]
+        k = ctypes.windll.kernel32
+        k.GetCurrentProcess.restype = ctypes.c_void_p
+        c = PMC(); c.cb = ctypes.sizeof(PMC)
+        if not k.K32GetProcessMemoryInfo(ctypes.c_void_p(k.GetCurrentProcess()), ctypes.byref(c), c.cb):
+            raise OSError("K32GetProcessMemoryInfo failed")
+        return c.PeakWorkingSetSize / 2 ** 20
+    import resource
+    return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024.0
+
+
+def loadavg_1min() -> float | None:
+    """1-minute load average; None where the platform has none (Windows: printed as 'not available')."""
+    if IS_WINDOWS:
+        return None
+    try:
+        with open("/proc/loadavg") as fh:
+            return float(fh.read().split()[0])
+    except OSError:
+        return None
+
+
+def pid_alive(pid: int) -> bool:
+    """Is process pid running? Never sends a signal on Windows (os.kill(pid, 0) would TERMINATE it there)."""
+    if IS_WINDOWS:
+        import ctypes
+        k = ctypes.windll.kernel32
+        k.OpenProcess.restype = ctypes.c_void_p
+        h = k.OpenProcess(0x1000, False, int(pid))            # PROCESS_QUERY_LIMITED_INFORMATION
+        if not h:
+            return ctypes.GetLastError() == 5                   # access denied: it exists
+        try:
+            code = ctypes.c_ulong()
+            ok = k.GetExitCodeProcess(ctypes.c_void_p(h), ctypes.byref(code))
+            return bool(ok) and code.value == 259               # STILL_ACTIVE
+        finally:
+            k.CloseHandle(ctypes.c_void_p(h))
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
 
 
 def env_record() -> dict:

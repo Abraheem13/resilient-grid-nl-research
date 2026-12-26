@@ -382,13 +382,13 @@ DAY_COLS = ("run_id", "metric_cell", "day", "num", "den", "kept", "VM", "VI")   
 def write_tables(tables: dict, out_dir) -> dict:
     out = pathlib.Path(out_dir); out.mkdir(parents=True, exist_ok=True)
     for name, cols in (("runs", RUN_COLS), ("windows", WIN_COLS), ("days", DAY_COLS)):
-        with open(out / f"{name}.csv", "w", newline="") as fh:
+        with open(out / f"{name}.csv", "w", newline="", encoding="utf-8") as fh:
             w = csv.DictWriter(fh, fieldnames=cols, extrasaction="ignore")
             w.writeheader()
             for r in tables[name]:
                 w.writerow({k: _num(r.get(k)) for k in cols})
     (out / "completeness.json").write_text(json.dumps(dict(version=tables["version"], **tables["completeness"]),
-                                                      indent=1, default=str))
+                                                      indent=1, default=str), encoding="utf-8", newline="\n")
     return {n: str(out / f"{n}.csv") for n in ("runs", "windows", "days")}
 
 
@@ -534,7 +534,7 @@ from .offline import OFFLINE_ARMS as OFFLINE_ARMS_  # noqa: E402
 
 def write_arms(rows, out_dir) -> str:
     out = pathlib.Path(out_dir) / "arms.csv"
-    with open(out, "w", newline="") as fh:
+    with open(out, "w", newline="", encoding="utf-8") as fh:
         w = csv.DictWriter(fh, fieldnames=ARM_COLS, extrasaction="ignore"); w.writeheader()
         for r in rows:
             w.writerow({k: _num(r.get(k)) for k in ARM_COLS})
