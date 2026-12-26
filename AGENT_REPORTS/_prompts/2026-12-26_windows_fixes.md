@@ -1,0 +1,11 @@
+# Corrections after A10's Windows review (AGENT_REPORTS/phase4/A10_windows_review.md; accepted by the orchestrator, HOD approval pending)
+**A8 (code):**
+1. golden.py: A10 §2 ruling items 1-5. Values in % of J_nc that are a difference of two costs (`primary`, `ratio_of_sums`, `x_window` of the J_exc, J_exc_W, J_post endpoints): |diff| <= 1e-9 percentage points. Their daily numerators `day_num`: |diff| <= 1e-11 x that day's `day_den`. The keys are listed as a constant, never judged. All else unchanged (1e-9 relative; exact for flags, counts, labels). Same rule in --post-freeze-check. Tests: the four Windows values pass; 2e-9 pp fails; a changed episode cost (1e-8 relative) still fails; a VM metric is not covered by the new rule.
+2. W-1: launch.py starts no run stage unless `postfreeze_check.json` (written by make_golden --post-freeze-check, default place next to the results; same path in both workstation scripts) says passed for this platform tag and this code_tree_sha; the result file also holds the SHA-256 of the post-freeze reference, which goes into the launch log. --status stays allowed. No environment variable skips it; the scripts must still work with tmux. Tests: missing, failed, other platform, other code tree, passing. The existing launch and dry-run tests must build the file through the normal function, not by weakening the rule.
+3. Report the result of regression group B.
+**A1 (plan, v2.17, both copies: prereg/preregistration.md and AGENT_REPORTS/phase3/A1_preregistration_v2.md):**
+1. Compute: the tolerance rule as in A10 §2 with the four Windows values (2.466836117982643e-06 / 2.4668361121998235e-06 % and 1.4799972833969745e-09 / 1.479997277704066e-09), set after the Windows failure was seen, before the freeze, no learner run and no evaluation draw; a numerical tolerance, not an outcome rule.
+2. A17 C: "only low-24-bit residues of one frozen input and per-day aggregates of timing-draw episodes are committed" in place of "no SimBench-derived values are committed".
+3. Compute: production runs start only after the post-freeze golden check has passed on that host (A10 W-1).
+4. Production PC: Windows 11, 20 cores, 64 GB; WSL2 needs the administrator (Smart App Control blocks unsigned programs). No user names.
+Both: no git, no SHA256SUMS, no learner outcome, at most two processes each.
