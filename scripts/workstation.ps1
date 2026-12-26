@@ -149,7 +149,8 @@ function Cmd-Check {
     if ((Py @("scripts\build_inputs.py", "--out", (Join-Path $HomeDir "check"))) -ne 0) { Stop-With "the inputs do not match; send this output" }
     Say "golden hashes and core tests"
     $t = @("tests\test_golden.py", "tests\test_env.py", "tests\test_data.py", "tests\test_ac_solver.py", "tests\test_projection.py",
-           "tests\test_runner.py", "tests\test_equal_start.py", "tests\test_osc_runner.py", "tests\test_probe.py")
+           "tests\test_runner.py", "tests\test_equal_start.py", "tests\test_osc_runner.py", "tests\test_probe.py",
+           "tests\test_golden_tolerance.py")
     if ((Invoke-Uv -UvArgs (@("run", "--frozen", "pytest", "-q", "-p", "no:cacheprovider", "-m", "not slow") + $t)) -ne 0) {
         Stop-With "a test failed; start no run and send this output"
     }
