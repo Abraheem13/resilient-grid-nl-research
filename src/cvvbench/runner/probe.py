@@ -14,6 +14,8 @@ import pathlib
 
 import numpy as np
 
+from . import checkpoint
+
 PROBE_VERSION = "cvvbench-probe-v1"
 PROBE_NAME = "probe.npz"
 ROLES = ("start", "visit_end", "pre_next", "end")
@@ -90,7 +92,7 @@ class ProbeRecorder:
         self.out_dir.mkdir(parents=True, exist_ok=True)
         tmp = self.out_dir / ".probe.tmp.npz"
         np.savez_compressed(tmp, **arr)
-        os.replace(tmp, self.out_dir / PROBE_NAME)
+        checkpoint.replace(tmp, self.out_dir / PROBE_NAME)
 
     # ---------------------------------------------------------------------------------------------- checkpoint
     def state_dict(self) -> dict:

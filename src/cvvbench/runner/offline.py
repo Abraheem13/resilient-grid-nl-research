@@ -26,7 +26,7 @@ import pathlib
 import numpy as np
 
 from ..data import seeds
-from . import manifest
+from . import checkpoint, manifest
 
 OFFLINE_ARMS = ("B4", "B9", "B10", "N0", "N1", "N2", "N3")      # A1 §A6.1 "Offline AC library: yes" with O = N_b offline phase
 RECORDING_VERSION = "cvvbench-rec-v1"
@@ -71,7 +71,7 @@ def _write(path: pathlib.Path, arrays: dict, meta: dict) -> dict:
     npz = path.with_suffix(".npz")
     tmp = npz.with_suffix(".tmp.npz")
     np.savez(tmp, **{k: np.asarray(v) for k, v in arrays.items()})
-    tmp.replace(npz)
+    checkpoint.replace(tmp, npz)
     meta = dict(meta, sha256=_sha_file(npz), file=npz.name)
     from .checkpoint import write_json_atomic
     write_json_atomic(path.with_suffix(".json"), meta)

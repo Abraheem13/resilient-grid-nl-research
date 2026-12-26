@@ -158,6 +158,18 @@ def pid_alive(pid: int) -> bool:
     return True
 
 
+def keep_awake() -> bool:
+    """Windows: ask the system not to sleep while this process runs (SetThreadExecutionState, ES_CONTINUOUS |
+    ES_SYSTEM_REQUIRED). A request of this process only, released when it ends: no power setting is changed; the
+    display may still turn off and the screen may lock. Elsewhere a no-op. Returns True if the request was accepted."""
+    if not IS_WINDOWS:
+        return False
+    import ctypes
+    k = ctypes.windll.kernel32
+    k.SetThreadExecutionState.restype = ctypes.c_uint
+    return bool(k.SetThreadExecutionState(ctypes.c_uint(0x80000000 | 0x00000001)))
+
+
 def env_record() -> dict:
     """Machine/software record written into every run directory as env.json (A8 §4)."""
     import platform

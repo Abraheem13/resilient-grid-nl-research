@@ -90,6 +90,27 @@ function Find-Input([string]$Name, [string]$Sha) {
     return $null
 }
 
+function Check-LineEnds {
+    # The code-tree and prereg hashes cover the bytes: a CRLF copy (an editor, or git with autocrlf) would make every
+    # run refused after the freeze. The GitHub zip keeps the repository's LF line ends.
+    $bad = @()
+    foreach ($d in @("src", "configs", "scripts", "prereg", "tests")) {
+        $p = Join-Path $Root $d
+        if (-not (Test-Path $p)) { continue }
+        foreach ($f in @(Get-ChildItem -LiteralPath $p -Recurse -File -Include *.py, *.yaml, *.yml, *.json, *.md, *.txt, *.toml, *.sh, *.ps1)) {
+            $b = [IO.File]::ReadAllBytes($f.FullName)
+            if ([Array]::IndexOf($b, [byte]13) -ge 0) { $bad += $f.FullName.Substring($Root.Length + 1) }
+        }
+    }
+    foreach ($f in @("pyproject.toml", "uv.lock")) {
+        $q = Join-Path $Root $f
+        if ((Test-Path $q) -and [Array]::IndexOf([IO.File]::ReadAllBytes($q), [byte]13) -ge 0) { $bad += $f }
+    }
+    if ($bad.Count -gt 0) {
+        Stop-With ("files with Windows line ends (CR): " + (($bad | Select-Object -First 5) -join ", ") + "; take a fresh copy of the zip (docs\WINDOWS_SETUP.md section 1)")
+    }
+}
+
 function Install-Uv {
     $have = ""
     if (Test-Path $Uv) { $have = ((& $Uv --version) -split " ")[1] }
@@ -116,6 +137,8 @@ function Cmd-Setup {
     if ($env:OS -ne "Windows_NT") { Stop-With "this is the native Windows script; on Linux / WSL2 use scripts/workstation.sh" }
     if ($Root -match "OneDrive") { Stop-With "the repository lies under OneDrive ($Root); unpack it to $env:USERPROFILE\resilient-grid-nl-research" }
     if ($Root.Length -gt 80) { Stop-With "the repository path is long ($($Root.Length) characters); unpack it to $env:USERPROFILE\resilient-grid-nl-research" }
+    if ($HomeDir.Length -gt 100) { Stop-With "$HomeDir is long ($($HomeDir.Length) characters); run folders need paths under 260 characters. Set `$env:CVV_HOME to a shorter folder" }
+    Check-LineEnds
     Install-Uv
     Say "Python 3.13 and the pinned packages (in $HomeDir and .venv; no registry entry, no PATH change)"
     if ((Invoke-Uv -UvArgs @("python", "install", "3.13", "--no-registry", "--no-bin")) -ne 0) { Stop-With "uv python install failed" }
@@ -145,6 +168,7 @@ function Cmd-Setup {
 
 function Cmd-Check {
     Need-Setup
+    Check-LineEnds
     Say "frozen inputs"
     if ((Py @("scripts\build_inputs.py", "--out", (Join-Path $HomeDir "check"))) -ne 0) { Stop-With "the inputs do not match; send this output" }
     Say "golden hashes and core tests"
@@ -223,6 +247,12 @@ function Cmd-Run {
     }
     $running = Launcher-Pid
     if ($running) { Stop-With "already running (pid $running); see: ... workstation.ps1 status" }
+    # Ruling 2026-12-26 (c): the golden episodes with vm_flag and v_int against the Linux post-freeze reference, on
+    # this PC, before production runs start (about 1 min). A failure stops here.
+    Say "post-freeze golden check (vm_flag, v_int, cost, metrics against Linux)"
+    if ((Py @("scripts\make_golden.py", "--post-freeze-check", "--out", (Join-Path $HomeDir "postfreeze_check.json"))) -ne 0) {
+        Stop-With "the post-freeze golden check failed; start no run and send $(Join-Path $HomeDir 'postfreeze_check.json')"
+    }
     New-Item -ItemType Directory -Force -Path $Results | Out-Null
     $stamp = Get-Date -Format "yyyyMMdd-HHmm"
     $out = Join-Path $HomeDir "run-$stamp.log"; $err = Join-Path $HomeDir "run-$stamp.err.log"
