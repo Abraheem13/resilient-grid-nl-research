@@ -11,7 +11,9 @@ Steps, per feeder (TP-1 = case33bw, TP-2 = mvrural_x2), per tuned arm (matrix.TU
      windows, i: one window per day = the day's ticks outside every switch / event interval [t, max(end, t + W))),
      equal family weight, plus w_v * VM_k / 30; mean over the 3 draws. A KR-5 event (CERT_BREACH),
      ESTIMATOR_FAIL, or (after its one retry) SOLVER_FAIL / CRASH in any draw gives +inf; the trial counts and is
-     not replaced; >= 10 % such trials flag "tuning failures: k". A failed reference (B_nc, U1) stops the feeder's
+     not replaced; >= 10 % such trials flag "tuning failures: k". n_osc > 0 in any draw (FR D-028 §9.10 item 1,
+     every arm, B1 and B0 included) also gives +inf; such trials are counted apart (n_infeasible_osc, per trial
+     n_osc) and are not in the failure flag. A failed reference (B_nc, U1) stops the feeder's
      tuning (TuningStopped). Family (i) uses metrics.background_mask, the MV-mix background mask (D-028 §5.5).
   1b. arms with an admissibility screen (B1: droop stability screen, every dead-band pattern) skip rejected
      candidates and take the next Sobol point until T admissible trials, at most 4 T drawn (FR D-028 §4.3); the
@@ -39,6 +41,7 @@ W_V = 1.0                     # % J_nc per violation-minute, tuning only (A6 §1
 INFEASIBLE = ("CERT_BREACH", "ESTIMATOR_FAIL")   # KR-5 event or estimator failure -> J_tune = +inf
 RUN_FAILURES = ("SOLVER_FAIL",)                  # + "CRASH:<type>": after the one retry, infeasible (D-028 §5.4)
 FAILURE_FLAG_FRAC = 0.10                         # >= 10 % failed trials -> "tuning failures: k" (D-028 §5.4)
+OSC_INFEASIBLE = "SUSTAINED_OSC"                 # FR D-028 §9.10 item 1: n_osc > 0 in any draw -> +inf, every arm
 
 
 class TuningStopped(RuntimeError):
@@ -309,7 +312,10 @@ def _score(sel: dict, per: list) -> dict:
 
 
 def _score_trial(results_root, offline_dir, tab, by, refs, feeder, a, key, n_days):
-    terms, bad = [], None
+    """(J_tune, infeasible code or None, per-draw terms, n_osc summed over the draws read). A run failure
+    (_trial_failure) or n_osc > 0 (OSC_INFEASIBLE; FR D-028 §9.10 item 1, B1 included) in a draw gives +inf; the
+    remaining draws are not read. A manifest without n_osc (older code, synthetic tests) reads as no event."""
+    terms, bad, n_osc = [], None, 0
     for d in schedules.TP_DRAWS:
         spec = matrix.to_runspec(by[(d, a, key)], tab, offline_dir)
         st, man, tr = loader.read_run(results_root, spec)
@@ -319,16 +325,19 @@ def _score_trial(results_root, offline_dir, tab, by, refs, feeder, a, key, n_day
             raise loader.IncompleteRunsError(f"{a} {key or 'run'} draw {d}: {e}") from None
         if bad:
             break                                               # infeasible, counted, not replaced (D-028 §5.4)
+        if (man or {}).get("n_osc"):
+            n_osc += int(man["n_osc"]); bad = OSC_INFEASIBLE
+            break
         sched, rr = refs[d]
         terms.append(draw_terms(sched.entries, _cost(tr, man, feeder), rr["U1"], rr["B_nc"], tr["vm_flag"]))
-    return (math.inf if bad else j_tune(terms, n_days)), bad, terms
+    return (math.inf if bad else j_tune(terms, n_days)), bad, terms, n_osc
 
 
-def evaluate(feeder: str, results_root, offline_dir, *, n_days: int = 30, extra_arms=()) -> dict:
+def evaluate(feeder: str, results_root, offline_dir, *, n_days: int = 30, extra_arms=(), read_only: bool = False) -> dict:
     """Read the tuning run folders; every trial's J_tune, the winners, the B7/B8 reuse, and `scores` (per arm:
     status, J_tune and the winner's m_i, m_ii, m_iii, VM averaged over the 3 draws) for every tuned arm and every
     untuned arm of a comparator set (B0). Format: docs/RUN_TABLES.md, "Tuning record"."""
-    plan = tuning_plan(feeder, cache_dir=results_root, extra_arms=extra_arms)
+    plan = tuning_plan(feeder, cache_dir=results_root, extra_arms=extra_arms, read_only=read_only)
     tab = plan["hp_table"]
     by = {}
     for r in _rows(feeder, extra_arms):
@@ -348,11 +357,12 @@ def evaluate(feeder: str, results_root, offline_dir, *, n_days: int = 30, extra_
     for a in tuned_arms(feeder, extra_arms):
         js, per = [], []
         for i in range(len(tab[feeder][a])):                         # admissible trials (screen, D-028 §4.3)
-            J, bad, terms = _score_trial(results_root, offline_dir, tab, by, refs, feeder, a, f"trial{i}", n_days)
-            js.append(J); per.append(dict(trial=i, J_tune=J, infeasible=bad, draws=terms))
+            J, bad, terms, n_osc = _score_trial(results_root, offline_dir, tab, by, refs, feeder, a, f"trial{i}", n_days)
+            js.append(J); per.append(dict(trial=i, J_tune=J, infeasible=bad, draws=terms, n_osc=n_osc))
         sel = select(js)
-        k_fail = sum(t["infeasible"] is not None for t in per)
-        sel.update(n_infeasible=k_fail, infeasible_codes=sorted({t["infeasible"] for t in per if t["infeasible"]}),
+        k_fail = sum(t["infeasible"] not in (None, OSC_INFEASIBLE) for t in per)     # run failures (D-028 §5.4)
+        sel.update(n_infeasible=k_fail, n_infeasible_osc=sum(t["infeasible"] == OSC_INFEASIBLE for t in per),
+                   infeasible_codes=sorted({t["infeasible"] for t in per if t["infeasible"] not in (None, OSC_INFEASIBLE)}),
                    flag=f"tuning failures: {k_fail}" if per and k_fail >= FAILURE_FLAG_FRAC * len(per) else None)
         sel["hp"] = tab[feeder][a][f"trial{sel['winner']}"] if sel["winner"] is not None else None
         arms[a] = dict(selection=sel, trials=per, screen=plan["screen"][a], tuned=True)
@@ -360,9 +370,11 @@ def evaluate(feeder: str, results_root, offline_dir, *, n_days: int = 30, extra_
             arms[a]["selection_1547"] = select_1547(per, tab[feeder][a])
             arms[a]["winner_inside_1547"] = None if sel["hp"] is None else in_1547(sel["hp"])
     for a in matrix.untuned_scored(feeder):                              # B0: one run per draw, no trials
-        J, bad, terms = _score_trial(results_root, offline_dir, tab, by, refs, feeder, a, "", n_days)
-        per = [dict(trial=0, J_tune=J, infeasible=bad, draws=terms)]
-        sel = select([J]); sel.update(n_infeasible=int(bad is not None), infeasible_codes=[bad] if bad else [],
+        J, bad, terms, n_osc = _score_trial(results_root, offline_dir, tab, by, refs, feeder, a, "", n_days)
+        per = [dict(trial=0, J_tune=J, infeasible=bad, draws=terms, n_osc=n_osc)]
+        osc_ = bad == OSC_INFEASIBLE
+        sel = select([J]); sel.update(n_infeasible=int(bad is not None and not osc_), n_infeasible_osc=int(osc_),
+                                      infeasible_codes=[bad] if bad and not osc_ else [],
                                       flag=None, hp={} if sel["winner"] is not None else None, not_converged=False)
         arms[a] = dict(selection=sel, trials=per, screen=None, tuned=False)
     for a, v in arms.items():
@@ -402,7 +414,7 @@ def _norm(x):
     return json.loads(json.dumps(x, sort_keys=True, default=str))
 
 
-def escalation_record(feeder: str, results_root, offline_dir, core_record_path) -> dict:
+def escalation_record(feeder: str, results_root, offline_dir, core_record_path, read_only: bool = False) -> dict:
     """Plan §A6.3: the MV-mix escalation tunes F's untuned arms on TP-2 by the frozen rule. Their scores go into a
     SECOND file, so that the core record keeps its hash. The evaluation is re-run with the extra arms, and the core
     part must come out identical to the core record (else ValueError); the file holds only the extra arms, the
@@ -411,7 +423,7 @@ def escalation_record(feeder: str, results_root, offline_dir, core_record_path) 
     core_record_path = pathlib.Path(core_record_path)
     core = _norm(json.loads(core_record_path.read_text()))
     extra = mv_escalation_arms()
-    full = _norm(evaluate(feeder, results_root, offline_dir, extra_arms=extra))
+    full = _norm(evaluate(feeder, results_root, offline_dir, extra_arms=extra, read_only=read_only))
     changed = sorted(a for a in core["arms"] if full["arms"].get(a) != core["arms"][a])
     if changed:
         raise ValueError(f"escalation tuning changed the core record's arms {changed}: the core record is not reproduced")
@@ -442,16 +454,29 @@ def merge_escalation_record(core: dict, esc: dict, core_sha256: str) -> dict:
     return out
 
 
+def _enc(x):
+    if isinstance(x, float) and not math.isfinite(x):
+        return "inf" if x > 0 else ("-inf" if x < 0 else "nan")
+    if isinstance(x, dict):
+        return {k: _enc(v) for k, v in x.items()}
+    if isinstance(x, (list, tuple)):
+        return [_enc(v) for v in x]
+    return x
+
+
 def write_record(record: dict, path) -> None:
-    def enc(x):
-        if isinstance(x, float) and not math.isfinite(x):
-            return "inf" if x > 0 else ("-inf" if x < 0 else "nan")
-        if isinstance(x, dict):
-            return {k: enc(v) for k, v in x.items()}
-        if isinstance(x, (list, tuple)):
-            return [enc(v) for v in x]
-        return x
-    checkpoint.write_json_atomic(pathlib.Path(path), enc(record))
+    checkpoint.write_json_atomic(pathlib.Path(path), _enc(record))
+
+
+def record_sha(record: dict) -> str:
+    """sha256 of the bytes write_record writes for this record (checkpoint.write_json_atomic's serialisation)."""
+    import hashlib
+    return hashlib.sha256(json.dumps(_enc(record), indent=1, sort_keys=True, default=str).encode()).hexdigest()
+
+
+def same_record(on_disk: dict, record: dict) -> bool:
+    """A10 R-2: a record read back from disk equals a freshly derived one (after the file encoding)."""
+    return _norm(on_disk) == _norm(_enc(record))
 
 
 # ------------------------------------------------------------------------- S-T top-j table (FR D-028 §9.8)
@@ -519,7 +544,8 @@ def j_one(t: dict, n_days: int, w_v: float = W_V) -> float:
 
 def st_scores(records: dict, runs_root, offline_dir, tuning_root) -> dict:
     """S-T, descriptive (FR §9.8, D-022 item 4), in A5's input format (`analysis.secondary_t`):
-    {feeder: {arm: {"tune": {trial: J_tune}, "st": {"top<k>": J on the 90-day S-T episode of draw 1003}}}}.
+    {feeder: {arm: {"tune": {trial: J_tune}, "st": {"top<k>": J on the 90-day S-T episode of draw 1003},
+    "st_n_osc": {"top<k>": n_osc of that run}}}} (FR §9.13 item 2: n_osc > 0 ranks last; None for a failed run).
     J on S-T: j_one with the S-T references B_nc and U1 of the same draw; a final failure reads +inf. Raises
     loader.IncompleteRunsError if a reference or a top-k run is missing, stale or not yet retried."""
     rows, st, _ = evaluation_rows(matrix.secondary_st(), records, tuning_root)
@@ -535,14 +561,15 @@ def st_scores(records: dict, runs_root, offline_dir, tuning_root) -> dict:
                 refs[r["arm"]] = _cost(tr, man, f); sched = loader.schedule_of(sp)
         out[f] = {}
         for a in matrix.TUNED[f]:
-            got = {}
+            got, osc = {}, {}
             for r in (x for x in rows if x["feeder"] == f and x["arm"] == a and x["cell_role"] == ST_ROLE):
                 sp = runspec(r, hp, st, offline_dir); stt, man, tr = loader.read_run(runs_root, sp)
                 try:
                     bad = _trial_failure(stt, man)
                 except loader.IncompleteRunsError as e:
                     raise loader.IncompleteRunsError(f"S-T {f} {a} {r['hp_key']}: {e}") from None
+                osc[r["hp_key"]] = None if bad else (man or {}).get("n_osc")
                 got[r["hp_key"]] = math.inf if bad else j_one(draw_terms(sched.entries, _cost(tr, man, f), refs["U1"],
                                                                          refs["B_nc"], tr["vm_flag"]), n_days=sp.days)
-            out[f][a] = dict(tune=trial_j(records[f], a), st=got)
+            out[f][a] = dict(tune=trial_j(records[f], a), st=got, st_n_osc=osc)
     return out

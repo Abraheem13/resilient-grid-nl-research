@@ -132,6 +132,7 @@ assert {"arm_status", "audit_data"} <= set(inspect.signature(A.Analysis).paramet
 import importlib.util
 spec = importlib.util.spec_from_file_location("analyse", pathlib.Path(manifest.ROOT) / "scripts" / "analyse.py")
 an = importlib.util.module_from_spec(spec); spec.loader.exec_module(an)
+an.SYNTHETIC_SESSION = True                      # synthetic results: no launch/ or tuning/ needed
 
 def other_records(infeasible=(), esc=True):
     """Scenarios B and C use the same results folder (the run ids hold the offline-state path) with other records."""
@@ -223,6 +224,16 @@ def test_A_escalations_not_run_and_audit(dry):
     assert any(k.startswith("tables/audit/") for k in m["outputs"])
     assert m["status"] == "complete", m["status"]
     assert "audit_note" not in m
+    codes = json.loads((tmp / "out_A" / "codes.json").read_text())            # A5 §19.2: D1-D3 wired, diagnostic only
+    runs = codes["diagnostics"]["runs"]
+    assert runs and all(r["status"] == "not stored" for r in runs)            # synthetic folders hold no probe file
+    assert not {r["arm"] for r in runs} & {"B1", "B_nc"}                       # no estimate: not listed
+    assert len({r["run_id"] for r in runs}) == len(runs)                       # once per run, not per metric cell
+    import csv
+    with open(tmp / "out_A" / "tables" / "diagnostics.csv") as fh:
+        rows = list(csv.DictReader(fh))
+    assert rows and all(r["status"] == "not stored" and r["value"] == "" for r in rows)
+    assert "tables/diagnostics.csv" in m["outputs"]
     hashed = [tmp / d for d in ("src", "configs", "scripts", "prereg")] + [tmp / "pyproject.toml", tmp / "uv.lock"]
     allowed = hashed + [tmp / "results", tmp / "out_A"]
     py = [pathlib.Path(sys.prefix).resolve(), pathlib.Path(sys.base_prefix).resolve()]

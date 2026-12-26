@@ -27,11 +27,27 @@ GROUP_KEYS = ("feeder", "cell", "draw", "seed", "days", "a_d", "cell_role")
 RUN_COLS = ("run_id", "feeder", "cell", "metric_cell", "endpoint", "analysis_family", "cell_role", "draw", "seed", "arm",
             "variant", "label_latency", "a_d", "projection", "days", "status", "attempts", "n_ticks", "primary",
             "ratio_of_sums", "n_windows", "n_masked", "J_rev", "T_eps_censored_fraction", "VM_W", "VI_W", "VM_run",
-            "VI_run", "J_ss_run", "J_mix", "J_mix_ratio_of_sums", "n_mix_visits", "n_box", "energised_min",
+            "VI_run", "J_ss_run", "J_mix", "J_mix_ratio_of_sums", "n_mix_visits", "n_box", "n_br", "n_osc", "n_osc_ticks",
+            "energised_min",
             "energised_max", "traj_sha256", "code_tree_sha256", "gamma0_sha256", "offline_state_sha256",
             "ref_orc_run_id", "ref_nc_run_id")
 WIN_COLS = ("run_id", "metric_cell", "w", "kind", "family", "label", "cfg", "first", "t", "stop", "visit_end", "x", "VM",
             "VI", "T_eps", "T_eps_censored", "J_ss")
+
+
+OSC_COLS = ("n_br", "n_osc", "n_osc_ticks")   # P6 split (FR D-028 §9.10 item 1), from the manifest (run_one)
+
+
+def osc_excerpts(root, spec, n_osc=None) -> list:
+    """The run's n_osc event excerpts (A8_wave2_report.md §21.1; A5 analysis.audit_osc_event input)."""
+    from . import osc_record
+    return osc_record.read_excerpts(pool.run_dir(root, spec), n_osc)
+
+
+def read_probe(root, spec) -> dict | None:
+    """The run's D1-D3 probe file (A8_wave2_report.md §22.1), or None: 'not stored', never 0."""
+    from . import probe
+    return probe.read_probe(pool.run_dir(root, spec))
 
 
 class IncompleteRunsError(RuntimeError):
@@ -172,7 +188,8 @@ def load_tables(root, rows: list, specs: list, *, frozen_code: str | None = None
                         traj_sha256=(man or {}).get("traj_sha256"), code_tree_sha256=(man or {}).get("code_tree_sha256"),
                         gamma0_sha256=(man or {}).get("gamma0_sha256"),
                         offline_state_sha256=(man or {}).get("offline_state_sha256"),
-                        ref_orc_run_id=g.get("U1"), ref_nc_run_id=g.get("B_nc"))
+                        ref_orc_run_id=g.get("U1"), ref_nc_run_id=g.get("B_nc"),
+                        **{k: (man or {}).get(k) for k in OSC_COLS})    # FR §9.10: on failed runs too (n_br)
             if state[rid]["status"] != "OK" or not ok_refs:
                 for mc in METRIC_CELLS[r["cell"]]:
                     runs.append(dict(base, metric_cell=mc, endpoint=M.ENDPOINTS[mc][0]))

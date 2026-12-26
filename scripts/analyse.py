@@ -118,6 +118,48 @@ def lock(out: pathlib.Path) -> dict:
     return check_freeze()
 
 
+def check_record_shas(results: pathlib.Path, shas: dict, refuse=None) -> str:
+    """A10 R-2: {file name: sha256} of the tuning records present against launch/decisions.json "records" (written by
+    scripts/launch.py when it writes a record). A difference, or a record without a recorded hash while the launcher
+    log exists, is refused. Returns 'launcher hash' or 'no launcher log' (then only the re-derivation verifies)."""
+    refuse = refuse or AnalysisRefused
+    p = results / DECISIONS
+    if not p.exists():
+        return "no launcher log"
+    rec = json.loads(p.read_text()).get("records") or {}
+    for name, sha in sorted(shas.items()):
+        if name not in rec:
+            raise refuse(f"tuning record {name}: no sha256 in {DECISIONS} (not written by the launcher); delete it so "
+                         "that the launcher's tuning_record stage derives it again from the tuning folders")
+        if rec[name] != sha:
+            raise refuse(f"tuning record {name}: sha256 {sha} differs from {rec[name]} recorded by the launcher "
+                         f"({DECISIONS}); the record was changed after it was written")
+    return "launcher hash"
+
+
+def rederive_records(results: pathlib.Path, recs: dict, esc_path: pathlib.Path | None) -> dict:
+    """A10 R-2: each record re-derived from the tuning folders by the frozen rule (tuning.evaluate, and
+    tuning.escalation_record for the escalation file) must equal the file. Feeders without a tuning folder: 'no
+    tuning folder' (not re-derived). Returns {name: 'equal' | 'no tuning folder'}; a difference is refused."""
+    from cvvbench.runner import tuning
+    out, off = {}, str(results / "offline")
+    for f in FEEDERS:
+        if not (results / "tuning" / f).exists():
+            out[f"{f}.json"] = "no tuning folder"; continue
+        if not tuning.same_record(recs[f], tuning.evaluate(f, results / "tuning", off, read_only=True)):
+            raise AnalysisRefused(f"tuning record {f}.json differs from tuning.evaluate on {results / 'tuning'}")
+        out[f"{f}.json"] = "equal"
+    if esc_path is not None and esc_path.exists():
+        if not (results / "tuning" / "mvrural_x2").exists():
+            out[esc_path.name] = "no tuning folder"
+        elif not tuning.same_record(json.loads(esc_path.read_text()), tuning.escalation_record(
+                "mvrural_x2", results / "tuning", off, results / "tuning_record" / "mvrural_x2.json", read_only=True)):
+            raise AnalysisRefused(f"{esc_path.name} differs from tuning.escalation_record on the tuning folders")
+        else:
+            out[esc_path.name] = "equal"
+    return out
+
+
 def tuning_records(results: pathlib.Path) -> tuple[dict, dict]:
     from cvvbench.runner import tuning
     recs, sha = {}, {}
@@ -131,6 +173,11 @@ def tuning_records(results: pathlib.Path) -> tuple[dict, dict]:
         if rec.get("feeder", f) != f:
             raise AnalysisRefused(f"{p.name}: record of feeder {rec.get('feeder')}")
         recs[f], sha[f] = rec, _sha(p)
+    esc = results / "tuning_record" / "mvrural_x2_escalation.json"
+    names = {f"{f}.json": s for f, s in sha.items()}
+    if esc.exists():
+        names[esc.name] = _sha(esc)
+    check_record_shas(results, names)                       # A10 R-2 (re-derivation: rederive_records, in run)
     return recs, sha
 
 
@@ -138,6 +185,8 @@ ST_ROLES = ("secondary_T_ref", "secondary_T")          # S-T (TP cells, 90 days)
 ANALYSED_ROLES = ("core", "b1_1547", "escalation")   # the rows A.Data sees (O-19a); audit rows go to audit_data
 DESCRIPTIVE_ROLES = ("safety_pair", "secondary_2", "secondary_3")   # A5 descriptive= (FR §9.8 item 2)
 DECISIONS = pathlib.Path("launch") / "decisions.json"   # written by scripts/launch.py; compared here
+SYNTHETIC_SESSION = False   # True only in the dry-run tests (set on the loaded module in a temporary frozen copy). In
+#                             production it cannot be changed without changing the frozen code tree (check_code).
 
 
 def analysed(back: dict):
@@ -167,6 +216,26 @@ def audit_decision(res: dict, esc: dict) -> dict:
     return dict(audited=audited, cells=cells, comparators={c: res["comparator"][c] for c in cells})
 
 
+NO_ESTIMATE = ("B1", "B_nc")      # no estimate: no probe file, no D1-D3 (A5 §19.2)
+
+
+class Probes:
+    """Re-iterable, lazy list of A5's probe entries {"run": run row, "probe": loader.read_probe(...) or None}: each
+    pass reads the files again, so the probes of all runs are never held in memory at once."""
+
+    def __init__(self, root, pairs):
+        self.root, self.pairs = root, pairs
+
+    def __len__(self):
+        return len(self.pairs)
+
+    def __iter__(self):
+        from cvvbench.runner import loader
+        cols = ("feeder", "cell", "arm", "variant", "draw", "seed", "run_id", "cell_role")
+        for r, spec in self.pairs:
+            yield dict(run={k: r.get(k) for k in cols}, probe=loader.read_probe(self.root, spec))
+
+
 class Session:
     """Steps 2-4 on one results folder, shared by run() and scripts/launch.py (the launcher's decisions are made by
     the same code on the same rows; it writes the tables to a scratch folder and prints only the decision)."""
@@ -188,6 +257,8 @@ class Session:
         self.arm_status = self.info["arm_status"]
         self.esc_sha = None
         self.descriptive = None                                         # A5 §16.5: set by run() before the codes
+        self.probes = None                                              # A5 §19.2 D1-D3: set by run() (Probes)
+        self._spec_of = {}                                              # run_id -> RunSpec of every loaded row
 
     def hp_table(self) -> dict:
         from cvvbench.runner import tuning
@@ -197,6 +268,8 @@ class Session:
         from cvvbench.runner import loader, matrix
         hp_table = self.hp_table()
         specs = [matrix.to_runspec(r, hp_table, self.offline_dir) for r in rows_]
+        from cvvbench.runner import manifest as MF
+        self._spec_of.update({MF.run_id(s_.canonical()): s_ for s_ in specs})
         T_ = loader.load_tables(self.results / "runs", rows_, specs, require_complete=False)
         loader.write_tables(T_, self.out / sub)
         comp = T_["completeness"]
@@ -214,7 +287,16 @@ class Session:
                           audits=self.audits if self.audits.exists() else None,
                           b1_1547_status=self.info["b1_1547"], arm_status=self.arm_status,
                           audit_data=self.audit_data,                   # both always passed: nothing skipped
-                          descriptive=self.descriptive)
+                          descriptive=self.descriptive, probes=self.probes)
+
+    def probe_inputs(self, *backs) -> "Probes":
+        """A5 §19.2: one entry per run (not per metric cell) of an arm with an estimate, from the run tables given."""
+        seen, rows = set(), []
+        for b in backs:
+            for r in b["runs"]:
+                if r["run_id"] not in seen and r["arm"] not in NO_ESTIMATE:
+                    seen.add(r["run_id"]); rows.append(r)
+        return Probes(self.results / "runs", [(r, self._spec_of[r["run_id"]]) for r in rows])
 
     def descriptive_input(self, T: dict, back: dict) -> tuple[dict | None, str | None]:
         """A5 §16.2 / §16.5: the run-table rows of DESCRIPTIVE_ROLES, D4 per role (core and safety pair, 33-ii),
@@ -242,9 +324,28 @@ class Session:
                 kr5.append(dict(role=role, cell_role=role, feeder=sp.get("feeder"), cell=sp.get("cell"), arm=sp.get("arm"),
                                 draw=sp.get("draw"), seed=sp.get("seed"), status=man.get("status"),
                                 run_id=man.get("run_id"), projection=sp.get("projection"), n_osc=man.get("n_osc"),
-                                n_br=man.get("n_br")))
+                                n_osc_ticks=man.get("n_osc_ticks"), n_br=man.get("n_br")))
+        trials = [dict(feeder=f, arm=a, hp_key=f"trial{t['trial']}", n_osc=t.get("n_osc"))   # FR §9.10 item 1
+                  for f in FEEDERS for a, v in (self.recs[f].get("arms") or {}).items()   # B0 too: 1 trial
+                  for t in v.get("trials") or []]
         return dict(runs=keep, windows=[w for w in back["windows"] if w["run_id"] in ids],
-                    days=[d for d in back["days"] if d["run_id"] in ids], d4=d4, st=st, kr5_other=kr5), None
+                    days=[d for d in back["days"] if d["run_id"] in ids], d4=d4, st=st, kr5_other=kr5,
+                    osc_excerpts=self.osc_excerpts(), tuning_trials=trials), None
+
+    def osc_excerpts(self) -> dict:
+        """{run_id: [excerpt or None per n_osc event]} of every evaluation run folder with an excerpt
+        (A8_wave2_report.md §21.1; A5 audit_osc_event) of an arm with an estimate (B1 and B_nc have no X~ and are
+        not audited). Runs without one are absent (A5: 'not audited')."""
+        from cvvbench.runner import osc_record
+        out, root = {}, self.results / "runs"
+        for d in sorted({p.parent for p in root.rglob("osc_event_*.npz")}) if root.exists() else []:
+            mp = d / "manifest.json"
+            if not mp.exists():
+                continue
+            man = json.loads(mp.read_text())
+            if man.get("n_osc") and (man.get("spec") or {}).get("arm") not in ("B1", "B_nc"):   # no estimate: not audited
+                out[man["run_id"]] = osc_record.read_excerpts(d, man["n_osc"])
+        return out
 
     def merge_mv_escalation(self) -> str | None:
         """§A6.3: F's untuned arms tuned on TP-2 first; None, or the reason the record cannot be used."""
@@ -280,6 +381,17 @@ def check_launcher(results: pathlib.Path, esc: dict | None = None, aud: dict | N
     return None
 
 
+def check_folders(results: pathlib.Path) -> None:
+    """A10 R-2 residue: after a real freeze the record must be verifiable both ways, so launch/decisions.json (the
+    launcher's hashes) and tuning/ (the re-derivation) must exist. Synthetic dry runs (SYNTHETIC_SESSION) are exempt."""
+    if SYNTHETIC_SESSION:
+        return
+    for need in (results / DECISIONS, results / "tuning"):
+        if not need.exists():
+            raise AnalysisRefused(f"{need} is missing: the tuning record cannot be verified (A10 R-2); analyse the "
+                                  "launcher's results folder")
+
+
 def run(results, out) -> dict:
     results, out = pathlib.Path(results).resolve(), pathlib.Path(out).resolve()
     from cvvbench import _env
@@ -304,8 +416,14 @@ def run(results, out) -> dict:
         return man
 
     try:
+        check_folders(results)                                          # A10 R-2 residue (after the lock)
         S = Session(results, out)                                       # 2
         man["inputs"]["tuning_record"] = S.rsha
+        esc_p = results / "tuning_record" / "mvrural_x2_escalation.json"
+        man["inputs"]["tuning_record_check"] = dict(                     # A10 R-2
+            hash=check_record_shas(results, {**{f"{f}.json": s for f, s in S.rsha.items()},
+                                             **({esc_p.name: _sha(esc_p)} if esc_p.exists() else {})}),
+            rederived=rederive_records(results, S.recs, esc_p))
         rows, info, rm = S.rows, S.info, S.rm
         planned = [r for r in rm["runs"] if r.get("cell_role") == "core"]
         man["checkpoint"] = info["checkpoint"]; man["b1_1547"] = info["b1_1547"]; man["arm_status"] = info["arm_status"]
@@ -343,6 +461,7 @@ def run(results, out) -> dict:
         if why:
             return finish("incomplete: " + why)
         S.descriptive = desc
+        S.probes = S.probe_inputs(back)                                 # D1-D3, diagnostic only (A5 §19.2)
         an = S.analysis(back)
         res = an.run()
         aud = audit_decision(res, esc)
@@ -355,6 +474,7 @@ def run(results, out) -> dict:
             if why:
                 return finish(f"incomplete: audit of {aud['cells']}: " + why)
             S.audit_data = A.Data(aback["runs"], aback["windows"], aback["days"])
+            S.probes = S.probe_inputs(back, aback)
             an = S.analysis(back)                                       # part (c) computed from tables/audit/ (A5)
             res = an.run()
         man["inputs"]["analysis"] = an.inputs                           # G2 path + sha256, entropy, B, audits
@@ -365,6 +485,9 @@ def run(results, out) -> dict:
         dropped = [r for r in planned if (r["feeder"], r["cell"], r["arm"], r.get("variant") or "") not in ran]
         codes = {k: res[k] for k in res if k != "abstract"}
         _json(codes, out / "codes.json")
+        if isinstance(res.get("diagnostics"), dict):                    # A5 §19.2: D1-D3 CSV (diagnostic only)
+            (out / "tables").mkdir(parents=True, exist_ok=True)
+            A.write_diagnostics_csv(res["diagnostics"], out / "tables" / "diagnostics.csv")
         _json(res["abstract"], out / "abstract.json")
         if isinstance(res["abstract"], dict) and isinstance(res["abstract"].get("text"), str):
             (out / "abstract.txt").write_text(res["abstract"]["text"] + "\n")

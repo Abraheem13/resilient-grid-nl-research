@@ -31,6 +31,7 @@ from cvvbench.data import seeds as SD
 sp_ = importlib.util.spec_from_file_location("launch", pathlib.Path(manifest.ROOT) / "scripts" / "launch.py")
 LA = importlib.util.module_from_spec(sp_); sp_.loader.exec_module(LA)
 an = LA.AN
+an.SYNTHETIC_SESSION = True
 assert pathlib.Path(LA.ROOT) == TMP
 
 # ---- simulator parts replaced (synthetic files with the real formats)
@@ -200,11 +201,12 @@ from cvvbench.runner import offline, pool, loader
 sp_ = importlib.util.spec_from_file_location("launch", pathlib.Path(manifest.ROOT) / "scripts" / "launch.py")
 LA = importlib.util.module_from_spec(sp_); sp_.loader.exec_module(LA)
 an = LA.AN
+an.SYNTHETIC_SESSION = True
 d_ = RES / "tuning_record"; d_.mkdir(parents=True, exist_ok=True); recs = {}
 for f in ("case33bw", "mvrural_x2"):                    # B1's winner outside the 1547 ranges: B1-1547 rows exist
     r = core_record(f); r["arms"]["B1"]["winner_inside_1547"] = False
     r["arms"]["B1"]["selection_1547"] = dict(status="OK", hp={"x": 1.0})
-    r["frozen_hp"] = tuning.frozen_hp(r); tuning.write_record(r, d_ / f"{f}.json"); recs[f] = r
+    r["frozen_hp"] = tuning.frozen_hp(r); LA.write_record(LA.Paths(RES), r, d_ / f"{f}.json"); recs[f] = r
 core, info = matrix.core_rows(rm, recs)
 hp = {f: tuning.frozen_hp(recs[f]) for f in recs}
 def write(rows):
@@ -355,3 +357,60 @@ def test_st_rows_fewer_and_runspec(monkeypatch):
     assert tuning.runspec(r, {"case33bw": {}}, st, "/off").hp == {}
     with pytest.raises(matrix.MissingHyperparameters):
         tuning.runspec(r, {"case33bw": {}}, None, "/off")
+
+
+def test_edited_tuning_record_refused(tmp_path, monkeypatch):
+    """A10 R-2: the launcher records each record's full sha256 in launch/decisions.json when it writes it; an
+    edited record, or one without a recorded hash, is refused by the launcher and by analyse.py; analyse also
+    re-derives the record from the tuning folders (tuning.evaluate) and refuses a difference."""
+    import json as J
+    import math
+    from cvvbench.runner import tuning
+    LA = _launch(); AN = LA.AN
+    P = LA.Paths(tmp_path)
+    rec = {"version": tuning.RECORD_VERSION, "feeder": "case33bw", "arms": {"B2": {"selection": {"J_tune": math.inf,
+           "terms": {"m_i": 1.0, "m_ii": 2.0, "m_iii": 3.0, "VM": 0.0}}}}}
+    LA.write_record(P, rec, P.record("case33bw"))
+    LA.write_record(P, dict(rec, feeder="mvrural_x2"), P.record("mvrural_x2"))
+    dec = J.loads(P.decisions.read_text())["records"]
+    assert dec["case33bw.json"] == AN._sha(P.record("case33bw")) and len(dec["case33bw.json"]) == 64
+    LA.check_records(P)
+    recs, _ = AN.tuning_records(tmp_path)                                      # equal: accepted
+    edited = J.loads(P.record("case33bw").read_text())
+    edited["arms"]["B2"]["selection"]["terms"]["m_ii"] = 0.5                   # a comparator term changed by hand
+    P.record("case33bw").write_text(J.dumps(edited, indent=1, sort_keys=True))
+    with pytest.raises(LA.LaunchRefused, match="differs"):
+        LA.check_records(P)
+    with pytest.raises(AN.AnalysisRefused, match="differs"):
+        AN.tuning_records(tmp_path)
+    LA.write_record(P, rec, P.record("case33bw"))                                # restored by the launcher path
+    tuning.write_record(dict(rec, feeder="mvrural_x2", note=1), P.esc_record)    # written outside the launcher
+    with pytest.raises(LA.LaunchRefused, match="no sha256"):
+        LA.check_records(P)
+    P.esc_record.unlink()
+    (tmp_path / "tuning" / "case33bw").mkdir(parents=True)                       # re-derivation from the folders
+    monkeypatch.setattr(tuning, "evaluate", lambda f, root, off, **k: dict(rec, feeder=f))
+    assert AN.rederive_records(tmp_path, recs, None) == {"case33bw.json": "equal", "mvrural_x2.json": "no tuning folder"}
+    monkeypatch.setattr(tuning, "evaluate", lambda f, root, off, **k: dict(edited, feeder=f))
+    with pytest.raises(AN.AnalysisRefused, match="tuning.evaluate"):
+        AN.rederive_records(tmp_path, recs, None)
+
+
+def test_real_freeze_needs_launch_and_tuning_folders(tmp_path, monkeypatch):
+    """A10 R-2 residue: outside a synthetic session, a results folder without launch/ or tuning/ is refused (the
+    lock is replaced here: no freeze in the repository)."""
+    AN = _launch().AN
+    monkeypatch.setattr(AN, "lock", lambda out: {})
+    assert AN.SYNTHETIC_SESSION is False
+    res = tmp_path / "res"; res.mkdir()
+    m = AN.run(res, tmp_path / "o1")
+    assert m["status"].startswith("refused:") and "decisions.json is missing" in m["status"]
+    (res / "launch").mkdir(); (res / "launch" / "decisions.json").write_text("{}")
+    m = AN.run(res, tmp_path / "o2")
+    assert m["status"].startswith("refused:") and "tuning is missing" in m["status"]
+    (res / "tuning").mkdir()
+    m = AN.run(res, tmp_path / "o3")
+    assert "A10 R-2" not in m["status"]                                         # passes this check (then stops later)
+    AN.SYNTHETIC_SESSION = True
+    m = AN.run(tmp_path / "res2", tmp_path / "o4")
+    assert "A10 R-2" not in m["status"]

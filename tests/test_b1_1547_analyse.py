@@ -173,6 +173,7 @@ for f in recs:
 import importlib.util
 spec = importlib.util.spec_from_file_location("analyse", pathlib.Path(manifest.ROOT) / "scripts" / "analyse.py")
 an = importlib.util.module_from_spec(spec); spec.loader.exec_module(an)
+an.SYNTHETIC_SESSION = True
 sys.addaudithook(hook)
 man = an.run(RES, OUT)
 print("RESULT " + json.dumps(dict(status=man["status"], outputs=sorted(man["outputs"]), inputs=man["inputs"],

@@ -217,7 +217,31 @@ def _rm(P: Paths) -> dict:
 
 
 def _records(P: Paths) -> dict:
+    check_records(P)
     return {f: json.loads(P.record(f).read_text()) for f in FEEDERS if P.record(f).exists()}
+
+
+def _record_paths(P: Paths) -> list:
+    return [P.record(f) for f in FEEDERS] + [P.esc_record]
+
+
+def write_record(P: Paths, rec: dict, path: pathlib.Path) -> None:
+    """A10 R-2: the full sha256 of the record's bytes goes into launch/decisions.json ("records") BEFORE the file
+    is written, so a stop between the two leaves no record without its hash (the stage re-derives it)."""
+    from cvvbench.runner import tuning
+    d = _decisions(P); d.setdefault("records", {})[path.name] = tuning.record_sha(rec); d.setdefault("version", VERSION)
+    from cvvbench.runner import checkpoint
+    P.launch.mkdir(parents=True, exist_ok=True)
+    checkpoint.write_json_atomic(P.decisions, d)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tuning.write_record(rec, path)
+    if AN._sha(path) != d["records"][path.name]:
+        raise LaunchRefused(f"{path.name}: written bytes differ from the recorded sha256")
+
+
+def check_records(P: Paths) -> None:
+    """A10 R-2: every tuning record present must have the sha256 the launcher recorded when it wrote it."""
+    AN.check_record_shas(P.results, {p.name: AN._sha(p) for p in _record_paths(P) if p.exists()}, refuse=LaunchRefused)
 
 
 def _decisions(P: Paths) -> dict:
@@ -292,6 +316,7 @@ def hp_table(P: Paths) -> dict:
     recs = _records(P)
     esc = _decisions(P).get("escalation") or {}
     if "MV-mix" in esc.get("runnable", []) and P.esc_record.exists():
+        check_records(P)
         sha = AN._sha(P.record("mvrural_x2"))
         recs["mvrural_x2"] = tuning.merge_escalation_record(recs["mvrural_x2"], json.loads(P.esc_record.read_text()), sha)
     return {f: tuning.frozen_hp(recs[f]) for f in FEEDERS}
@@ -397,8 +422,8 @@ def stage_tuning_record(P: Paths, workers: int) -> None:
         if P.record(f).exists():
             continue
         P.records.mkdir(parents=True, exist_ok=True)
-        tuning.write_record(evaluate_feeder(f, P), P.record(f))
-        log(P, f"tuning_record: {f} written (sha256 {AN._sha(P.record(f))[:16]})")
+        write_record(P, evaluate_feeder(f, P), P.record(f))
+        log(P, f"tuning_record: {f} written (sha256 {AN._sha(P.record(f))}; recorded in decisions.json)")
 
 
 def stage_escalation_decision(P: Paths, workers: int) -> None:
@@ -429,8 +454,8 @@ def stage_escalation_tuning(P: Paths, workers: int) -> None:
     if P.esc_record.exists():
         log(P, "escalation_tuning: record present"); return
     run_tuning("mvrural_x2", P, workers, extra_arms=tuning.mv_escalation_arms())
-    tuning.write_record(escalation_record(P), P.esc_record)
-    log(P, f"escalation_tuning: {P.esc_record.name} written (sha256 {AN._sha(P.esc_record)[:16]})")
+    write_record(P, escalation_record(P), P.esc_record)
+    log(P, f"escalation_tuning: {P.esc_record.name} written (sha256 {AN._sha(P.esc_record)}; recorded in decisions.json)")
 
 
 def stage_audit_decision(P: Paths, workers: int) -> None:
@@ -470,6 +495,7 @@ def launch(results, workers: int) -> int:
             mb = sum(trace_mb(r["draw"], r["seed"], r.get("days") or 366) for r in rm["runs"] + rm.get("tuning_runs", []))
         log(P, "resources: " + json.dumps(check_resources(P, workers, mb)))
         for stage in STAGES:
+            check_records(P)                                        # A10 R-2: before every stage
             (DO[stage] if stage in DO else (lambda P_, w, s=stage: run_stage(P_, s, w)))(P, workers)
         log(P, "all stages complete; next: python scripts/analyse.py " + str(P.results) + " --out <new folder>")
         return 0

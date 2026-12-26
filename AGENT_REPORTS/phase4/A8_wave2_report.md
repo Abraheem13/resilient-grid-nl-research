@@ -734,6 +734,180 @@ test_b1_1547_analyse 8 passed (no file outside the tree and results opened), reg
 passed; golden hashes unchanged. Test folders deleted after each run.
 Changed: test_wave2 (the timing-draw run now writes compact files), test_e2e_tables `_write(fmt=)`.
 
+## 21. Sustained oscillation per run: n_osc, n_osc_ticks, n_br, event excerpts (prompts 2026-12-25_oscillation and _oscillation_apply, A8; FR D-028 §9.10)
+
+### 21.1 Event excerpt format v1 [FIXED here first; A5 builds the audit on it]
+**File:** `<run folder>/osc_event_<k>.npz` (k = 001 … , the event number in tick order, 1-based). At most 20 per run (events 1–20). Written atomically. Read with `loader.read_osc_excerpts(run_dir, n_osc)`, which returns a list of length n_osc, with `None` for an event without an excerpt.
+
+**Range:** ticks s − 120 … s + 120 (241 ticks), where s is the first oscillation tick of the event. The range is cut at the first and last tick of the run (`cut_before`, `cut_after` in `meta`). T is the number of ticks held. Index i = 0 … T − 1.
+
+| Key | Shape | Content |
+|---|---|---|
+| `t` | (T,) int64 | absolute run tick (day · 1440 + minute) |
+| `q_c` | (T, m) | the detector input q − d (the dither-free set-point; 0 for a disconnected DER and for B_nc) |
+| `q`, `d` | (T, m) | applied set-point and dither (or B3's excitation) |
+| `qmax` | (T, m) | Q_max at the tick |
+| `box` | (T, m) | the set-point box (1 − a_d)·Q_max (B1 and B_nc: a_d = 0, so Q_max) |
+| `at_box` | (T, m) bool | \|q_c\| ≥ box (and box > 0): the component is held at the box |
+| `config` | (T,) | plant configuration index |
+| `Xc` | (T, m, m) | the estimate X̃ the step used (after projection; the unprojected safety pair: the raw estimate). Absent for B1 and B_nc |
+| `Xh` | (T, m, m) | the arm's output before projection. Absent for B1 and B_nc |
+| `X` | (T, m, m) | true sensitivity at the tick (that configuration's `sens_q` at the solved voltage). Diagnostic only |
+| `E`, `r_hat`, `R2max` | (T,) | window statistics of `oscillation.trace_stats` on the excerpt's q_c (r_gate = 0.97). NaN where the 30-increment window is not inside the excerpt; R2max NaN where not computed |
+| `flag` | (T,) bool | oscillation tick by A6's rule (False where the window is not inside the excerpt) |
+| `meta` | JSON string | see below |
+
+**`meta`:**
+- `version`: `"cvvbench-osc-excerpt-v1"`; `run_id`, `spec` (canonical), `k` (event number).
+- `t_start` (= s), `t_first`, `t_last` (absolute ticks), `cut_before`, `cut_after`, `half` (= 120).
+- `event`: `t0` (index of s), `t1` (index of the last flagged tick of the event inside the excerpt), `ends_inside` (False: the event goes on past the excerpt), `i_rmax` (index of the largest r_hat in t0 … t1), `r_hat` and `R2max` (largest over t0 … t1), `ticks_in_excerpt`.
+- `step`: `kind` = `"ofo"` with `alpha`, `rho`, `v_ref`, `a_d` (the frozen step); or `"droop"` (B1) with the droop parameters; or `"none"` (B_nc). `alpha` and `rho` are also top-level keys in the reader's dict.
+- `detector`: W, R2_MIN, R_HAT_MIN, EPS; `consistent`: `flag[t0]` holds (always expected; False marks a defect, never silently dropped).
+
+**What the reader gives A5:** a dict with all arrays above, `alpha`, `rho`, `event` (as in `meta`), and `meta`. This matches `analysis.audit_osc_event` (keys `q_c`, `Xc`, `X`, `alpha`, `rho`, `event.t0`, `event.t1`, `R2max`, `r_hat`). Xc and X are given at **every** tick of the excerpt, not only at the start tick and at the tick of largest r̂ (m = 6 on both feeders, so about 0.2 MB per excerpt before compression). The prompt's two ticks are `event.t0` and `event.i_rmax`.
+
+**Manifest keys:**
+- `n_osc` (events), `n_osc_ticks`, `n_br`;
+- `osc` = {`excerpts_stored`, `excerpts_not_stored`, `max_excerpts` = 20, `half` = 120, `start_mismatch`, detector constants}.
+- Learning arm before the freeze (draw 2000): none of these. `osc` = {`withheld`: reason}, and no excerpt is written. The detector still runs, for timing realism, and nothing from it is stored or printed.
+
+### 21.2 Implementation
+- **`runner/osc_record.py` (new):** `OscRecorder` wraps A6's `OscDetector` (unchanged).
+  - `tick()` feeds q − d and Q_max each tick. `end_block()` runs at every day end, so the detector block is the day. `finish()` covers the partial day of an aborted run.
+  - Event starts come from the same `block_flags` on the detector's carry plus the day. The manifest's `start_mismatch` checks that the number of starts equals the detector's increment (0 in every test).
+  - Checkpoint: the detector state, the last 120 ticks and the open excerpts. A resumed run therefore gives the same counts and byte-identical excerpts.
+- **`run_one`:**
+  - The recorder is read-only. It is called after the step, and `traj_sha256` is unchanged.
+  - An event never aborts the run.
+  - `n_br` = 1 if the run aborted with CERT_BREACH, else 0, for every arm with an estimate and a projector or a constant estimate. It is `None` for B1, B_nc and the unprojected pair.
+  - Learning arm before the freeze: the detector runs (for timing), but nothing is stored or returned.
+  - A checkpoint without detector state (older code) is refused with a clear message.
+- **`loader`:** `RUN_COLS` gains `n_br`, `n_osc` and `n_osc_ticks`, taken from the manifest and carried on failed runs too; they are blank where absent. Helpers: `OSC_COLS` and `osc_excerpts`.
+- **`tuning`:**
+  - n_osc > 0 in any draw sets J_tune = +inf (`SUSTAINED_OSC`), for every arm including B0 and B1.
+  - These trials are counted in `n_infeasible_osc` and given per trial as `n_osc`. They are kept out of `n_infeasible` and out of the failure flag.
+- **`scripts/analyse.py`:** `kr5_other` gains `n_osc_ticks`. `descriptive` gains `osc_excerpts` ({run_id: [excerpt or None]}, arms with an estimate) and `tuning_trials` ({feeder, arm, hp_key, n_osc}, every arm). These match A5's `kr5_events(excerpts=…)` and `tuning_osc_removed`.
+- **Cost (one thread, shared container):**
+  - the recorder adds about 1 µs/tick to A6's detector (detector 3.3–3.6 µs, together 4.3–4.6 µs);
+  - at A6's 808,860 days that is about 1.5 CPU-h in total, against A6's 0.8 for the detector alone;
+  - **this is small against the 250 CPU-h cap (D-025); re-timed on the workstation.**
+
+### 21.3 Tests (`tests/test_osc_runner.py`, 8 passed)
+- **Golden hashes:** unchanged (2 keys here; `test_golden.py` all keys in the regression).
+- **Synthetic unstable loop:** B1 with d_s = 0.01 and γ_r = 1 for 3 days.
+  - The run is OK and is not aborted.
+  - (n_osc, n_osc_ticks) equal A6's per-window `reference_flags` on the returned trace.
+  - The excerpt start ticks equal the reference starts. The excerpt q_c equals the trajectory.
+  - One excerpt crosses midnight, and 20 are stored with the rest counted.
+- **Resume:** stop after day 1, then resume. The hash, counts, `osc` block and every excerpt file are identical.
+- **Window over midnight:** three alternating episodes, two across midnight, through the recorder. The counts equal the one-pass reference, with 3 events.
+- **Projected arm:** B0 with a 20-fold OFO step.
+  - The excerpt has Xc = vertex 0, the true X, α and ρ of the run, and box = 0.9 Q_max.
+  - A5's `audit_osc_event` reads it and returns "unstable".
+- **Withheld:** with B1 declared a learning arm, nothing is stored or returned.
+- **Tuning:** an n_osc trial gets +inf, `n_infeasible_osc` = 1, `n_infeasible` = 0 and no flag. The untuned B0 becomes `no_feasible_configuration`.
+- **runs.csv:** the columns are present, carried on a CERT_BREACH run, and blank where absent.
+
+### 21.4 Issues
+- **O-21a (to FR/A5):** `n_br` is 0 or 1, because a breach aborts the run (existing rule). A full per-tick count would need the run to continue after a breach, which is a rule change. I did not make it.
+- **O-21b (to A5):** the `projection` column is the spec default (`wolfe3`) for B1, B_nc, U1 and the rest. A5's `_is_projected_arm` must not rely on it alone, or B1 n_osc events would be read as projected-arm KR-5 events. I give B1 and B_nc excerpts without X̃, and `osc_excerpts` leaves them out.
+- **O-21c (to FR):**
+  - S-T (`st_scores`) still scores an S-T run with n_osc > 0 by its J; only tuning trials are made infeasible. The change is one line in `st_scores`, if FR wants it.
+  - Also: a reference run (U1) with n_osc > 0 does not stop the tuning. B_nc cannot oscillate.
+- **O-21d (to FR):** I kept trials removed by n_osc out of the "tuning failures: k" flag (≥ 10 %), because FR says "separate from the other reasons". If they should count in the flag, it is one line.
+- **O-21e (budget):** about 1.5 CPU-h, see §21.2.
+
+## 22. Estimator probe for D1 to D3 (prompt 2026-12-25_estimator_probe, A8; A7 D-1)
+
+### 22.1 Probe file format v1 [FIXED here first; A5 builds D1 to D3 on it]
+**File:** `<run folder>/probe.npz`, one per run of an arm **with an estimate** (B1 and B_nc have none and write no file). It is written atomically at the end of the run (OK or aborted). It is not written for a learning arm before the freeze. Read with `loader.read_probe(root, spec)` (or `probe.read_probe(run_dir)`), which returns a dict, or `None` when there is no file ("not stored", never 0).
+
+**Probe points (rows, K in total).** Ticks come from the frozen schedule of the cell (`schedules.generate`, `sched.entries`, sorted by t; the entry index is the visit number). Roles:
+
+| Role code | Name | Tick |
+|---|---|---|
+| 0 | `start` | first tick of the run |
+| 1 | `visit_end` | `end − 1` of entry j (the last tick of the visit, window or event) |
+| 2 | `pre_next` | `t_{j+1} − 1`, the tick before entry j + 1 starts (entry j is the one before it; for the first entry, `t_0 − 1` with entry −1) |
+| 3 | `end` | last tick of the run |
+
+- Rows lie inside the run (first tick ≤ tick ≤ last tick). Ticks that fall outside are dropped.
+- One row per (tick, role, entry), so one tick can give several rows. Rows are in tick order, then role order.
+- The estimate is read **after** the arm's step and the projection at that tick: it is the X̃ that the OFO step of that tick uses.
+
+| Key | Shape | Content |
+|---|---|---|
+| `t`, `day`, `minute` | (K,) int64 | run tick, its day (t // 1440) and minute of day |
+| `role` | (K,) int8 | 0–3 as above |
+| `entry` | (K,) int64 | index into `sched.entries` (−1 for `start`, `end` and the `pre_next` before the first entry) |
+| `entry_cfg` | (K,) int64 | the configuration (regime) of that entry (−1 if none) |
+| `entry_family`, `entry_kind` | (K,) str | `"i"`/`"ii"`/`"iii"` and `"switch"`/`"event"`/`"visit"` of the entry (`""` if none) |
+| `config` | (K,) int64 | plant configuration in force at the tick |
+| `X_raw` | (K, m, m) | the arm's output X̂ (before projection) |
+| `X_proj` | (K, m, m) | the estimate used, X̃ = Π(X̂). It equals X_raw for constant arms and for the unprojected safety pair |
+| `proj_active` | (K,) bool | X_proj ≠ X_raw |
+| `h_t` | (H,) int64 | ticks with t % 60 == 0 (hourly, F_IV arms only) |
+| `lam_min`, `lam_max` | (H,) | smallest and largest eigenvalue of the F_IV instrument matrix S_zz (n = 2m, `eigvalsh`) after the step at that tick |
+| `meta` | JSON string | `version` `"cvvbench-probe-v1"`, `run_id`, `spec`, `status`, `complete` (status OK), `roles`, `instrument` (`"S_zz"` or `null`), `n_rows`, `n_hours` |
+
+- Arms without F_IV (B0, B2, B3, U1, U2): no `h_t`, `lam_*` keys, and `meta.instrument` is `null`.
+- The true X of each regime is not stored. A5 takes it from the frozen feeder code (prompt A5 item 1).
+
+### 22.2 Implementation and tests
+- **`runner/probe.py` (new):** `probe_points` (from `sched.entries`), `ProbeRecorder` (tick, state_dict, write) and `read_probe`.
+  - In `run_one`, it is called after the projection on every tick of an arm with an estimate.
+  - Withheld like n_osc: a learning arm before the freeze stores nothing.
+  - Kept in the checkpoint. The manifest has `probe` = {stored, rows, hours}. `loader.read_probe(root, spec)` reads it.
+- **Instrument matrix:** I took S_zz of the shared F_IV front-end (`est.fiv.Szz`, n = 2m), which is the excitation Gram of the instruments. B2 and B3 do not use F_IV, so they have no hourly values. **O-22a (to FR/A5):** if "the instrument matrix" means Γ or S_φz instead, it is a one-line change.
+- **Size and cost:**
+  - year runs on draw 2000 schedules: 26 (33-iii) to 362 (MV-mix) rows, plus 8,784 hourly values;
+  - at most 0.46 MB per run before compression; total worst case about 3 GB over all runs;
+  - CPU about 0.4 ms per simulated day, well below 1 % of a run.
+- **Tests (`tests/test_probe.py`, 4 passed):**
+  - probe ticks by hand;
+  - rows equal the schedule rule, with entry cfg and kind;
+  - B0 X̃ = vertex 0; B1 writes no file;
+  - resume gives an identical file;
+  - hourly λ from a stand-in F_IV on U2 at t % 60 = 0, λ_min ≤ λ_max;
+  - withheld for a learning arm.
+
+## 23. Tuning-record hashes (A10 R-2; A10_confirmation.md §2)
+- **`scripts/launch.py`:**
+  - `write_record` stores the full sha256 of the record bytes in `launch/decisions.json` → `records` **before** writing the file. A stop between the two leaves no record without its hash.
+  - `check_records` runs before every stage, in `_records` and in `hp_table`. It refuses a record whose sha differs, and a record with no recorded sha (one not written by the launcher).
+  - The log line now carries the full sha.
+- **`scripts/analyse.py`:**
+  - `check_record_shas` makes the same check against `launch/decisions.json`.
+  - `rederive_records` re-runs `tuning.evaluate(read_only=True)` (and `tuning.escalation_record`) on `results/tuning` and refuses any difference.
+  - Both results go into `manifest.json` → `inputs.tuning_record_check`.
+  - Residue closed (§25): after a real freeze, a results folder without `launch/decisions.json` or `tuning/` is refused (`check_folders`). The synthetic dry runs set `SYNTHETIC_SESSION = True` on the loaded module; they keep "no launcher log" and "no tuning folder" in the manifest.
+- **`tuning`:** `record_sha`, `same_record`; `evaluate` and `escalation_record` take `read_only`.
+- **Re-derivation time (not measured on real data):** 2,514 tuning runs (1,737 + 777) × about 26 ms to read 30 compact day files (measured), plus the J terms. That is about 2–5 min for both feeders, plus the escalation evaluation when MV-mix escalates.
+- **Test:** `test_launch.py::test_edited_tuning_record_refused`.
+  - An edited comparator term is refused by the launcher and by analyse.py.
+  - A record written outside the launcher is refused.
+  - The re-derivation gives "equal" for the same record and refuses an edited one.
+  - The B1LAST child test now writes its records through `LA.write_record`.
+
+## 24. Review of `scripts/workstation.sh` and `configs/timing_hp.json` (coordinator's; not edited)
+- **W-1 (fix):** `analyse.py` reads the timing from `<results>/timing/timing.json`, which feeds the arms.csv timing columns and `inputs.timing`. `workstation.sh` writes the timing to `$CVV_HOME/timing`, outside `$RESULTS`, so the analysis finds none and those columns stay blank.
+  - Fix: `TIMING="$RESULTS/timing"`, or copy `timing.json` there in `cmd_analyse`.
+- **W-2 (note):** `cmd_check` does not run the new `tests/test_osc_runner.py` and `tests/test_probe.py`. They take about 1 min together; add them if the check should cover the oscillation count and the probe.
+- I found nothing else wrong. `run_timing.py` accepts every flag used (`--hp-json`, `--include-learning`, `--cores`), and `checkpoint.json["workers"]["workers"]` exists. `timing_hp.json` is valid JSON for N0–N3.
+
+## 25. D1–D3 wired into analyse.py (A5 §19.2); R-2 residue closed
+- **`scripts/analyse.py`:**
+  - `Session.probe_inputs(*backs)` builds A5's `probes`. That is one entry per run (deduplicated by run_id, not per metric cell) for every arm except B1 and B_nc, from the analysed tables and the audit tables. The entry is `run` (the run-table columns A5 names) plus `probe` = `loader.read_probe(root, spec)` or None.
+  - `Probes` is lazy and re-iterable: each pass reads the files again, so the probes of all runs are never held in memory at once.
+  - `probes=` goes to every `A.Analysis`; `probe_truth` stays None.
+  - `codes.json["diagnostics"]` is A5's output, and `tables/diagnostics.csv` is written by `A.write_diagnostics_csv`. Both are hashed in the manifest outputs.
+- **Strict folders:** `check_folders` runs after the lock and before anything is read. Outside a synthetic session it requires `launch/decisions.json` and `tuning/`.
+  - `SYNTHETIC_SESSION` is a module constant. Production cannot change it without changing the frozen code tree, which `check_code` refuses.
+- **Tests:**
+  - `test_analyse_dry_runs.py::test_A`: `codes.json` diagnostics list every run once, all "not stored" (the synthetic folders hold no probe), with no B1 or B_nc. `diagnostics.csv` exists with "not stored" and an empty value, and it is in the outputs.
+  - `test_launch.py::test_real_freeze_needs_launch_and_tuning_folders`: refused without `launch/`, refused without `tuning/`, passes with both, and exempt when synthetic.
+  - The dry-run, B1-1547 and launcher children set `SYNTHETIC_SESSION = True`.
+
 ## 10. Sources
 
 A1 v2.3 §A6.2, §A6.3, §A7, §A8; A5 report §3.3, §14.9(c) and code `certC2.py`, `certC3.py`, `mvr_cert2.py`, `sim2.py` (l. 72–82), `run_g2b.py` (l. 9); A6 wave-1 report §4 (IR-1…IR-3), A6 spec §2.3, §3.5, §6.2; A7 G1 `fam12.py`, `fam3.py` and pickles; `gate3/A7_addendum_year_length.md`; FR D-020, D-022 (`FR_ruling_tuning_schedules.md`), D-023 (`FR_ruling_outcome_rules.md` §3 P-14, §4, RL-6, RL-11); I-070 prompt; `phase3/pilot_code/a8p3_v2/budget_v4.py`; `A6_tuning_schedules.md` §1–§4, §6; `protocol/metrics.py` (`tick_violation`, `run_metrics`); ISSUE_TRACKER I-064; coordinator messages on D-021, D-022 and I-064.

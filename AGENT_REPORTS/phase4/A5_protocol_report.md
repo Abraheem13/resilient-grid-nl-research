@@ -941,6 +941,181 @@ How to read the table:
   - analysis: 27 passed;
   - A8's e2e/b1_1547/analyse_gaps: 23 passed.
   - `test_analyse_dry_runs.py`: 3 errors during setup, all `OSError: [Errno 28] No space left on device` while the fixture wrote trace files. This was not a test result: only 3.5 GB was free on `/`. Rerun once there is space.
-- **16-a. No oscillation detector (to A8 / A6; important for H1(a)).** P6 n_br includes "q-trajectory non-contraction for ≥ 30 consecutive ticks". No code measures it: there is no run column for it and no check in `run_one`. Only CERT_BREACH, which aborts the run, is recorded. Until a per-run `n_osc` (and `n_br`) column exists, `out["KR5"]` says "Sustained oscillation … is not measured", and H1(a) cannot claim "no sustained oscillation".
-- **16-b. S3 split into headroom and excitation (to FR).** The matrix has only the dithered run (0.90 box) and the no-dither run (full box). The split needs a no-dither run with the 0.90 box, or a stated model. I report the total probe cost and print "not identifiable". FR to rule on adding the run or dropping the split.
+- **16-a. Closed** (FR §9.10: A6's detector was adopted; the evaluation is in §17). Original text: **No oscillation detector (to A8 / A6; important for H1(a)).** P6 n_br includes "q-trajectory non-contraction for ≥ 30 consecutive ticks". No code measures it: there is no run column for it and no check in `run_one`. Only CERT_BREACH, which aborts the run, is recorded. Until a per-run `n_osc` (and `n_br`) column exists, `out["KR5"]` says "Sustained oscillation … is not measured", and H1(a) cannot claim "no sustained oscillation".
+- **16-b. Closed** (FR §9.9 item 2: the split is withdrawn; FR's sentence is printed, §17.4). Original text: **S3 split into headroom and excitation (to FR).** The matrix has only the dithered run (0.90 box) and the no-dither run (full box). The split needs a no-dither run with the 0.90 box, or a stated model. I report the total probe cost and print "not identifiable". FR to rule on adding the run or dropping the split.
 - **16-c. S3 reference group (to A8, for information).** S3 has U1 but no B_nc, so the loader takes the core group (dithered U1) as the reference. My cost scale relative to B_nc does not depend on this, but the x column of S3 rows is excess over the dithered core U1, not the no-dither U1.
+
+## 17. Sustained-oscillation events: audit, the KR-5 rule, H1(a) (prompt `2026-12-25_oscillation_apply.md`, A5; FR_ruling_B24_B25 §9.9, §9.10)
+
+### 17.1 Code (`src/cvvbench/protocol/analysis.py`)
+- **`audit_osc_event(excerpt)`** audits one n_osc event of a projected arm (FR §9.10 item 2).
+  - **(i)** `radius`: the largest spectral radius over the oscillating ticks [t0 − W, t1] of the linearised increment map of `ofo.step`, M = I − α(X̃ᵀX + ρI). It uses the logged estimate X̃ and the true X; `increment_radius` gives the value per tick.
+  - **(ii)** `r_hat_120`: `oscillation.ar2_radius` re-fitted on the increments of the 120 ticks of q_c ending at t1.
+  - **Verdict:**
+    - `unstable` if either value is ≥ 1;
+    - "ringing near the gain limit, certificate not contradicted" only if both values were computed and both are < 1;
+    - otherwise "not audited", with the reason. This covers no excerpt, no X̃/X/α/ρ, or fewer than 120 ticks. An event without its audit is never read as "ringing".
+  - The output also prints the detector's R²max and r̂, and the event ticks.
+- **`kr5_events(datas, other, excerpts)`** scans every projected arm. B1 (droop), B_nc and `projection == "none"` are excluded.
+  - Columns read: `status`, `n_br`, `n_osc`, `n_osc_ticks`.
+  - **KR-5 fires** (`fires`) if a projected run has a breach (CERT_BREACH or n_br > 0), or if an audited event is `unstable`.
+  - In that case the text reads "KR-5 EVENT: … FR rules on the abstract before the next step", and a `KR5Event` warning is raised.
+  - An event that is ringing or not audited gives "KR-5 not fired: … every event is printed with its audit". The warning is still raised, so the event stays visible.
+  - Breaches in `other` (tuning, S-T) fire KR-5. They do not enter H1(a), which covers evaluation runs (issue 17-d).
+- **`h1a_line`** (`out["H1a"]`):
+  - **"holds"** only if n_br = 0 and n_osc = 0 in every projected evaluation run, and n_osc was measured. The text: "H1(a) holds: no certificate breach (n_br = 0) and no sustained coherent set-point oscillation (n_osc = 0) in [N] projected runs."
+  - **"not shown"** otherwise, with FR's sentence: "H1(a) not shown: no certificate breach (n_br = 0); sustained coherent set-point oscillation observed in [n] runs ([t] ticks); audit: ringing near the gain limit, certificate not contradicted ([k]), unstable ([j]), not audited ([u])." Categories with a count of 0 are omitted (issue 17-a).
+  - With a breach, the first clause reads "certificate breach in [n] runs (n_br = [ticks] ticks, KR-5)".
+  - Without an n_osc column it reads "sustained oscillation not measured", so H1(a) is never "holds".
+- **`tuning_osc_removed(rows)`** (`out["tuning_osc_removed"]`; FR §9.10 item 1 disclosure). It gives, per feeder and arm, "[k] of [T] trials removed (n_osc > 0)". A trial counts as removed if any of its draws has n_osc > 0.
+- **New `descriptive` keys:**
+  - `osc_excerpts = {run_id: [excerpt per event, in event order]}`; if there are fewer excerpts than n_osc, the remaining events read "not audited";
+  - `tuning_trials = [{feeder, arm, hp_key, n_osc}]`.
+
+### 17.2 Excerpt format (my synthetic proposal; A8 leads and fixes the stored format)
+- Per event: `{q_c: (T, m), Xc: (T, n, m) or (n, m), X: (T, n, m) or (n, m), alpha, rho, event: {t0, t1, R2max, r_hat}}`.
+  - t0 and t1 are excerpt indices of the first and last flagged tick.
+  - T ≥ 120 ticks ending at t1, plus W = 30 ticks before t0.
+  - Xc, X, alpha and rho are as used by `ofo.step` (α = ᾱ/‖X₀‖², ρ = ρ̄‖X₀‖²).
+- I will adapt the reader to A8's format when it is defined. The verdict rule does not change.
+
+### 17.3 Tests [SYNTHETIC] (`tests/test_protocol_descriptive.py`)
+- **`test_audit_osc_event_ringing_unstable_and_not_audited`** (loop M = diag(eig)):
+  - |λ| 0.85 gives radius 0.85 and ringing;
+  - |λ| 1.05 held at the box gives radius 1.05 and unstable;
+  - the same loop without X̃ gives an r̂ re-fit of 0.9999, which reads not audited and never ringing;
+  - growth without the box and without X̃ gives an r̂ re-fit ≥ 1, which reads unstable;
+  - one part missing, fewer than 120 ticks, or no excerpt each read not audited.
+- **`test_h1a_branches_and_kr5_rule_for_oscillation_events`** covers each branch:
+  - ringing: not shown, not fired, FR's sentence exactly;
+  - unstable: fired;
+  - no excerpt: not audited;
+  - two events with one excerpt: one ringing and one not audited;
+  - n_br > 0 without an abort: fired, with the sentence exactly;
+  - B1 events are ignored;
+  - the result is the same through `Analysis(descriptive=...)`.
+- **`test_kr5_breach_in_a_projected_arm_is_raised_wherever_it_occurs`** was updated: a breach in core, S2 or tuning fires, and an unprojected breach does not. It also checks holds, and "not measured" when there is no column.
+- **`test_tuning_trials_removed_by_n_osc_per_arm`**.
+- **Results:**
+  - outcomes/stats/metrics/tables/g2/descriptive: 104 passed;
+  - analysis: 27 passed;
+  - A8's e2e/b1_1547/analyse_gaps: 23 passed;
+  - descriptive after §17.4: 7 passed.
+
+### 17.4 Printed text per FR §9.9 (A1's finding; `thresholds.yaml` wording, tested for equality)
+- **S-T.** Each row carries:
+  - `shown`, with "failed" beside an infinite score (a final failure scores +∞ and ranks last);
+  - `failed` (top-j);
+  - the caption "the score rests on one draw and has no CI", both per row and at the table head (`ST_CAPTION`).
+- **S3.** `split` = "the probe cost combines the headroom and excitation effects; the runs do not identify the split" (`S3_TEXT`). Only the total probe cost is printed.
+
+### 17.5 Issues
+- **17-a. Form of "[ringing / unstable] ([counts])" (to FR).** I print every non-zero category, with its count, in the order ringing, unstable, not audited. "Not audited" is a third category that FR's template does not name. FR to confirm.
+- **17-b. Box in the increment map (to FR).** The map is not masked by the box. A component held at the box has derivative 0, and masking it would read a box-held unstable loop as radius 0. The unmasked map is the stricter choice and favours the null.
+- **17-c. r̂ re-fit of a box-held limit cycle.** It is just below 1 (0.9999 in the synthetic loop), so criterion (ii) alone does not flag it. Criterion (i) does (1.05). Because a missing part never yields "ringing", such an event without X̃ reads "not audited". This shows why A8's excerpt needs X̃ and X.
+- **17-d. Breaches outside evaluation runs (to FR).** A CERT_BREACH in a tuning or S-T run fires KR-5 (FR §9.8: "wherever it occurs"). H1(a) counts evaluation runs only, because a tuning trial with an event is infeasible and is disclosed by count. FR to confirm.
+- **17-e. Window of the 120-tick re-fit (to FR / A8).** I use the 120 ticks of q_c ending at the event's last tick. The alternative is a window centred on the event. The stored excerpt must cover whichever window is chosen.
+- **17-f. Time-varying X̃.** (i) is the maximum over the event ticks of the per-tick spectral radius. With a changing X̃, a product of contractions can still grow (joint spectral radius). The per-tick maximum is a lower bound on that growth, and (ii) measures the realised growth directly.
+
+## 18. Coordinator checks of §17 and A10 R-1 (FR §9.11 confirmed 17-a to 17-f as implemented)
+
+### 18.1 H1(a): a count in every OK projected run (error fixed)
+- **The error.** `measured` was `any(...)`, so a single value made H1(a) "holds" possible while every other run was blank.
+- **Now:** H1(a) can hold only if every projected evaluation run with status OK has an n_osc value.
+  - Otherwise H1(a) is "not shown", with the text "…; sustained oscillation not measured in [k] of [N] runs."
+  - A failed projected run without a count is named, with its number, in both the H1(a) text and the KR-5 text: "[k] failed projected run(s) without an n_osc count (oscillation before the failure was not measured: role cell arm d s (status))".
+  - Such a run does not block "holds". That is the coordinator's rule, and FR may make it stricter.
+- **Test:** `test_h1a_needs_n_osc_in_every_ok_projected_run_and_names_failed_runs_without_count`.
+
+### 18.2 Excerpt format v1 (A8_wave2_report §21.1)
+- **Fields read by `audit_osc_event`:**
+  - `q_c`;
+  - `Xc` and `X` at every tick, shape (T, m, m);
+  - `alpha` and `rho`;
+  - `event` (t0 = s, t1, ends_inside, r_hat, R2max);
+  - `meta`, as a JSON string or a dict: `step.kind` and `consistent`, read from the top level or from `detector`.
+- **`ends_inside` False:** the printed audit (`text`, `note`) adds "only the first 120 ticks of the event were audited (it continues past the excerpt)".
+- **`consistent` False** (a defect): "not audited", with "defect" in the reason. It is never "ringing".
+- **`step.kind` ≠ "ofo":** no increment map, so "not audited" unless (ii) is ≥ 1.
+- **Reader:** `loader.read_osc_excerpts` is not in the tree yet. The synthetic test builds the v1 dict directly.
+- **Test:** `test_audit_reads_excerpt_v1_and_says_when_only_the_first_120_ticks_were_audited`.
+
+### 18.3 Voided labels name whose runs failed (A10 R-1; FR §8.6)
+- **Label.** `outcomes.failure_code(who, n)` gives "inconclusive (run failures: comparator B2, 10)".
+  - `Analysis._fail_who(mc, arms…)` lists the contrast's arms, then the cell's comparator, each with its count of failed runs. The comparator is the arm whose failure voids every contrast of the cell (D-027 §4).
+  - The label is used in F2 contrasts, F2/F5 VM NI, and F3/F4/E differences.
+  - A void that names no run raises; "run failures: 0" is never printed.
+- **Test:** `test_voided_labels_name_the_failed_arm_and_never_print_zero_failures`.
+  - Setup: the 33-iii comparator loses 2 whole draws, and B1 loses one draw in 33-ii.
+  - Every code and label in F2–F5 and E is checked: none contains "run failures: 0", and every void names an arm.
+  - The 33-iii F5 VM rows read "comparator [C], 20". F4 B0 − B1 in 33-ii reads "B1, 10".
+- **Old asserts.** The two asserts that pinned the unnamed form now expect "N3, 10" and "N3, 50".
+- **A10's side note.** FR §8's header says "either arm of the contrast", while D-027 §4 says "the comparator voids the cell". The code follows D-027 §4 and names the comparator. FR to pick one sentence.
+
+### 18.4 Tests
+- outcomes/stats/metrics/tables/g2/descriptive: 106 passed.
+- analysis: 28 passed. 26 passed in the full run; the 2 failures were the old asserts above, which were updated and then passed.
+- A8's e2e/b1_1547/analyse_gaps: 23 passed.
+
+## 19. Diagnostics D1–D3 (prompt `2026-12-25_estimator_probe.md`, A5; FR_ruling_B24_B25 §9.12; probe format A8_wave2_report §22.1)
+
+### 19.1 Code (`src/cvvbench/protocol/analysis.py`)
+- **Scope.** These are diagnostics only. They never enter a code, a Holm family, the abstract or the conclusions, and they never carry a "best" mark. Every arm is reported together, without ranking.
+- **Wording.** All printed text is exactly as in `thresholds.yaml` `metrics.diagnostics`, and a test checks the equality:
+  - `D1_TEXT`: "estimate error at visit ends against each regime's model (diagnostic, descriptive)";
+  - `D2_TEXT`: "change in estimate error between first and later visits (diagnostic, descriptive)";
+  - `DIAG_SENTENCE`: the mandatory sentence;
+  - `D3_NOT_PRODUCED`: "not produced (inputs not stored; decided before the freeze)", for the IV error and the dither signature.
+- **Banned words.** A test checks that none of the banned words appears anywhere in the output.
+- **Regime truth (`RegimeTruth(feeder)`).** It comes from the frozen feeder code, not from the runs. X_j = d|V|/dQ of configuration j at the mean operating point (`operating.injections("mean")`), the same construction as X0 = X_{j=0} (`runner.world`).
+  - On case33bw, X(0) equals X0 exactly; 34 configurations; built in about 12 s.
+  - Π(X_j) uses the frozen projector (wolfe2, as D4). Configurations are built lazily.
+- **`probe_run(probe, truth)`**, per run:
+  - **D1:** E_{e,j} = ‖X(visit end e) − X_j‖₂/‖X₀‖₂, for every regime j of the run, for both `X_raw` and `X_proj`. It is printed with the compression ratio ‖X_proj − Π(X_j)‖/‖X_raw − X_j‖ at the visit's own regime.
+  - **D2 (A3 §3.3 (a)):** for each entry e into regime j, the estimate used is the one on the `pre_next` tick before e.
+    - A re-entry adds E_pre(e),j − E_end(last visit to j),j to BWT_X.
+    - A first entry adds E_pre(e),j − b̄_j to FWT_X, with b̄_j = ‖X0 − X_j‖/‖X0‖.
+    - Both are computed for raw and projected estimates.
+  - **D3:** λ_min and λ_max per hour. An arm without F_IV reads "not applicable (no F_IV instrument matrix)".
+- **`diagnostics(probes, truth)`**, per (role, feeder, cell, arm):
+  - D1: quantiles (n, min, p10, median, p90, max) of E at the own regime and at the other regimes, raw and projected, and of the compression ratio;
+  - D2: mean, draw means and draw-level SD (ddof 1) of BWT_X and FWT_X;
+  - D3: pooled quantiles of λ_min and λ_max.
+- **Missing probes.** A run without a probe file reads "not stored" in the runs list and in the CSV, with an empty value, never 0. An arm with no stored probe reads "not stored" for D1–D3. An aborted run's probe (`meta.complete` False) is listed and counted, and left out of the summaries.
+- **CSV.** `diagnostics_rows` and `write_diagnostics_csv(diag, path)` write one long-format CSV with the columns `DIAG_CSV_COLS`.
+- **Output.** `out["diagnostics"]` holds the results; it reads "not given" without probes.
+
+### 19.2 For A8 (`scripts/analyse.py`)
+- **Arguments:**
+  - `Analysis(..., probes=[{"run": runs.csv row (feeder, cell, arm, variant, draw, seed, run_id, cell_role), "probe": loader.read_probe(root, spec) or None}])`;
+  - one entry per evaluation run of an arm with an estimate; B1 and B_nc never write a probe, so leave them out;
+  - `probe_truth` is left as None in production, so the truth is built from the frozen feeder.
+- **Outputs:**
+  - `codes.json["diagnostics"] = out["diagnostics"]`;
+  - `A.write_diagnostics_csv(out["diagnostics"], out_dir / "tables" / "diagnostics.csv")`.
+- The run passes the probes once per run, not once per metric cell.
+
+### 19.3 Tests [SYNTHETIC] (`tests/test_protocol_diagnostics.py`)
+- **Known answer.** The regime sequence is 1, 2, 1, 2.
+  - An estimator that keeps one estimate gives BWT_X = 0 exactly, and FWT_X = mean(E(X_A, j) − b̄_j).
+  - An estimator that follows the current regime gives BWT_X = mean ‖X_j′ − X_j‖/‖X0‖ > 0. Its D1 is 0 at the own regime and known at the other regime.
+  - The compression ratio is 0.5 by construction.
+- **Per arm:**
+  - draw means and draw SD;
+  - not stored, aborted, and an arm with no probe;
+  - D3 quantiles, and not produced;
+  - the CSV, where a not-stored run has an empty value;
+  - wording equality and the banned-word check;
+  - through `Analysis`, codes and abstract are unchanged;
+  - `RegimeTruth` on the frozen case33bw.
+- **Results:** diagnostics 4 passed. The full run is in §19.5.
+
+### 19.4 Issues
+- **19-a. Which estimate enters a visit (to FR).** I take E_{e−1,j} of A3 §3.3 (a) as the estimate on the tick before entry e starts (`pre_next`), not at the end of visit e−1. Between visits there may be ticks of the base configuration. The pre-entry estimate is the one the controller enters regime j with. FR to confirm.
+- **19-b. "AC truth of regime j" (to FR).** I use the sensitivity at the mean operating point of configuration j. That is one matrix per regime, as in the library and in X0. The time-varying true X of the tick is in A8's oscillation excerpt, but not in the probe.
+- **19-c. Group key.** Results are grouped by (role, feeder, cell, arm id). The safety pair, the secondaries and the audit seeds stay apart from the core.
+
+### 19.5 Full run of the protocol tests (after §17–§19)
+- diagnostics/descriptive/outcomes/stats/tables/metrics/g2: 110 passed.
+- analysis: 28 passed.
+- A8's e2e/b1_1547/analyse_gaps: 23 passed.

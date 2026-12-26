@@ -286,7 +286,8 @@ class Analysis:
     def __init__(self, data: Data, cfg: dict, tuning: dict, ceilings: dict | None = None, *,
                  other_weightings: dict | None = None, entropy: int | None = None, B: int | None = None,
                  audits=None, b1_1547_status: dict | None = None, g2_file=None, arm_status: dict | None = None,
-                 audit_data: "Data | None" = None, arm_budget: dict | None = None, descriptive: dict | None = None):
+                 audit_data: "Data | None" = None, arm_budget: dict | None = None, descriptive: dict | None = None,
+                 probes: list | None = None, probe_truth: dict | None = None):
         """tuning: {matrix cell: {arm: dict(J=<score on the cell's tuning windows>, excess=<per-window-mean excess
         over U1 on the tuning draws, % J_nc>)}}.
         Inputs bound by the freeze (A10 recheck N-1). After the freeze (manifest.frozen()):
@@ -298,8 +299,12 @@ class Analysis:
             rows), for audit part (b); other keys are ignored; None: part (b) not run;
           descriptive: O-19a (FR §9.8): {"runs", "windows", "days": run-table rows of the roles safety_pair,
             secondary_2, secondary_3; "d4": {"core" | "safety_pair": {arm: D4 columns}}; "st": S-T values
-            (`secondary_t`); "kr5_other": rows of other projected runs (tuning, S-T) for the KR-5 scan}. Descriptive
+            (`secondary_t`); "kr5_other": rows of other projected runs (tuning, S-T) for the KR-5 scan;
+            "osc_excerpts": {run_id: [A8's excerpt per n_osc event]} (`audit_osc_event`); "tuning_trials": rows
+            {feeder, arm, hp_key, n_osc} (`tuning_osc_removed`)}. Descriptive
             only: out["descriptive"]; KR-5 events in out["KR5"] (core, audit and these runs);
+          probes: D1-D3 inputs [{"run": run row, "probe": loader.read_probe(...) or None}] -> out["diagnostics"]
+            (`diagnostics`; diagnostic only); probe_truth: {feeder: SyntheticTruth} in tests, else the frozen feeder;
           escalated cells: never an argument; they follow from the point-form rule on the core data (`escalation`).
         Before the freeze (synthetic work) ceilings / audits may be passed as dicts; None reads the file."""
         self.d, self.cfg, self.tuning = data, cfg, tuning
@@ -309,6 +314,7 @@ class Analysis:
                 raise ValueError(f"arm_status: unknown feeder {f}")
         self.audit_data = audit_data                                             # audit runs (matrix.audit_rows)
         self.descriptive = dict(descriptive) if descriptive is not None else None
+        self.probes, self.probe_truth = probes, probe_truth                     # D1-D3 (diagnostic only)
         self.role_data = _role_data(self.descriptive) if self.descriptive else {}  # raises on a duplicate key
         self.arm_budget = None if arm_budget is None else {k: {m: dict(v) for m, v in (arm_budget.get(k) or {}).items()}
                                                             for k in BUDGET_COLS}      # arms.csv S, U (part (b))
@@ -470,6 +476,18 @@ class Analysis:
         dropped = set(fa["failed"]) | set(fb["failed"])
         return rule, dropped
 
+    def _fail_who(self, mc, *arms) -> str:
+        """A10 R-1: whose runs failed, with their number, for a voided label: the contrast's arms, then the cell's
+        comparator (whose failure voids every contrast of the cell, D-027 §4), e.g. "N3, 3; comparator B2, 10"."""
+        comp = self.comparator.get(MATRIX_CELL[mc]); parts, seen = [], set()
+        for a in list(arms) + [comp]:
+            if a is None or a in seen:
+                continue
+            seen.add(a); k = self.fail(mc, a)["k"]
+            if k:
+                parts.append(f"{'comparator ' if a == comp else ''}{a}, {k}")
+        return "; ".join(parts)
+
     # ----- paired data
     def paired(self, mc: str, a: str, b: str, metric: str):
         """Paired (window cells) or BlockRatio (whole-run cells) of (a - b) on `metric`, failed pairs dropped."""
@@ -539,6 +557,7 @@ class Analysis:
                        ceiling=self.ceilings[mc], other_weightings=tuple(self.other.get(mc, ())),
                        vm_ceiling_ge1=float(self.ceilings[mc].get("vm_mean", 0.0)) >= 1.0,
                        exploratory=exploratory, run_failures=k, failure_rule_hit=rule,
+                       failure_who=self._fail_who(mc, arm, comp, "B0") if rule else "",
                        draws_total=len(self.cfg["draws"][cell]))
         p = None
         if not any(S.is_void(iv) for iv in c.cost):
@@ -696,7 +715,8 @@ class Analysis:
             return O.no_feasible_test(mc, arm, "B0", "vm_ni", "VM")
         f = self.fail(mc, arm); rule, dropped = self._pair_fail(mc, arm, "B0")
         return O.vm_noninferiority(mc, self.intervals(mc, arm, "B0", "VM"), f"{arm}-vs-B0", arm, "B0",
-                                   cert_breach=f["cert_breach"], failure_rule_hit=rule, run_failures=len(dropped))
+                                   cert_breach=f["cert_breach"], failure_rule_hit=rule, run_failures=len(dropped),
+                                   failure_who=self._fail_who(mc, arm, "B0") if rule else "")
 
     def diff(self, mc: str, arm: str, vs: str, metric: str) -> dict:
         vs = self.resolve(vs, mc)
@@ -704,7 +724,8 @@ class Analysis:
         if bad:
             return O.no_feasible_test(mc, arm, vs, O.METRIC_TESTS[metric], metric, why=", ".join(bad))
         rule, dropped = self._pair_fail(mc, arm, vs)
-        return O.difference_test(mc, arm, vs, metric, self.intervals(mc, arm, vs, metric), rule, len(dropped))
+        return O.difference_test(mc, arm, vs, metric, self.intervals(mc, arm, vs, metric), rule, len(dropped),
+                                 failure_who=self._fail_who(mc, arm, vs) if rule else "")
 
     def half_ceiling(self, mc: str, arm: str, vs: str) -> dict:
         comp = self.resolve(vs, mc)
@@ -907,10 +928,14 @@ class Analysis:
         out["failures"] = {f"{m}|{a}": dict(k=v["k"], rule=v["rule"], cert_breach=v["cert_breach"])
                            for (m, a), v in self._fail.items() if v["k"]}
         # FR §9.8: descriptive outputs (never in a code or the abstract); KR-5 raised visibly wherever it occurs
+        dsc = self.descriptive or {}
         out["KR5"] = kr5_events({"core": self.d, "audit": self.audit_data, **self.role_data},
-                                other=(self.descriptive or {}).get("kr5_other") or ())
+                                other=dsc.get("kr5_other") or (), excerpts=dsc.get("osc_excerpts"))
+        out["H1a"] = out["KR5"]["H1a"]
+        out["tuning_osc_removed"] = tuning_osc_removed(dsc["tuning_trials"]) if dsc.get("tuning_trials") else "not given"
         out["descriptive"] = (descriptive_outputs(self.d, self.role_data, self.descriptive, self.entropy, self.B)
                               if self.descriptive else "not given")
+        out["diagnostics"] = diagnostics(self.probes, self.probe_truth) if self.probes is not None else "not given"
         return out
 
     # ----- Tab. S-ALL (descriptive; FR_ruling_B23 §6.1)
@@ -1099,7 +1124,11 @@ S2_SPEC = dict(cell="33-iii", metric_cells=("33-iii",), draws=(0, 1, 2), a_d=0.2
 S3_SPEC = dict(cell="33-ii", metric_cells=("33-ii", "33-ii-T5"), arms=("B0", "B5", "B6", "U1", "U2"),
                draws=(0, 1, 2))                                                      # §A6.3 (3): no dither, full box
 ST_TOP = 4                                                                           # D-022 item 4: top 4 trials
-KR5_RUN_COLS = ("n_br", "n_osc")       # optional per-run counts; not in the run tables today (A5 report §16, 16-a)
+ST_CAPTION = "the score rests on one draw and has no CI"          # thresholds.yaml tuning.s_t.caption (FR §9.9 item 1)
+ST_FAILED = "failed"                                              # tuning.s_t.final_failure.shown_as: +inf, ranks last
+S3_TEXT = ("the probe cost combines the headroom and excitation effects; the runs do not identify the split")
+#   ^ thresholds.yaml descriptive_outputs.s3_probe_cost.methods_text (FR §9.9 item 2)
+KR5_RUN_COLS = ("n_br", "n_osc", "n_osc_ticks")   # P6 split (FR §9.10 item 1); A8 adds them to runs.csv
 
 
 class KR5Event(UserWarning):
@@ -1115,39 +1144,212 @@ def _projected(r) -> bool:
     return _blank(p) or str(p) != "none"            # blank = the core default (wolfe3)
 
 
-def kr5_events(datas: dict, other=()) -> dict:
-    """KR-5 events in projected runs, wherever they occur. datas: {tag: Data} (core, audit, descriptive roles);
-    other: extra rows {role, feeder, cell, arm, draw, seed, status[, run_id, projection, n_osc]} (e.g. tuning or S-T
-    runs). An event: status CERT_BREACH, or n_br > 0 / n_osc > 0 where those columns exist. One entry per run."""
-    ev, osc_cols = {}, False
-    rows = [(tag, r) for tag, D in datas.items() if D is not None for rr in D.runs.values() for r in rr.values()]
-    rows += [(str(r.get("role") or r.get("cell_role") or "other"), r) for r in other]
-    for tag, r in rows:
-        osc_cols |= not _blank(r.get("n_osc"))
-        if not _projected(r):
+def _num0(v) -> float:
+    return 0.0 if _blank(v) else float(v)
+
+
+def _is_projected_arm(r) -> bool:
+    """A projected (certified) arm: an estimator-driven OFO arm with projection on (not B1, not B_nc, not 'none')."""
+    a = str(r.get("arm"))
+    return _projected(r) and a not in NO_ESTIMATOR
+
+
+# ----- FR §9.10 item 2: audit of each sustained-oscillation event of a projected arm
+OSC_REFIT_TICKS = 120                    # r_hat re-fitted on 120 ticks of the logged q_c (FR §9.10 item 2 (ii))
+RINGING = "ringing near the gain limit, certificate not contradicted"
+UNSTABLE = "unstable"
+NOT_AUDITED = "not audited"
+
+
+def increment_radius(Xc, X, alpha, rho) -> float:
+    """Spectral radius of the linearised closed-loop increment map of the OFO step (ofo.step) inside the box:
+    q+ = q - alpha (Xc^T (V - V_ref) + rho q), V ~ V0 + X q  =>  dq+ = (I - alpha (Xc^T X + rho I)) dq.
+    Xc: (n, m) the logged estimate; X: (n, m) the true sensitivity. The box is not linearised: a component held at
+    the box has derivative 0 there, which would hide a loop that is unstable inside it (issue 17-b)."""
+    Xc, X = np.asarray(Xc, float), np.asarray(X, float)
+    m = Xc.shape[1]
+    return float(np.max(np.abs(np.linalg.eigvals(np.eye(m) - alpha * (Xc.T @ X + rho * np.eye(m))))))
+
+
+def audit_osc_event(ex: dict | None) -> dict:
+    """FR §9.10 item 2 audit of one n_osc event of a projected arm, from A8's excerpt v1 (A8_wave2_report §21.1,
+    loader.read_osc_excerpts; ticks s - 120 ... s + 120): keys q_c (T, m), Xc (T, m, m) (or (n, m)), X likewise,
+    alpha, rho, meta (step.kind, consistent), event = {t0 (index of s), t1 (last flagged tick inside the excerpt),
+    ends_inside, R2max, r_hat}. ends_inside False: the printed audit says only the first 120 ticks were audited.
+    (i) the largest spectral radius of the increment map over the oscillating ticks [t0 - W, t1];
+    (ii) r_hat re-fitted (oscillation.ar2_radius) on the 120 ticks of q_c ending at t1.
+    verdict: 'unstable' if either value is >= 1; 'ringing ...' if both are < 1; 'not audited' if there is no
+    excerpt, or a part is missing while the other is < 1 (never 'ringing' without both)."""
+    from ..control import oscillation as OSC
+    if ex is None:
+        return dict(verdict=NOT_AUDITED, why="no excerpt", radius=None, r_hat_120=None, text=f"{NOT_AUDITED} [no excerpt]")
+    ev = ex.get("event") or {}
+    out = dict(R2max=ev.get("R2max"), r_hat=ev.get("r_hat"), t0=ev.get("t0"), t1=ev.get("t1"), radius=None,
+               r_hat_120=None, why=[])
+    q = np.asarray(ex.get("q_c"), float) if ex.get("q_c") is not None else None
+    t0, t1 = ev.get("t0"), ev.get("t1")
+    if q is None or t0 is None or t1 is None or not 0 <= int(t0) <= int(t1) < len(q):
+        return dict(out, verdict=NOT_AUDITED, why="excerpt without q_c or event ticks",
+                    text=f"{NOT_AUDITED} [excerpt without q_c or event ticks]")
+    t0, t1 = int(t0), int(t1)
+    # (ii) 120-tick re-fit
+    if t1 + 1 >= OSC_REFIT_TICKS:
+        out["r_hat_120"] = float(OSC.ar2_radius(np.diff(q[t1 + 1 - OSC_REFIT_TICKS:t1 + 1], axis=0)))
+    else:
+        out["why"].append(f"fewer than {OSC_REFIT_TICKS} ticks of q_c before the event end")
+    # (i) spectral radius at the event ticks
+    if all(ex.get(k) is not None for k in ("Xc", "X", "alpha", "rho")):
+        Xc, X = np.asarray(ex["Xc"], float), np.asarray(ex["X"], float)
+        rs = []
+        for t in range(max(0, t0 - OSC.W), t1 + 1):
+            xc = Xc[t] if Xc.ndim == 3 else Xc
+            xt = X[t] if X.ndim == 3 else X
+            rs.append(increment_radius(xc, xt, float(ex["alpha"]), float(ex["rho"])))
+        if rs:
+            out["radius"] = float(max(rs)); out["radius_median"] = float(np.median(rs)); out["radius_ticks"] = len(rs)
+        else:
+            out["why"].append("no event tick for the increment map")
+    else:
+        out["why"].append("excerpt without Xc, X, alpha or rho (no increment map)")
+    meta = ex.get("meta") or {}
+    if isinstance(meta, str):
+        import json
+        meta = json.loads(meta)
+    cons = ev.get("consistent", meta.get("consistent", (meta.get("detector") or {}).get("consistent")))
+    if cons is False:                                   # A8 §21.1: flag[t0] does not hold, a defect never dropped
+        out["why"].append("excerpt inconsistent (flag[t0] false): defect")
+    kind = (meta.get("step") or {}).get("kind")
+    if kind not in (None, "ofo"):
+        out["why"].append(f"step kind {kind!r}: no OFO increment map")
+        out["radius"] = None
+    vals = [v for v in (out["radius"], out["r_hat_120"]) if v is not None]
+    if any(v >= 1.0 for v in vals):
+        v = UNSTABLE
+    elif len(vals) == 2 and cons is not False:
+        v = RINGING
+    else:
+        v = NOT_AUDITED
+    out["ends_inside"] = ev.get("ends_inside")
+    note = ("only the first 120 ticks of the event were audited (it continues past the excerpt)"
+            if ev.get("ends_inside") is False else "")
+    out["why"] = "; ".join(out["why"])
+    out["text"] = v + (f" ({note})" if note else "") + (f" [{out['why']}]" if out["why"] else "")
+    return dict(out, verdict=v, note=note)
+
+
+def kr5_events(datas: dict, other=(), excerpts=None) -> dict:
+    """KR-5 and H1(a) over every projected run (FR §9.8 item 2, §9.10 item 2).
+    datas: {tag: Data} (core, audit, descriptive roles); other: extra run rows (tuning, S-T) for breaches only.
+    Columns read: status (CERT_BREACH), n_br, n_osc, n_osc_ticks. excerpts: {run_id: [excerpt per event]}.
+    KR-5 fires if a projected run has a certificate breach (CERT_BREACH or n_br > 0), or an audited n_osc event is
+    'unstable'. An unaudited event is shown and never read as ringing."""
+    excerpts = excerpts or {}
+    seen, runs = set(), []
+    for tag, D in datas.items():
+        if D is None:
             continue
-        kinds = (["certificate breach"] if r.get("status") == "CERT_BREACH" or (not _blank(r.get("n_br")) and float(r["n_br"]) > 0)
-                 else []) + (["sustained oscillation"] if not _blank(r.get("n_osc")) and float(r["n_osc"]) > 0 else [])
-        if kinds:
-            rid = r.get("run_id") or f"{tag}|{r.get('cell')}|{r.get('arm')}|{r.get('draw')}|{r.get('seed')}"
-            e = ev.setdefault(rid, dict(role=r.get("cell_role") or tag, cell=r.get("cell") or MATRIX_CELL.get(r.get("metric_cell")),
-                                        arm=arm_id(r) if "variant" in r else r.get("arm"), draw=r.get("draw"),
-                                        seed=r.get("seed"), kinds=[]))
-            e["kinds"] = sorted(set(e["kinds"]) | set(kinds))
-    n = len(ev)
-    osc = ("" if osc_cols else " Sustained oscillation (P6, >= 30 ticks of non-contraction) is not measured: no "
-           "per-run column in the run tables (A5 report 16-a).")
-    if n:
-        lst = "; ".join(f"{e['role']} {e['cell']} {e['arm']} d{e['draw']} s{e['seed']}: {', '.join(e['kinds'])}"
-                        for e in ev.values())
-        text = (f"KR-5 EVENT: {n} projected run{'s' if n > 1 else ''} with a certificate breach or sustained "
-                f"oscillation ({lst}). Stop and audit (KR-5); reported in Results and in the H1(a) text, never "
-                f"filtered (FR §9.8 item 2)." + osc)
+        for rr in D.runs.values():
+            for r in rr.values():
+                rid = r.get("run_id") or id(r)
+                if rid not in seen:
+                    seen.add(rid); runs.append((tag, r, True))
+    runs += [(str(r.get("role") or r.get("cell_role") or "other"), r, False) for r in other]
+    breaches, osc, n_proj, unmeasured, failed_nocount = [], [], 0, [], []
+    for tag, r, ev in runs:
+        if not _is_projected_arm(r):
+            continue
+        n_proj += ev
+        who = dict(role=r.get("cell_role") or tag, cell=r.get("cell") or MATRIX_CELL.get(r.get("metric_cell")),
+                   arm=arm_id(r) if "variant" in r else r.get("arm"), draw=r.get("draw"), seed=r.get("seed"),
+                   run_id=r.get("run_id"), evaluation=ev)
+        if ev and _blank(r.get("n_osc")):          # every projected evaluation run needs its own count
+            (unmeasured if _ok(r) else failed_nocount).append(dict(who, status=r.get("status")))
+        if r.get("status") == "CERT_BREACH" or _num0(r.get("n_br")) > 0:
+            breaches.append(dict(who, n_br=_num0(r.get("n_br")), status=r.get("status")))
+        if ev and _num0(r.get("n_osc")) > 0:
+            exs = excerpts.get(r.get("run_id")) or []
+            n = int(_num0(r["n_osc"]))
+            aud = [audit_osc_event(exs[i] if i < len(exs) else None) for i in range(n)]
+            osc.append(dict(who, n_osc=n, n_osc_ticks=int(_num0(r.get("n_osc_ticks"))), audits=aud))
+    n_ok = sum(1 for _, r, ev in runs if ev and _is_projected_arm(r) and _ok(r))
+    measured = n_ok > 0 and not unmeasured
+    verdicts = [a["verdict"] for o in osc for a in o["audits"]]
+    cnt = {v: verdicts.count(v) for v in (RINGING, UNSTABLE, NOT_AUDITED) if verdicts.count(v)}
+    fires = bool(breaches) or UNSTABLE in cnt
+    lines = []
+    if breaches:
+        lines.append(f"certificate breach in {len(breaches)} projected run{'s' if len(breaches) > 1 else ''} ("
+                     + "; ".join(f"{b['role']} {b['cell']} {b['arm']} d{b['draw']} s{b['seed']}" for b in breaches) + ")")
+    if osc:
+        lines.append(f"sustained coherent set-point oscillation in {len(osc)} projected run{'s' if len(osc) > 1 else ''} "
+                     f"({sum(o['n_osc'] for o in osc)} events; audit: "
+                     + ", ".join(f"{k} {v}" for k, v in cnt.items()) + ")")
+    if fires:
+        text = ("KR-5 EVENT: " + "; ".join(lines) + ". Stop and audit (KR-5); reported in Results and in the H1(a) "
+                "text, never filtered (FR §9.8 item 2, §9.10 item 2); FR rules on the abstract before the next step.")
+    elif osc:
+        text = ("KR-5 not fired: " + "; ".join(lines) + ". Every event is printed with its audit (FR §9.10 item 2)"
+                + ("; an unaudited event cannot be read as ringing." if NOT_AUDITED in cnt else "."))
+    else:
+        text = "KR-5: no certificate breach and no sustained oscillation in any projected run of the tables analysed."
+    if not measured:
+        text += (f" Sustained oscillation is not measured in {len(unmeasured)} of {n_ok} projected runs with status OK"
+                 " (no n_osc value), so H1(a) cannot hold.")
+    if failed_nocount:
+        text += " " + _failed_nocount_text(failed_nocount) + "."
+    if fires or osc:
         import warnings
         warnings.warn(KR5Event(text), stacklevel=2)
+    h1a = h1a_line(n_proj, breaches, osc, cnt, measured, unmeasured=unmeasured, n_ok=n_ok, failed_nocount=failed_nocount)
+    return dict(fires=fires, n=len(breaches) + len(osc), breaches=breaches, oscillation=osc, audit_counts=cnt,
+                oscillation_measured=measured, unmeasured=unmeasured, failed_without_count=failed_nocount, events=breaches + osc, text=text, H1a=h1a)
+
+
+def _failed_nocount_text(fl: list) -> str:
+    return (f"{len(fl)} failed projected run{'s' if len(fl) > 1 else ''} without an n_osc count (oscillation before "
+            "the failure was not measured: " + "; ".join(f"{b['role']} {b['cell']} {b['arm']} d{b['draw']} s{b['seed']} "
+                                                         f"({b['status']})" for b in fl) + ")")
+
+
+def h1a_line(n_proj: int, breaches: list, osc: list, cnt: dict, measured: bool, *, unmeasured=(), n_ok=None,
+             failed_nocount=()) -> dict:
+    """FR §9.10 item 2: H1(a) 'holds' only if n_br = 0 and n_osc = 0 in every projected evaluation run, with an n_osc
+    value in EVERY projected evaluation run with status OK; otherwise 'not shown', with FR's sentence and the counts.
+    Never 'holds' while an event stands. Failed runs without a count are named, with their number, in either text."""
+    ev_br = [b for b in breaches if b["evaluation"]]
+    nbr = int(sum(b["n_br"] for b in ev_br))
+    tail = f"; {_failed_nocount_text(list(failed_nocount))}" if failed_nocount else ""
+    if not ev_br and not osc and measured:
+        return dict(status="holds", text=f"H1(a) holds: no certificate breach (n_br = 0) and no sustained coherent "
+                                          f"set-point oscillation (n_osc = 0) in {n_ok} projected runs{tail}.")
+    br = (f"no certificate breach (n_br = 0)" if not ev_br else
+          f"certificate breach in {len(ev_br)} runs (n_br = {nbr} ticks, KR-5)")
+    if osc:
+        t = sum(o["n_osc_ticks"] for o in osc)
+        aud = ", ".join(f"{k} ({v})" for k, v in cnt.items())
+        oc = f"sustained coherent set-point oscillation observed in {len(osc)} runs ({t} ticks); audit: {aud}"
+    elif measured:
+        oc = "no sustained coherent set-point oscillation (n_osc = 0)"
     else:
-        text = "KR-5: no certificate breach in any projected run of the tables analysed." + osc
-    return dict(n=n, events=list(ev.values()), oscillation_measured=osc_cols, text=text)
+        oc = f"sustained oscillation not measured in {len(unmeasured)} of {n_ok} runs"
+    if osc and not measured:
+        oc += f"; not measured in {len(unmeasured)} of {n_ok} runs"
+    return dict(status="not shown", text=f"H1(a) not shown: {br}; {oc}{tail}.")
+
+
+def tuning_osc_removed(trials) -> dict:
+    """FR §9.10 item 1 disclosure: per feeder and arm, the tuning trials made infeasible by n_osc > 0 (on any of
+    their draws). trials: rows {feeder, arm, hp_key (or trial), n_osc}."""
+    tot, bad = defaultdict(set), defaultdict(set)
+    for r in trials:
+        k = (r["feeder"], r["arm"]); t = r.get("hp_key", r.get("trial"))
+        tot[k].add(t)
+        if _num0(r.get("n_osc")) > 0:
+            bad[k].add(t)
+    out = defaultdict(dict)
+    for (f, a), ts in sorted(tot.items()):
+        out[f][a] = dict(removed=len(bad[(f, a)]), of=len(ts), text=f"{len(bad[(f, a)])} of {len(ts)} trials removed (n_osc > 0)")
+    return dict(out)
 
 
 def _role_data(desc: dict) -> dict:
@@ -1276,8 +1478,7 @@ def secondary_2(core: Data, s2: Data, entropy, B) -> dict:
 
 def secondary_3(core: Data, s3: Data, entropy, B) -> dict:
     """S3 (§A6.3 (3)): probe cost = dithered core run (a_d 0.10, box 0.90 Q_max) minus the no-dither run (full box),
-    same arm, 33-ii, draws 0-2; it includes the headroom loss. The split into headroom and excitation is not
-    identifiable from these two runs (A5 report 16-b)."""
+    same arm, 33-ii, draws 0-2; total only: S3_TEXT (FR §9.9 item 2, the split is withdrawn)."""
     out = {}
     for mc in S3_SPEC["metric_cells"]:
         for arm in S3_SPEC["arms"]:
@@ -1285,7 +1486,7 @@ def secondary_3(core: Data, s3: Data, entropy, B) -> dict:
                 out[f"{mc}|{arm}"] = dict(text="not run"); continue
             row = _compare(core, core, arm, s3, arm, mc, S3_SPEC["draws"], f"S3|{arm}", entropy, B)
             row["contrast"] = "probe cost: dithered (0.90 box) - no dither (full box)"
-            row["split"] = "headroom / excitation: not identifiable from these runs (A5 report 16-b)"
+            row["split"] = S3_TEXT
             out[f"{mc}|{arm}"] = row
     return out
 
@@ -1298,23 +1499,29 @@ def st_rank(tune: dict, j: int = ST_TOP) -> list:
 
 def secondary_t(st: dict) -> dict:
     """S-T (D-022 item 4; FR §9.8 item 1): st = {feeder: {arm: {"tune": {trial: J_tune}, "st": {"top<j>": J on the
-    90-day S-T episode}}}}. Per arm: the top-j trials, their S-T J, Spearman's rank correlation of the two rankings
-    and whether the selected trial stays first. Reported only; it never changes a winner, a comparator or a code."""
+    90-day S-T episode}, "st_n_osc": {"top<j>": n_osc}}}}. FR §9.13 item 2: a run with n_osc > 0 ranks last, as the
+    event makes a tuning trial infeasible; its J and n_osc stay printed. Per arm: the top-j trials, their S-T J,
+    Spearman's rank correlation of the two rankings and whether the selected trial stays first. Reported only; it never changes a winner, a comparator or a code."""
     from scipy import stats as sst
-    out = {}
+    out = {"caption": ST_CAPTION}
     for f, arms in sorted(st.items()):
         for a, v in sorted(arms.items()):
             top = st_rank(v["tune"]); k, T = len(top), len(v["tune"])
             sj = [v["st"].get(f"top{i + 1}") for i in range(k)]
             if any(x is None for x in sj):
                 raise ValueError(f"S-T {f} {a}: no S-T value for top{sj.index(None) + 1}")
-            sj = [float("inf") if _blank(x) else float(x) for x in sj]
-            row = dict(trials=top, J_tune=[float(v["tune"][t]) for t in top], J_st=sj, label=DESC_LABEL)
+            sj = [float("inf") if _blank(x) else float(x) for x in sj]      # a final failure scores +inf (§9.9)
+            osc = [int((v.get("st_n_osc") or {}).get(f"top{i + 1}") or 0) for i in range(k)]
+            key = [float("inf") if n else x for x, n in zip(sj, osc)]      # ranking score (FR §9.13 item 2)
+            row = dict(trials=top, J_tune=[float(v["tune"][t]) for t in top], J_st=sj, n_osc=osc, label=DESC_LABEL,
+                       shown=[ST_FAILED if not np.isfinite(x) else f"{x:.4g}" + (f" (oscillation, n_osc = {n})" if n else "")
+                              for x, n in zip(sj, osc)],
+                       failed=[f"top{i + 1}" for i, x in enumerate(sj) if not np.isfinite(x)], caption=ST_CAPTION)
             if k < ST_TOP:
                 row["text"] = f"{k} finite of {T} trials"
-            r = sst.rankdata(sj)                     # infinite J (KR-5 / failure) ranks last
+            r = sst.rankdata(key)                    # infinite score (KR-5 / failure / oscillation) ranks last
             row["spearman"] = float(sst.spearmanr(np.arange(1, k + 1), r).statistic) if k >= 3 and len(set(r)) > 1 else None
-            row["selected_stays_first"] = bool(k > 0 and sj[0] == min(sj))          # ties: lower tuning rank
+            row["selected_stays_first"] = bool(k > 0 and np.isfinite(key[0]) and key[0] == min(key))          # ties: lower tuning rank
             out[f"{f}|{a}"] = row
     return out
 
@@ -1327,3 +1534,230 @@ def descriptive_outputs(core: Data, rd: dict, desc: dict, entropy, B) -> dict:
     out["S3"] = secondary_3(core, rd["secondary_3"], entropy, B) if "secondary_3" in rd else "not run"
     out["S_T"] = secondary_t(desc["st"]) if desc.get("st") else "not run"
     return out
+
+
+# ======================================================================================================================
+# Diagnostics D1-D3 (plan §A9; FR_ruling_B24_B25 §9.12; prompt 2026-12-25_estimator_probe, A5). Probe file format v1:
+# A8_wave2_report.md §22.1 (runner.probe). Diagnostic only: never in a code, a Holm family, the abstract or the
+# conclusions, never a "best" mark; every arm reported together, no ranking. Wording fixed in thresholds.yaml
+# metrics.diagnostics (tested for equality).
+# ======================================================================================================================
+D1_TEXT = "estimate error at visit ends against each regime's model (diagnostic, descriptive)"
+D2_TEXT = "change in estimate error between first and later visits (diagnostic, descriptive)"
+DIAG_SENTENCE = ("These diagnostics describe estimate accuracy only; they were not tested, and the closed-loop value "
+                 "of any accuracy difference is bounded by the value gate and the F2 results.")
+D3_NOT_PRODUCED = "not produced (inputs not stored; decided before the freeze)"
+NOT_STORED = "not stored"
+PROBE_ROLES = dict(start=0, visit_end=1, pre_next=2, end=3)
+DIAG_CSV_COLS = ("diagnostic", "quantity", "cell_role", "feeder", "cell", "arm", "draw", "seed", "run_id", "status",
+                 "tick", "entry", "entry_cfg", "regime", "estimate", "value")
+
+
+class RegimeTruth:
+    """AC truth of each regime (plant configuration j) from the FROZEN feeder code, not from the runs (prompt item
+    1): X_j = d|V|/dQ of configuration j at the mean operating point (grid.operating.injections 'mean'), the same
+    construction as X0 = X_{j=0} (runner.world); Pi(X_j) by the frozen projector onto the feeder's hull (wolfe2,
+    as D4). Built lazily per configuration."""
+
+    def __init__(self, feeder: str, method: str = "wolfe2"):
+        from ..runner import world
+        from ..grid import operating
+        self.W = world.get(feeder)
+        self.inj = operating.injections(self.W.F, "mean")
+        self.method = method
+        self._X, self._PX, self._proj = {}, {}, None
+        self.X0, self.x0_norm = np.asarray(self.W.X0, float), float(self.W.x0_norm)
+
+    def X(self, j: int) -> np.ndarray:
+        j = int(j)
+        if j not in self._X:
+            pl = self.W.plants[j]
+            V = pl.solve(pl.S_from(*self.inj))
+            self._X[j] = np.asarray(pl.sens(V, "q"), float)
+        return self._X[j]
+
+    def PX(self, j: int) -> np.ndarray:
+        j = int(j)
+        if j not in self._PX:
+            if self._proj is None:
+                from ..control.projection import Projector
+                self._proj = Projector(self.W.V, self.W.x0_norm, self.method)
+            self._PX[j] = np.asarray(self._proj(self.X(j)), float)
+        return self._PX[j]
+
+
+class SyntheticTruth:
+    """Truth with given matrices (tests): X = {j: X_j}, PX = {j: Pi(X_j)} (default X_j), X0."""
+
+    def __init__(self, X: dict, X0, PX: dict | None = None):
+        self._X = {int(k): np.asarray(v, float) for k, v in X.items()}
+        self._PX = {int(k): np.asarray(v, float) for k, v in (PX or X).items()}
+        self.X0 = np.asarray(X0, float); self.x0_norm = float(np.linalg.norm(self.X0, 2))
+
+    def X(self, j):
+        return self._X[int(j)]
+
+    def PX(self, j):
+        return self._PX[int(j)]
+
+
+def _E(Xe, Xj, x0n) -> float:
+    return float(np.linalg.norm(np.asarray(Xe, float) - Xj, 2) / x0n)
+
+
+def probe_run(pr: dict, truth) -> dict:
+    """D1-D3 of one run from its probe dict (runner.probe.read_probe). D1: E_{e,j} = ||X(end of visit e) - X_j||_2 /
+    ||X0||_2 for every regime j of the run, raw (X_raw) and projected (X_proj), and the compression ratio
+    ||X_proj - Pi(X_j)|| / ||X_raw - X_j|| at the visit's own regime. D2 (A3 §3.3 (a)): per entry e into regime j,
+    with the estimate on the tick before e starts (pre_next): a re-entry adds E_pre(e),j - E_end(prev visit to j),j
+    to BWT_X; a first entry adds E_pre(e),j - b_j to FWT_X, b_j = ||X0 - X_j|| / ||X0||. D3: lambda_min / max."""
+    role = np.asarray(pr["role"]).astype(int); entry = np.asarray(pr["entry"]).astype(int)
+    ecfg = np.asarray(pr["entry_cfg"]).astype(int); tick = np.asarray(pr["t"]).astype(int)
+    est = {"raw": np.asarray(pr["X_raw"], float), "proj": np.asarray(pr["X_proj"], float)}
+    x0n = truth.x0_norm
+    ve = [i for i in np.argsort(tick, kind="stable") if role[i] == PROBE_ROLES["visit_end"] and entry[i] >= 0]
+    cfg_of = {int(entry[i]): int(ecfg[i]) for i in ve}
+    regimes = sorted(set(cfg_of.values()))
+    d1 = []
+    for i in ve:
+        j0 = int(ecfg[i])
+        den = float(np.linalg.norm(est["raw"][i] - truth.X(j0), 2))
+        num = float(np.linalg.norm(est["proj"][i] - truth.PX(j0), 2))
+        d1.append(dict(tick=int(tick[i]), entry=int(entry[i]), entry_cfg=j0,
+                       E={k: {j: _E(v[i], truth.X(j), x0n) for j in regimes} for k, v in est.items()},
+                       compression=(num / den if den > 0 else None)))
+    pre = {int(entry[i]) + 1: i for i in range(len(role)) if role[i] == PROBE_ROLES["pre_next"]}   # before entry e
+    end_of = {int(entry[i]): i for i in ve}
+    terms = {k: dict(BWT=[], FWT=[]) for k in est}
+    last = {}
+    for e in sorted(cfg_of):
+        j = cfg_of[e]
+        if e in pre:
+            for k, v in est.items():
+                ep = _E(v[pre[e]], truth.X(j), x0n)
+                if j in last:
+                    terms[k]["BWT"].append(ep - _E(v[last[j]], truth.X(j), x0n))
+                else:
+                    terms[k]["FWT"].append(ep - _E(truth.X0, truth.X(j), x0n))
+        last[j] = end_of[e]
+    d2 = {k: {m: (float(np.mean(t)) if t else None) for m, t in v.items()} | {f"n_{m}": len(t) for m, t in v.items()}
+          for k, v in terms.items()}
+    if "lam_min" in pr and "lam_max" in pr:
+        d3 = dict(h_t=[int(x) for x in np.asarray(pr.get("h_t", []))], lam_min=[float(x) for x in pr["lam_min"]],
+                  lam_max=[float(x) for x in pr["lam_max"]])
+    else:
+        d3 = "not applicable (no F_IV instrument matrix)"
+    return dict(status="stored", regimes=regimes, D1=d1, D2=d2, D3=d3)
+
+
+def _q(v):
+    v = np.asarray(v, float); v = v[np.isfinite(v)]
+    if not len(v):
+        return None
+    return dict(n=int(len(v)), min=float(v.min()), p10=float(np.quantile(v, .1)), median=float(np.median(v)),
+                p90=float(np.quantile(v, .9)), max=float(v.max()))
+
+
+def _draw_spread(vals: dict):
+    """{draw: [run values]} -> mean over runs, draw means and their SD (ddof 1) across draws."""
+    allv = [x for v in vals.values() for x in v if x is not None]
+    if not allv:
+        return None
+    dm = {d: float(np.mean([x for x in v if x is not None])) for d, v in sorted(vals.items())
+          if any(x is not None for x in v)}
+    sd = float(np.std(list(dm.values()), ddof=1)) if len(dm) > 1 else None
+    return dict(mean=float(np.mean(allv)), n_runs=len(allv), draw_means=dm, draw_sd=sd)
+
+
+def diagnostics(probes, truth=None) -> dict:
+    """D1-D3 for every run of an arm with an estimate. probes: [{"run": {feeder, cell, arm, variant, draw, seed,
+    run_id, cell_role}, "probe": runner.probe.read_probe(...) or None}]. A run without a probe file reads 'not
+    stored', never 0; an aborted run's probe (meta.complete False) is listed and left out of the summaries.
+    truth: {feeder: RegimeTruth | SyntheticTruth}; missing feeders are built from the frozen feeder code."""
+    truth = dict(truth or {})
+    runs, groups = [], defaultdict(list)
+    for p in probes:
+        r = p["run"]; pr = p.get("probe")
+        key = (str(r.get("cell_role") or "core"), r["feeder"], r["cell"], arm_id(r))
+        base = dict(cell_role=key[0], feeder=key[1], cell=key[2], arm=key[3], draw=int(r["draw"]),
+                    seed=int(r["seed"]), run_id=r.get("run_id"))
+        if pr is None:
+            res = dict(base, status=NOT_STORED)
+        else:
+            meta = pr.get("meta") or {}
+            if isinstance(meta, str):
+                import json
+                meta = json.loads(meta)
+            if r["feeder"] not in truth:
+                truth[r["feeder"]] = RegimeTruth(r["feeder"])
+            res = dict(base, **probe_run(pr, truth[r["feeder"]]))
+            if meta.get("complete") is False:
+                res["status"] = f"stored, run not complete ({meta.get('status')})"
+        runs.append(res); groups[key].append(res)
+    arms = {}
+    for key, rs in sorted(groups.items()):
+        ok = [r for r in rs if r["status"] == "stored"]
+        row = dict(n_runs=len(rs), n_not_stored=sum(r["status"] == NOT_STORED for r in rs),
+                   n_not_complete=sum(r["status"].startswith("stored, run not complete") for r in rs))
+        if not ok:
+            row.update(D1=NOT_STORED, D2=NOT_STORED, D3=NOT_STORED)
+        else:
+            own = {k: [x["E"][k][x["entry_cfg"]] for r in ok for x in r["D1"]] for k in ("raw", "proj")}
+            oth = {k: [v for r in ok for x in r["D1"] for j, v in x["E"][k].items() if j != x["entry_cfg"]]
+                   for k in ("raw", "proj")}
+            comp = [x["compression"] for r in ok for x in r["D1"] if x["compression"] is not None]
+            row["D1"] = dict(own_regime={k: _q(v) for k, v in own.items()}, other_regimes={k: _q(v) for k, v in oth.items()},
+                             compression_ratio=_q(comp))
+            row["D2"] = {k: {m: _draw_spread(_by_draw(ok, k, m)) for m in ("BWT", "FWT")} for k in ("raw", "proj")}
+            if all(isinstance(r["D3"], str) for r in ok):
+                row["D3"] = "not applicable (no F_IV instrument matrix)"
+            else:
+                row["D3"] = dict(lam_min=_q([x for r in ok if isinstance(r["D3"], dict) for x in r["D3"]["lam_min"]]),
+                                 lam_max=_q([x for r in ok if isinstance(r["D3"], dict) for x in r["D3"]["lam_max"]]),
+                                 not_produced={"IV_error": D3_NOT_PRODUCED, "dither_signature": D3_NOT_PRODUCED})
+        arms["|".join(key)] = row
+    return dict(status="diagnostic only: never in a code, a Holm family, the abstract or the conclusions; no ranking",
+                sentence=DIAG_SENTENCE, D1_text=D1_TEXT, D2_text=D2_TEXT,
+                D3_text="lambda_min and lambda_max of the instrument matrix per hour; IV error and dither signature: "
+                        + D3_NOT_PRODUCED, arms=arms, runs=runs)
+
+
+def _by_draw(runs, k, m) -> dict:
+    out = defaultdict(list)
+    for r in runs:
+        out[r["draw"]].append(r["D2"][k][m])
+    return out
+
+
+def diagnostics_rows(diag: dict) -> list:
+    """Long-format rows (DIAG_CSV_COLS) of every run: D1 E per (visit end, regime, estimate) and compression ratio,
+    D2 per run, D3 per hour; a run without a probe gives one row with status 'not stored' and an empty value."""
+    rows = []
+    for r in diag["runs"]:
+        b = {c: r.get(c) for c in ("cell_role", "feeder", "cell", "arm", "draw", "seed", "run_id", "status")}
+        if r["status"] == NOT_STORED:
+            rows.append(dict(b, diagnostic="", quantity="", value="")); continue
+        for x in r["D1"]:
+            for k, E in x["E"].items():
+                for j, v in E.items():
+                    rows.append(dict(b, diagnostic="D1", quantity="E", tick=x["tick"], entry=x["entry"],
+                                     entry_cfg=x["entry_cfg"], regime=j, estimate=k, value=v))
+            rows.append(dict(b, diagnostic="D1", quantity="compression_ratio", tick=x["tick"], entry=x["entry"],
+                             entry_cfg=x["entry_cfg"], value="" if x["compression"] is None else x["compression"]))
+        for k, v in r["D2"].items():
+            for m in ("BWT", "FWT"):
+                rows.append(dict(b, diagnostic="D2", quantity=f"{m}_X", estimate=k, value="" if v[m] is None else v[m]))
+        if isinstance(r["D3"], dict):
+            for t, lo, hi in zip(r["D3"]["h_t"], r["D3"]["lam_min"], r["D3"]["lam_max"]):
+                rows.append(dict(b, diagnostic="D3", quantity="lam_min", tick=t, value=lo))
+                rows.append(dict(b, diagnostic="D3", quantity="lam_max", tick=t, value=hi))
+    return [{c: ("" if row.get(c) is None else row.get(c)) for c in DIAG_CSV_COLS} for row in rows]
+
+
+def write_diagnostics_csv(diag: dict, path) -> str:
+    import csv
+    with open(path, "w", newline="") as fh:
+        w = csv.DictWriter(fh, fieldnames=DIAG_CSV_COLS); w.writeheader()
+        for row in diagnostics_rows(diag):
+            w.writerow(row)
+    return str(path)

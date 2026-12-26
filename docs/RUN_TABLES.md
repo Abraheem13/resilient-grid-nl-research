@@ -51,6 +51,8 @@ One run gives one row per metric cell (`protocol.metrics.ENDPOINTS`):
 | `VM_run`, `VI_run` | float | same over the run's kept ticks (whole-run cells) |
 | `J_ss_run`, `J_mix`, `J_mix_ratio_of_sums`, `n_mix_visits` | float/int | 33-i only |
 | `n_box` | int | box-change minutes (after the freeze only) |
+| `n_br` | int | P6 (FR D-028 §9.10): ticks with X̃ outside 𝓗 after projection. A breach aborts the run (`CERT_BREACH`), so this is 0 or 1. Blank for B1, B_nc and the unprojected safety pair |
+| `n_osc`, `n_osc_ticks` | int | sustained coherent set-point oscillation events and their ticks (A6 detector `control/oscillation.py`, run time, every arm). Blank where not measured. Excerpts: section "Oscillation excerpts" |
 | `energised_min`, `energised_max` | int | energised-bus count of the run (P-14) |
 | `traj_sha256`, `code_tree_sha256`, `gamma0_sha256`, `offline_state_sha256` | str | provenance |
 | `ref_orc_run_id`, `ref_nc_run_id` | str | the U1 and B_nc runs used |
@@ -105,7 +107,8 @@ One JSON per feeder (TP-1 = case33bw, TP-2 = mvrural_x2).
   - `status` is `OK` or `no_feasible_configuration`. An arm that is not `OK` has null m values; A5 excludes it from the comparator choice (A6 §1.4).
 - `arms[arm].selection` holds the same keys, plus:
   - `winner` and `hp`;
-  - `not_converged`, `n_infeasible`, `infeasible_codes` and `flag` ("tuning failures: k");
+  - `not_converged`, `n_infeasible`, `infeasible_codes` and `flag` ("tuning failures: k"). These count run failures only;
+  - `n_infeasible_osc`: trials made infeasible (+inf) by n_osc > 0 in a draw (FR D-028 §9.10 item 1, every arm, B0 and B1 included). Per trial: `n_osc` and `infeasible` = `SUSTAINED_OSC`. These trials are not in the failure flag;
   - for B1 only: `selection_1547` and `winner_inside_1547`.
 - `arms[arm].selection.terms` = {`m_i`, `m_ii`, `m_iii`, `VM`} (the same winner means; null if not `OK`). The untuned
   B0 also carries `arms["B0"].terms`. This is what A5's `analysis.tuning_from_record` reads.
@@ -162,6 +165,15 @@ compact file. The loader and the tuning read `cost` (`loader.trace_cost`); on a 
 the trajectory hash is over the full trajectory, so golden hashes are unchanged. Measured on draw 2000 (B0, B6, both
 feeders): full 0.31-0.33 MB/day, compact 0.012 MB/day (0.024 upper bound with v_int non-zero). Production worst case
 (10 seeds, 12 months, all escalations, full audit, B1-1547): about 70 GB, 87 GB with the launcher's 1.25 headroom.
+
+## Oscillation excerpts (FR D-028 §9.10; format A8_wave2_report.md §21.1)
+`osc_event_<k>.npz` in the run folder: one per event, for at most 20 events per run. Each holds the ticks from s − 120 to s + 120 around the event start s: q_c, q, d, Q_max, the box, X̃, X̂, the true X, and A6's window statistics. Read them with `loader.osc_excerpts(root, spec, n_osc)` or `osc_record.read_excerpts`. The manifest's `osc` block says how many were not stored. Nothing is stored for a learning arm before the freeze.
+
+## Estimator probe (D1 to D3; format A8_wave2_report.md §22.1)
+`probe.npz` in the run folder of every arm with an estimate. It holds the raw and the projected estimate at the start and end of the run, at every visit end and just before the next visit, and, for F_IV arms, the hourly λ_min and λ_max of S_zz. Read it with `loader.read_probe(root, spec)`: `None` means "not stored". Size: at most 0.46 MB per year-run before compression. CPU: about 0.4 ms per simulated day.
+
+## Tuning-record hashes (A10 R-2)
+`scripts/launch.py` writes the full sha256 of each tuning record (and of the escalation record) into `launch/decisions.json` under `records`, before it writes the file. The launcher (before every stage) and `analyse.py` both refuse a record whose sha differs, or a record that has no recorded sha. `analyse.py` also re-derives each record from `results/tuning` with `tuning.evaluate(read_only=True)` and refuses a difference (`manifest.json` → `inputs.tuning_record_check`).
 
 ## S-T (FR D-028 §9.8)
 Rows `secondary_T_ref` (B_nc, U1) and `secondary_T` (hp_key `top<k>`, k = 1..4): the arm's trials ranked by J_tune

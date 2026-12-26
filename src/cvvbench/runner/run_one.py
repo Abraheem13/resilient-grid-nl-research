@@ -35,7 +35,7 @@ from ..estimators import base
 from ..estimators.reference_arms import B0, U2
 from ..grid import configs as gcfg
 from ..grid import library as glib
-from . import checkpoint, manifest, offline, world
+from . import checkpoint, manifest, offline, osc_record, probe, world
 
 T_CPU = time.process_time
 BOX_CHANGE_WITHHELD_BEFORE_FREEZE = True        # D-020 item 5 (switch; the ruling)
@@ -283,6 +283,25 @@ def run(spec: RunSpec, run_dir: pathlib.Path | None = None, *, return_trace: boo
     count_bc = not (timing_only and BOX_CHANGE_WITHHELD_BEFORE_FREEZE)
     viol = not timing_only                     # I-064: all-bus VM flag and v(t) are outcome fields, after the freeze only
     from ..protocol.metrics import BAND
+    # FR D-028 §9.10 / A6 §10: sustained-oscillation count (read-only, never feeds back, never aborts). Computed in
+    # every mode (timing realism); before the freeze nothing of it is stored for a learning arm (prompt
+    # 2026-12-25_oscillation_apply A8 item 1). Excerpts: A8_wave2_report.md §21.1.
+    osc_withheld = timing_only and spec.arm in manifest.LEARNING_ARMS
+    if spec.arm == "B1":
+        osc_step = dict(kind="droop", **{k: float(v) for k, v in dataclasses.asdict(dP.P).items()})
+    elif est is None:
+        osc_step = dict(kind="none")
+    else:
+        osc_step = dict(kind="ofo", alpha=float(P.alpha), rho=float(P.rho), v_ref=float(P.v_ref), a_d=float(P.a_d))
+    osc = osc_record.OscRecorder(m, a_d, lambda ci_, Vn_: W.plants[ci_].sens_q(Vn_),
+                                 None if (run_dir is None or osc_withheld) else run_dir,
+                                 dict(spec=spec.canonical(), run_id=manifest.run_id(spec.canonical())), osc_step)
+    # D1-D3 probe (prompt 2026-12-25_estimator_probe; A8_wave2_report.md §22.1): arms with an estimate only; the same
+    # withholding as the oscillation count; read-only.
+    prb = None if est is None else probe.ProbeRecorder(
+        sched.entries, first_day * 1440, spec.days * 1440 - 1, None if (run_dir is None or osc_withheld) else run_dir,
+        dict(spec=spec.canonical(), run_id=manifest.run_id(spec.canonical())))
+    fiv = getattr(est, "fiv", None)
     # ---- state (possibly resumed) ----
     st = dict(day=first_day, q_c=np.zeros(m), prev=None, digest=hashlib.sha256(b"cvvbench-traj-v1").hexdigest(),
               box_change=0, xi_scaled=0, cpu=dict(plant=0.0, sens=0.0, est=0.0, proj=0.0, ofo=0.0, d4=0.0, other=0.0),
@@ -303,6 +322,12 @@ def run(spec: RunSpec, run_dir: pathlib.Path | None = None, *, return_trace: boo
                 Vw[int(k)] = np.asarray(v)
             if dP is not None:                               # A6 (D-026): B1 adapted reference L
                 dP.load_state_dict(s.get("droop") or {})
+            if s.get("osc") is None:
+                raise ValueError(f"{run_dir}: checkpoint without the oscillation detector state (older code): "
+                                 "delete the checkpoint and run again")
+            osc.load_state_dict(s["osc"])
+            if prb is not None:
+                prb.load_state_dict(s.get("probe") or {})
             if est is not None:
                 est.load_state_dict(s.get("est", {}))
                 if proj is not None:
@@ -431,6 +456,9 @@ def run(spec: RunSpec, run_dir: pathlib.Path | None = None, *, return_trace: boo
                 elif spec.arm == "B1":
                     q_c = droop.step(q_c, v, qmax, dP)
                 prev = dict(v=v, q=q, p=pk, d=d)
+                osc.tick(t, q, d, qmax, ci, Vn, Xc if est is not None else None, Xh if est is not None else None)
+                if prb is not None:
+                    prb.tick(t, ci, Xh, Xc, fiv)
                 hday.update(q_c.tobytes()); hday.update(q.tobytes())
                 if buf is not None:
                     buf["q_c"].append(np.array(qc_t)); buf["q"].append(q.copy()); buf["d"].append(d.copy())
@@ -439,6 +467,7 @@ def run(spec: RunSpec, run_dir: pathlib.Path | None = None, *, return_trace: boo
                 if _tick_wall is not None:
                     _tick_wall.append(time.perf_counter() - w0)
             digest = hday.hexdigest()
+            osc.end_block()                                  # the detector's block = the day (window carries over)
             if buf is not None:
                 if run_dir is not None and not timing_only:
                     run_dir.mkdir(parents=True, exist_ok=True)
@@ -455,11 +484,15 @@ def run(spec: RunSpec, run_dir: pathlib.Path | None = None, *, return_trace: boo
                     day=day + 1, q_c=q_c, digest=digest, box_change=nbc, xi_scaled=nxi, cpu=acc, const_ok=const_ok,
                     prev=prev, Vw={str(i): v for i, v in enumerate(Vw) if v is not None}, off_until=off_until,
                     est=est.state_dict() if est is not None else {}, proj=proj.state_dict() if proj is not None else {},
-                    droop=dP.state_dict() if dP is not None else {}))
+                    droop=dP.state_dict() if dP is not None else {}, osc=osc.state_dict(),
+                    probe=prb.state_dict() if prb is not None else {}))
             if stop_after_day is not None and day + 1 >= stop_after_day:
                 return dict(status="INTERRUPTED", day=day + 1)
     except RunAborted as e:
         status = e.status
+    osc_out = osc.finish()                                   # the partial last day of an aborted run included
+    if prb is not None:
+        prb.write(status)
     loop = sum(acc.values())
     nd = spec.days - first_day
     out = dict(spec=spec.canonical(), run_id=manifest.run_id(spec.canonical()), status=status, frozen=is_frozen,
@@ -474,6 +507,13 @@ def run(spec: RunSpec, run_dir: pathlib.Path | None = None, *, return_trace: boo
                ofo=dict(rho=float(P.rho), v_ref=float(F.v_ref)),      # cost parameters for the loader (not outcomes)
                gamma0_sha256=None if g0_meta is None else g0_meta["gamma0_sha256"],
                gamma0_recording_sha256=None if g0_meta is None else g0_meta["recording_sha256"])
+    if osc_withheld:
+        out["osc"] = dict(withheld="learning arm before the freeze (timing draw): no count or excerpt is stored")
+    else:                                    # FR §9.10 item 1: P6 as n_br (ticks with X~ outside H after projection)
+        out.update(osc_out)                  # and n_osc / n_osc_ticks; a breach aborts the run, so n_br is 0 or 1
+        out["n_br"] = None if (est is None or unproj) else int(status == "CERT_BREACH")
+        out["probe"] = (None if prb is None else
+                        dict(stored=prb.out_dir is not None, rows=len(prb.rows), hours=len(prb.hours) if fiv is not None else 0))
     if not timing_only:
         out["box_change_minutes"] = int(nbc)
         if excite:

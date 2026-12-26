@@ -140,6 +140,7 @@ class Contrast:
     arm: str = ""                    # roster key (D-027 §3): (cell, arm, vs, test); empty -> parsed from `contrast`
     vs: str = ""
     run_failures: int = 0            # D-027 §4: failed runs (after one re-run) of this arm or the comparator here
+    failure_who: str = ""            # A10 R-1: whose runs failed and how many, e.g. "comparator B2, 10"
     failure_rule_hit: bool = False   # >= 10 % of an arm's runs failed, a whole draw lost, or the comparator failed
     draws_used: int = 0              # draws with evaluable pairs (printed for a failure-rule slot, FR §8.2)
     draws_total: int = 0
@@ -345,7 +346,7 @@ def decide(c: Contrast) -> Contrast:
     trig = _item9(c); c.item9 = list(trig)
     if c.failure_rule_hit and trig:                # FR §8.2: never in [d]; audit and escalation still run (point form)
         c.flags.append(f"item 9 on {c.draws_used} of {c.draws_total} draws; slot under the failure rule; not counted")
-    c.base_code = (f"inconclusive (run failures: {c.run_failures})" if c.failure_rule_hit else code)
+    c.base_code = (failure_code(c.failure_who, c.run_failures) if c.failure_rule_hit else code)
     if trig and not c.eligible:
         c.flags.append("item 9 (unexpected finding, audit required): " + "; ".join(trig))
         if code != "L":
@@ -355,7 +356,7 @@ def decide(c: Contrast) -> Contrast:
     if c.audit and not trig:
         c.flags.append("item 9 audit (a)-(d) runs on the point-estimate trigger")
     if c.failure_rule_hit:                         # D-027 §4: a failing learner (or comparator) cannot become T
-        code = f"inconclusive (run failures: {c.run_failures})"
+        code = failure_code(c.failure_who, c.run_failures)
     elif c.run_failures:
         c.flags.append(f"run failures dropped pairwise: {c.run_failures} (draw, seed) pairs, never imputed (D-027 §4)")
     c.code = code
@@ -372,8 +373,19 @@ def summarise_ties(contrasts: list) -> dict:
                      f"{n_l} of {len(T)} are in cells where the margin exceeds the value at stake")
 
 
+def failure_code(who: str, n: int) -> str:
+    """D-027 §4 voided code, naming whose runs failed and how many (A10 R-1, FR §8.6): "inconclusive (run failures:
+    comparator B2, 10)". A void that names no failed run is refused, never printed as "run failures: 0"."""
+    if who:
+        return f"inconclusive (run failures: {who})"
+    if int(n) > 0:
+        return f"inconclusive (run failures: {int(n)})"
+    raise ValueError("failure rule hit but no failed run named (would print 'run failures: 0')")
+
+
 def vm_noninferiority(cell: str, vm: list, contrast: str = "", arm: str = "", vs: str = "B0",
-                      cert_breach: bool = False, failure_rule_hit: bool = False, run_failures: int = 0) -> dict:
+                      cert_breach: bool = False, failure_rule_hit: bool = False, run_failures: int = 0,
+                      failure_who: str = "") -> dict:
     """OC-9 per cell and arm (F2, F5): NI holds only if every procedure shows it; harm only if every procedure shows
     it. p = max over procedures (for Holm). D-027 §4: a CERT_BREACH reads 'not shown (certificate breach)'; the
     failed-run rule reads 'inconclusive (run failures: k)'."""
@@ -385,7 +397,7 @@ def vm_noninferiority(cell: str, vm: list, contrast: str = "", arm: str = "", vs
     if cert_breach:
         code = "not shown (certificate breach)"
     if failure_rule_hit:
-        code = f"inconclusive (run failures: {run_failures})"
+        code = failure_code(failure_who, run_failures)
     flags = [_zero_flag(vm)] if _zero_flag(vm) else []
     return dict(cell=cell, contrast=contrast, arm=arm, vs=vs, test="vm_ni", holds=code == "NI", per_procedure=per,
                 code=code, p=max(S.p_ni(iv) for iv in vm), exploratory=False, flags=flags)
@@ -425,7 +437,7 @@ def _zero_flag(ivs) -> str:
 
 
 def difference_test(cell: str, arm: str, vs: str, metric: str, ivs: list, failure_rule_hit: bool = False,
-                    run_failures: int = 0) -> dict:
+                    run_failures: int = 0, failure_who: str = "") -> dict:
     """F3 / F4 / E (KR-4) two-sided difference test of (arm - vs); lower is better for cost, VM and VI.
     'W' (arm lower) or 'L' (arm higher) needs every procedure's 95 % CI to exclude 0 on that side AND Holm; else
     'no difference shown'. p = max over procedures of the two-sided p (P-12)."""
@@ -434,7 +446,7 @@ def difference_test(cell: str, arm: str, vs: str, metric: str, ivs: list, failur
     lower = all(iv.ci95[1] < 0 for iv in ivs); higher = all(iv.ci95[0] > 0 for iv in ivs)
     code = "W" if lower else "L" if higher else "no difference shown"
     if failure_rule_hit:
-        code = f"inconclusive (run failures: {run_failures})"
+        code = failure_code(failure_who, run_failures)
     zero = all(iv.estimate == 0 and iv.ci95[0] == 0 and iv.ci95[1] == 0 for iv in ivs)
     zf = _zero_flag(ivs)
     void = failure_rule_hit and any(S.is_void(iv) for iv in ivs)
@@ -489,7 +501,8 @@ def apply_family(tests: list, family: str, roster=None, alpha: float = S.ALPHA, 
                 continue
             own[k] = given.pop(k) if k in given else vm_noninferiority(c.cell, c.vm, c.contrast, c.arm, "B0",
                                                                         failure_rule_hit=c.failure_rule_hit,
-                                                                        run_failures=c.run_failures)
+                                                                        run_failures=c.run_failures,
+                                                                        failure_who=c.failure_who)
         nis = list(own.values()) + list(given.values())
         _check_roster(pool + nis, roster, family)
         items = [(c, 1.0 if c.no_feasible else max(S.p_tost(iv, S.tie_margin(c.comparator_excess)) for iv in c.cost))

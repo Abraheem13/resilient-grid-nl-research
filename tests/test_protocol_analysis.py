@@ -77,8 +77,8 @@ def test_missing_draw_is_an_error_and_failed_runs_follow_the_rule():
         run(SR.make(CFG, drop={("33-ii", "N3"): [(4, s) for s in range(10)]}))
     lost = SR.make(CFG, fail={("33-ii", "N3"): [(4, s, "SOLVER_FAIL") for s in range(10)]}, rng=np.random.default_rng(4))
     an, out = run(lost)
-    assert f2(out)[("33-ii", "tost")].code == "inconclusive (run failures: 10)"
-    assert f2(out)[("33-ii", "vm_ni")]["code"] == "inconclusive (run failures: 10)"
+    assert f2(out)[("33-ii", "tost")].code == "inconclusive (run failures: N3, 10)"
+    assert f2(out)[("33-ii", "vm_ni")]["code"] == "inconclusive (run failures: N3, 10)"
     one = SR.make(CFG, fail={("33-iii", "N3"): [(1, 3, "ESTIMATOR_FAIL")], ("33-iii", "B4"): [(0, 0, "CERT_BREACH")]},
                   rng=np.random.default_rng(5))
     an, out = run(one)
@@ -259,8 +259,8 @@ def test_arm_with_every_run_failed_and_tuning_ties():
                       rng=np.random.default_rng(24))
     an, out = run(allfail)
     t = f2(out)
-    assert t[("33-ii", "tost")].code == "inconclusive (run failures: 50)"
-    assert t[("33-ii", "vm_ni")]["code"] == "inconclusive (run failures: 50)"
+    assert t[("33-ii", "tost")].code == "inconclusive (run failures: N3, 50)"
+    assert t[("33-ii", "vm_ni")]["code"] == "inconclusive (run failures: N3, 50)"
     f3 = [x for x, _ in out["F3"] if "N3" in (x["arm"], x["vs"])]
     assert all(x["code"].startswith("inconclusive (run failures") for x in f3)
     assert out["abstract"]["b"] >= 1 and not out["holm_resolution"]["ok"] and out["holm_resolution"]["needed"]["F5"] == 1399
@@ -555,3 +555,31 @@ def test_infeasible_n3_in_mv_mix_fills_its_f2_slots():
     assert not any(m in ab["d_cells"] for m in ab["no_feasible_slots"])
     assert an.escalation["MV-mix"]["status"].startswith("not applicable")
     assert len(ab["text"].split()) <= 200 and ab["text"].startswith(O.ABSTRACT_FIXED)
+
+
+# ---------------------------------------------- A10 R-1: a voided label names whose runs failed, never "0"
+def test_voided_labels_name_the_failed_arm_and_never_print_zero_failures():
+    import json
+    an0, _ = run(SR.make(CFG, rng=np.random.default_rng(31)))
+    comp = an0.comparator["33-iii"]                                        # the cell's frozen comparator
+    seeds = list(range(len(CFG["seeds"])))
+    fl = {("33-iii", comp): [(d, s, "SOLVER_FAIL") for d in (0, 1) for s in seeds],            # whole draws lost
+          ("33-ii", "B1"): [(0, s, "SOLVER_FAIL") for s in seeds]}
+    _, out = run(SR.make(CFG, fail=fl, rng=np.random.default_rng(31)))
+    texts = []
+    for f in ("F2", "F3", "F4", "F5", "E"):
+        for t, _ in out[f]:
+            for v in ((t.code, t.base_code, t.label) if isinstance(t, O.Contrast) else (t.get("code"), t.get("label"))):
+                if isinstance(v, str):
+                    texts.append(v)
+    blob = json.dumps(texts)
+    assert "run failures: 0" not in blob
+    void = [x for x in texts if x.startswith("inconclusive (run failures")]
+    assert void and all(x != "inconclusive (run failures)" for x in void)
+    c = f"comparator {comp}, {2 * len(seeds)}"
+    f5 = [t for t, _ in out["F5"] if t["cell"] == "33-iii" and t["arm"] != comp]
+    assert f5 and all(t["code"] == f"inconclusive (run failures: {c})" for t in f5)     # B4-B8 VM NI rows (A10 R-1)
+    b1 = [t for t, _ in out["F4"] if t["cell"] == "33-ii" and t["vs"] == "B1"]
+    assert b1 and all(t["code"] == f"inconclusive (run failures: B1, {len(seeds)})" for t in b1)
+    with pytest.raises(ValueError, match="run failures: 0"):
+        O.failure_code("", 0)
