@@ -11,7 +11,7 @@
 | Key dates (KR-6) | G1/G2 gates 2027-02-12; pre-registration 2027-02-26; core matrix 2027-04-30; draft 2027-05-31; audit/QA/FR 2027-06-25; SI deadline 2027-07-15 |
 | Approved title | Shortlist approved (D-010). Working title FR-A confirmed by user (D-011): "Benchmarking Adaptive Sensitivity Learning for Stability-Certified Volt/VAR Control in PV-Rich Distribution Networks under Recurring Operating Regimes" — **FINAL** (D-013 R1: KR-1 triggered, no resilience wording) |
 | HOD status | PENDING HOD APPROVAL (nothing submitted yet) |
-| Compute | Dev: cloud container, 4 CPU, 15 GB RAM, no GPU. C-O2R is CPU-only (A8 Gate 1); core matrix capped at 250 CPU-h and 72 h wall time (D-025). RTX 5080 workstation: Windows, ≈32 GB RAM, cores unknown (D-012), WSL2 approved (D-014) — used for CPU runs only |
+| Compute | Dev: cloud container, 4 CPU, 15 GB RAM, no GPU. C-O2R is CPU-only (A8 Gate 1); core matrix capped at 250 CPU-h and 72 h wall time (D-025). RTX 5080 workstation: Windows 11, Core Ultra 7 265K (20 cores), 64 GB RAM; WSL2 approved (D-014) but not installed: Smart App Control blocks unsigned programs, the administrator is asked (2026-12-26) — used for CPU runs only |
 | Repository | https://github.com/Abraheem13/resilient-grid-nl-research (public, D-029) |
 
 ## Phase status
