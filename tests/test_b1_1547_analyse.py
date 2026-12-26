@@ -287,7 +287,7 @@ def test_analyse_dry_run_after_temporary_freeze(tmp_path):
     assert {"codes.json", "abstract.json", "s_all.json", "tables/runs.csv", "tables/windows.csv", "tables/days.csv",
             "tables/arms.csv", "tables/completeness.json"} <= set(out["outputs"])
     assert set(out["inputs"]["tuning_record"]) == {"case33bw", "mvrural_x2"} and out["b1_1547"]["case33bw"] == "B1-1547 = B1"
-    assert out["inputs"]["analysis"]["g2"]["path"].endswith("configs/analysis/g2_inputs.yaml")
+    assert out["inputs"]["analysis"]["g2"]["path"].replace("\\", "/").endswith("configs/analysis/g2_inputs.yaml")
     assert out["inputs"]["analysis"]["entropy"] == "frozen" and out["inputs"]["analysis"]["B"] == 199
     assert out["escalation"] and not any("escalated" in v for v in out["escalation"].values()), out["escalation"]
     hashed = [tmp_path / d for d in ("src", "configs", "scripts", "prereg")] + [tmp_path / "pyproject.toml", tmp_path / "uv.lock"]
@@ -297,5 +297,5 @@ def test_analyse_dry_run_after_temporary_freeze(tmp_path):
                and not o.startswith(("/proc", "/dev", "/sys", "/etc/localtime", "/usr/share/zoneinfo"))]
     assert outside == [], outside
     assert any(pathlib.Path(o).is_relative_to(tmp_path / "results" / "runs") for o in out["opened"])   # the hook saw reads
-    assert any(o.endswith("configs/analysis/g2_inputs.yaml") for o in out["opened"])
+    assert any(o.replace("\\", "/").endswith("configs/analysis/g2_inputs.yaml") for o in out["opened"])
     assert not (REPO / "prereg" / "SHA256SUMS").exists()

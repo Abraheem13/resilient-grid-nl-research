@@ -62,5 +62,5 @@ def test_code_tree_sha_covers_names_and_contents(tmp_path, monkeypatch):
     first = manifest.code_tree_sha()
     assert first == h.hexdigest()
     (tmp_path / "src" / "a.py").write_bytes(b"x"); second = manifest.code_tree_sha()
-    (tmp_path / "src" / "a.py").rename(tmp_path / "src" / "b.py")
+    (tmp_path / "src" / "a.py").rename(tmp_path / "src" / "c.py")
     assert len({first, second, manifest.code_tree_sha()}) == 3

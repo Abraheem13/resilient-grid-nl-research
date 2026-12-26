@@ -97,7 +97,9 @@ function Check-LineEnds {
     foreach ($d in @("src", "configs", "scripts", "prereg", "tests")) {
         $p = Join-Path $Root $d
         if (-not (Test-Path $p)) { continue }
-        foreach ($f in @(Get-ChildItem -LiteralPath $p -Recurse -File -Include *.py, *.yaml, *.yml, *.json, *.md, *.txt, *.toml, *.sh, *.ps1)) {
+        # Filter by extension here: Windows PowerShell 5.1 ignores -Include together with -LiteralPath.
+        $text = @(".py", ".yaml", ".yml", ".json", ".md", ".txt", ".toml", ".sh", ".ps1")
+        foreach ($f in @(Get-ChildItem -LiteralPath $p -Recurse -File | Where-Object { $text -contains $_.Extension })) {
             $b = [IO.File]::ReadAllBytes($f.FullName)
             if ([Array]::IndexOf($b, [byte]13) -ge 0) { $bad += $f.FullName.Substring($Root.Length + 1) }
         }
