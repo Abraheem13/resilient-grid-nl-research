@@ -22,15 +22,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [check, estimators, protocol, tables, launch, gaps, dry, b1]
-        include:
-          - {part: estimators, t: "tests/test_estimators_a6.py tests/test_estimator_contract.py tests/test_metamorphic_nl.py tests/test_mult_adds_a6.py tests/test_oscillation_a6.py tests/test_ofo_droop.py tests/test_droop_d026.py tests/test_speedups.py tests/test_compact_trace.py tests/test_costing.py"}
-          - {part: protocol, t: "tests/test_protocol_analysis.py tests/test_protocol_descriptive.py tests/test_protocol_diagnostics.py tests/test_protocol_g2_inputs.py tests/test_protocol_metrics.py tests/test_protocol_outcomes.py tests/test_protocol_stats.py tests/test_protocol_tables.py"}
-          - {part: tables, t: "tests/test_e2e_tables.py tests/test_a10_fix.py tests/test_d022.py tests/test_d023.py tests/test_wave2.py tests/test_post_freeze.py"}
-          - {part: launch, t: "tests/test_launch.py"}
-          - {part: gaps, t: "tests/test_analyse_gaps.py"}
-          - {part: dry, t: "tests/test_analyse_dry_runs.py"}
-          - {part: b1, t: "tests/test_b1_1547_analyse.py"}
+        part: [check, tol]
     runs-on: windows-latest
     timeout-minutes: 200
     steps:
@@ -51,8 +43,8 @@ jobs:
           if ("${{ matrix.part }}" -eq "check") {
             powershell -NoProfile -ExecutionPolicy Bypass -File scripts\workstation.ps1 check *>&1 | Tee-Object -FilePath ..\part.log
           } else {
-            $env:CVVBENCH_DATA = "$env:USERPROFILE\cvvbench\data"
-            & "$env:USERPROFILE\cvvbench\uv\uv.exe" run --frozen pytest -q -p no:cacheprovider -rfEs --tb=short ("${{ matrix.t }}" -split " ") 2>&1 | Tee-Object -FilePath ..\part.log
+            $env:CVVBENCH_DATA = "$env:USERPROFILE\cvvbench\data"; $env:PYTHONUTF8 = "1"
+            & "$env:USERPROFILE\cvvbench\uv\uv.exe" run --frozen python .github\win_tol.py 2>&1 | Tee-Object -FilePath ..\part.log
           }
           $c = $LASTEXITCODE; $t = Get-Content ..\part.log
           $t | Select-String "^(FAILED|ERROR|SKIPPED)|STOP" | Select-Object -First 7 | ForEach-Object { "::notice::hit: $_" }
