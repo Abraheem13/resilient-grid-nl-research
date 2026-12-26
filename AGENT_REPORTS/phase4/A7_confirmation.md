@@ -79,3 +79,71 @@
 - m-b, because of time.
 - The analysis code for S-ALL beyond the column sources.
 - Item 4, which comes in part 2.
+
+---
+
+# Part 2 (2026-12-26): diff ddf6dd0..HEAD (e779ca0)
+
+| Field | Value |
+|---|---|
+| Prompt | `_prompts/2026-12-26_confirmation_part2.md`, section "A7"; FR §9.10–§9.13; plan v2.16 |
+| Read on | `/tmp/claude-0/s/127954732872/scratchpad/orch/snap/repo` and the repository (read-only `git diff`) |
+| Ran | `tests/test_osc_runner.py` and `tests/test_probe.py`: 12 passed. My own loop check (`a7conf/radius.py`) and the m-b replicates (`a7conf/mb.py`, `mb.log`). Synthetic data only. |
+
+## Closure of D-1 and K-1
+
+| Item | Status | Evidence |
+|---|---|---|
+| **D-1** (D1–D3 inputs) | **Closed** | `runner/probe.py` stores X̂ᴸ (`X_raw`) and X̃ (`X_proj`) at the run start, every entry end, the tick before every entry, and the run end. For F_IV arms it also stores the hourly λ_min/λ_max of `fiv.Szz`. There is one F_IV implementation (`estimators/arm.py`, `common.FIV`), so no arm is missed. D2 uses the "tick before entry" estimate (plan l. 411). D3's IV error and dither signature are struck in the plan before the freeze (l. 412, FR §9.12), so they are not a silent drop. |
+| **K-1** (n_osc in every run) | **Closed** | `run_one` feeds `OscRecorder` every tick, in every mode, and writes `n_osc`, `n_osc_ticks` and `osc{…}` into every manifest, aborted runs included (`finish()` after `RunAborted`). `loader.RUN_COLS` carries `n_br`, `n_osc` and `n_osc_ticks`, also on failed runs. A missing count stays blank, never 0. |
+
+## Item 4: does the spectral radius belong to the loop that really runs?
+
+**Yes.** `analysis.increment_radius` takes the spectral radius of I − α(X̃ᵀX + ρI). That is the exact linearisation of `ofo.step`, q⁺ = clip(q_c − α(X̃ᵀ(v − v_ref) + ρq_c)) with v ≈ V₀ + X(q_c + d), inside the box. Each ingredient matches the running loop:
+
+- **Sign:** the negative-gradient step ✓.
+- **Step and ridge:** α and ρ are the run's own `P.alpha` and `P.rho`, written into the excerpt metadata (`osc_step`) ✓.
+- **Estimate:** X̃ is the estimate the step used at that tick. It is logged after `proj(Xh)`, so it is the projected one; for constant arms it is V[0]; for the unprojected safety pair it is X̂, but those arms are not KR-5 arms ✓.
+- **True sensitivity:** X is `W.plants[ci].sens_q(Vn)` at the solved voltage of the same tick and configuration ✓.
+- **Dither:** it enters only as an additive forcing X·d, which is correctly outside the map ✓.
+
+**My check with the real `ofo.enter_tick` and `ofo.step`** (linear plant, wrong estimate, α chosen so the radius is 0.95 or 1.05):
+
+| Radius from the audit | Measured growth per tick of the q_c increments | n_osc |
+|---|---|---|
+| 0.950 | 0.951 | — |
+| 1.050 | 1.048 | 1 |
+
+**Detector input in every mode:**
+- OFO: q − d = the entered q_c ✓.
+- B3 excitation: d = ξ and q = q_c + ξ ✓.
+- B1: the clipped droop state, with d = 0 ✓.
+- B_nc: 0 ✓.
+
+**Notes (no fix needed before the freeze):**
+- **n-1.** The map holds X̃ fixed, so it omits the estimator's own coupling to q. This is acceptable because the verdict is "unstable" if either the map radius or the data-based 120-tick r̂ is ≥ 1, and "ringing" needs both < 1 (`audit_osc_event`). Methods should say "radius of the frozen-estimate map".
+- **n-2.** A disconnected DER feeds the detector q = 0, while its q_c keeps integrating. Its column is still in the map, although it has no feedback path while it is off. The effect is limited to outage periods, after which q_c is reset at the event; at most it makes the radius conservative.
+- **n-3.** The box is not linearised. This is documented, and it is conservative for KR-5.
+
+**Resume:** `test_resume_gives_same_counts_and_excerpts` and `test_probe_resume_identical_and_fiv_hourly` pass. The detector window, the excerpt tail, open excerpts and probe rows are all in the checkpoint. A checkpoint without the oscillation state refuses to resume ✓.
+
+**Withheld before the freeze:**
+- `timing_only = not is_frozen`. For `LEARNING_ARMS`, nothing is returned or written before the freeze: no count, no excerpt (`out_dir=None`) and no probe. `test_learning_arm_withheld_before_freeze` and `test_probe_withheld_for_learning_arm_before_freeze` pass ✓.
+- **n-4.** The counts do sit in the checkpoint state. This is only reachable if a timing run passes day 30, while timing runs are 7 days, and the checkpoint is cleared at OK. It is acceptable.
+- **n-5.** B3 and B4 are not in `LEARNING_ARMS`, so their draw-2000 counts are stored. This is consistent with the PHASE4_BRIEF list.
+
+## m-b: false L at truth 0 with a run effect
+
+- **Runs:** `a7conf/mb.py`, 40 null studies with every true difference 0 and a run-level seed SD of 0.3, giving 240 F2 contrasts.
+- **Result:** **0 false L**. The recheck's harm runs had 1 false L in 125 null contrasts, so the pooled rate is **1/365 ≈ 0.3 %**.
+- **Codes:** T 49, inconclusive 191. The abstract count k was ≥ 1 in 1/40 studies.
+- **Closed.** Results can print "simulated false-L rate under a run effect ≈ 0.3 %" beside A5's table.
+
+**n-6 (note).** `c.worse` is set in `decide` before Holm. When Holm turns T into "inconclusive" (`apply_family`, l. 515–516), the flag stays True. This was seen once in 33-ii. It has no effect on any output, because the abstract `k` and the T summaries filter on the final code or class. For hygiene, `apply_family` could clear `worse` and `worse_any` when it demotes a code.
+
+## Part 2 findings
+
+- **Must fix before the freeze:** none.
+- **Notes:** n-1 to n-6 above. The one Methods sentence (n-1) is: "radius of the frozen-estimate map; the verdict also needs the data-based r̂ < 1".
+
+**freeze**

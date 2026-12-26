@@ -146,3 +146,6 @@
 - The usage limit of 25 December stopped A3, A8 and A9; A8's last work (analyse.py: folder check, probes) was complete, was read by the orchestrator and is part of the confirmation, part 2.
 - Plan v2.16 (D-028 §9.12 item 3, §9.13): A1 finds no remaining difference between plan and code.
 - Full test suite started on a copy of fd97039; confirmation part 2 (A10, A7) started on the diff ddf6dd0..e779ca0.
+- Confirmation part 2: A10 "freeze" (after P2-1 and P2-2, both fixed and re-checked, I-102); A7 "freeze", no must-fix. A7 reproduced the audit radius with the real loop (0.950 against 0.951 measured growth, 1.050 against 1.048). Simulated false-L rate under a run effect: 0 of 240 null contrasts (1 of 365 pooled with the earlier recheck).
+- To carry into the plan text with the timing values: "radius of the frozen-estimate map; the verdict also needs the data-based r-hat < 1" (A7 n-1). A7 n-6 (worse flag after a Holm demotion) reaches no output and stays as it is.
+- Full test suite restarted on 96925d1, after the P2 fixes.
