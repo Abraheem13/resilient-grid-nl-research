@@ -2,6 +2,7 @@
 
     python scripts/build_inputs.py --out <dir>            # rebuild both vertex sets, compare with the frozen files
     python scripts/build_inputs.py --install <file> ...   # copy transferred frozen files into $CVVBENCH_DATA, SHA-checked
+    python scripts/build_inputs.py --restore <name>.npy   # no transfer: rebuild + configs/feeders/<name>.low24.bin, SHA-checked
 
 Frozen inputs the runner needs: the two A5 vertex sets (configs/feeders/*.yaml `vertex_set`). Everything else
 (profiles, networks, X0, the library) is rebuilt at run time from the wheel and is covered by the AC validation suite and
@@ -31,9 +32,21 @@ if __name__ == "__main__":
     from cvvbench.runner import world
 
     ap = argparse.ArgumentParser()
-    ap.add_argument("--out"); ap.add_argument("--install", nargs="+")
+    ap.add_argument("--out"); ap.add_argument("--install", nargs="+"); ap.add_argument("--restore")
     a = ap.parse_args()
     decls = {f: feeders.load_decl(f)["vertex_set"] for f in feeders.FEEDERS}
+    if a.restore:
+        dest = pathlib.Path(os.environ.get("CVVBENCH_DATA", ""))
+        if not os.environ.get("CVVBENCH_DATA") or not dest.is_dir():
+            sys.exit("set CVVBENCH_DATA to an existing directory first")
+        f, d = next((f, d) for f, d in decls.items() if d["file"] == a.restore)
+        low = pathlib.Path(__file__).resolve().parents[1] / "configs" / "feeders" / f"{pathlib.Path(a.restore).stem}.low24.bin"
+        tmp = dest / f".{a.restore}.tmp.npy"
+        np.save(tmp, rebuild.restore_low24(rebuild.rebuild(rebuild.parts(f)), low.read_bytes()))
+        if frozen.sha256(tmp) != d["sha256"]:
+            tmp.unlink(); sys.exit(f"FAIL {a.restore}: the restored bytes do not have the declared SHA-256; transfer the file")
+        os.replace(tmp, dest / a.restore); print(f"OK   {a.restore} rebuilt and restored in {dest} (SHA-256 verified)")
+        sys.exit(0)
     if a.install:
         dest = pathlib.Path(os.environ.get("CVVBENCH_DATA", ""))
         if not str(dest) or not dest.is_dir():

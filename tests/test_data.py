@@ -90,3 +90,16 @@ def test_schedule_mvmix_c2_and_c5():
     half = dataclasses.replace(schedules.CELLS["MV-mix"], days=182)
     H = schedules.generate("MV-mix", D, half)                    # C5: counts scale with the episode
     assert sum(e["kind"] == "event" for e in H.entries) == 6 and sum(e["kind"] == "switch" for e in H.entries) == 7 * 12
+
+
+def test_restore_low24_recovers_the_frozen_bytes():
+    """scripts/build_inputs.py --restore: a rebuild that differs in the last digits plus the low 24 bits = the original."""
+    from cvvbench.data import rebuild
+    rng = np.random.default_rng(3)
+    F = rng.uniform(0.1, 1.0, (50, 6, 6)) * rng.choice([-1.0, 1.0], (50, 6, 6))
+    low = (F.view(np.int64).ravel() & 0xFFFFFF).astype("<u4").view(np.uint8).reshape(-1, 4)[:, :3].tobytes()
+    R = F * (1 + rng.uniform(-5e-10, 5e-10, F.shape))
+    assert not np.array_equal(R, F) and rebuild.restore_low24(R, low).tobytes() == F.tobytes()
+    assert rebuild.restore_low24(F * (1 + 1e-6), low).tobytes() != F.tobytes()          # too far: the SHA check refuses
+    with pytest.raises(ValueError, match="another shape"):
+        rebuild.restore_low24(R[:-1], low)

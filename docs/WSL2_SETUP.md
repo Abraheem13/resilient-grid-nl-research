@@ -3,7 +3,9 @@
 **Short way:** after §1 and the clone, `bash scripts/workstation.sh setup`, `check` and `timing` do §2 to §7 (and `run`,
 `status`, `analyse` do §9), with the same commands and without changing `~/.bashrc`. The script keeps its files in
 `~/cvvbench` (`data`, `timing`, `results`), detects the physical cores, times the learning arms with `configs/timing_hp.json`
-(eta-1 at the top of its range, plan §A6.3) and packs the timing for the return. The sections below are the manual steps.
+(eta-1 at the top of its range, plan §A6.3) and packs the timing for the return. If
+`VMV_mvr_x2.npy` is not on the computer, `setup` calculates it there and restores the frozen bytes from
+`configs/feeders/VMV_mvr_x2.low24.bin` (SHA-256 checked), so no file has to be transferred. The sections below are the manual steps.
 
 Copy-paste each block in order. Tested commands are the ones the container runs. Steps that only make sense on the
 workstation (WSL itself, the file transfer, the CI runner) could not be tested by A8 and are marked **untested**.

@@ -46,8 +46,14 @@ cmd_setup() {
   say "frozen input files"; mkdir -p "$CVVBENCH_DATA"
   local name sha src tmp; tmp="$(mktemp -d)"
   while read -r name sha; do
-    src="$(find_input "$name" "$sha")" || stop "$name not found with the declared SHA-256. Save it in the Windows Downloads folder and run setup again."
-    cp "$src" "$tmp/$name"; py scripts/build_inputs.py --install "$tmp/$name"
+    if src="$(find_input "$name" "$sha")"; then
+      cp "$src" "$tmp/$name"; py scripts/build_inputs.py --install "$tmp/$name" </dev/null
+    elif [ -f "configs/feeders/${name%.npy}.low24.bin" ]; then
+      say "$name: calculated on this computer (about 1 min)"; py scripts/build_inputs.py --restore "$name" </dev/null \
+        || stop "$name could not be restored. Save the file in the Windows Downloads folder and run setup again."
+    else
+      stop "$name not found with the declared SHA-256. Save it in the Windows Downloads folder and run setup again."
+    fi
   done <<LIST
 VC612.npy dc5fb111b50364fc25c777462c2e213911d21121a791fb79029dc6029211cde4
 VMV_mvr_x2.npy b808ea2dcaf7840243a92c78443b6a7fba62101bbf2ca8c0520a19f8a095f7b3

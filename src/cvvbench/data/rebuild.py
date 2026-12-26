@@ -28,6 +28,17 @@ def _X(P, F, Lp, Lq, Gp, s):
     return P.sens(V, "q")
 
 
+def parts(feeder: str):
+    """What rebuild() reads of a World, without the frozen vertex set (for a host that does not have it yet)."""
+    from types import SimpleNamespace
+    from ..grid import configs, feeders
+    from ..plants import nominal
+    F = feeders.build(feeder); cl = configs.load(feeder)
+    plants = [nominal.plant_for(F, c) for c in cl]
+    X0 = plants[0].sens(plants[0].solve(plants[0].S_from(*operating.injections(F, "mean"))), "q")
+    return SimpleNamespace(F=F, cfgs=cl, plants=plants, X0=X0, x0_norm=float(np.linalg.norm(X0, 2)))
+
+
 def rebuild(W) -> np.ndarray:
     """Vertex set of world W in the stored units (no X0 prepended for case33bw, X0 first for MV-rural)."""
     F = W.F; n0 = W.x0_norm
@@ -68,3 +79,15 @@ def compare(frozen: np.ndarray, rebuilt: np.ndarray) -> dict:
                 max_rebuilt_to_frozen=float(r2f.max()), hausdorff=float(max(f2r.max(), r2f.max())),
                 bijective=bool(len(set(a.tolist())) == len(frozen)), rel_tol=REL_TOL,
                 within_tol=bool(max(f2r.max(), r2f.max()) <= REL_TOL))
+
+
+def restore_low24(R: np.ndarray, low: bytes) -> np.ndarray:
+    """The frozen doubles from the rebuild R and the low 24 mantissa bits of each frozen value (3 bytes, little-endian,
+    C order). Exact if every rebuilt value is within 2**23 - 1 units in the last place (relative 1e-9) of the frozen
+    one; the caller checks the SHA-256. The bits alone carry no usable SimBench data (the 40 leading bits are absent)."""
+    i = np.ascontiguousarray(R, dtype=np.float64).view(np.int64).ravel()
+    b = np.frombuffer(low, np.uint8).reshape(-1, 3).astype(np.int64)
+    if len(b) != len(i):
+        raise ValueError(f"{len(b)} corrections for {len(i)} values (the rebuild has another shape)")
+    d = ((b[:, 0] | b[:, 1] << 8 | b[:, 2] << 16) - i + (1 << 23)) % (1 << 24) - (1 << 23)
+    return (i + d).view(np.float64).reshape(R.shape)
