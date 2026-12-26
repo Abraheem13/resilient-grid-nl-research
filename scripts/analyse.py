@@ -59,7 +59,7 @@ def _sha(p) -> str:
 
 
 def _json(obj, path):
-    pathlib.Path(path).write_text(json.dumps(obj, indent=1, sort_keys=True, default=_enc))
+    pathlib.Path(path).write_text(json.dumps(obj, indent=1, sort_keys=True, default=_enc), encoding="utf-8", newline="\n")
 
 
 def _enc(x):
@@ -496,7 +496,7 @@ def run(results, out) -> dict:
             A.write_diagnostics_csv(res["diagnostics"], out / "tables" / "diagnostics.csv")
         _json(res["abstract"], out / "abstract.json")
         if isinstance(res["abstract"], dict) and isinstance(res["abstract"].get("text"), str):
-            (out / "abstract.txt").write_text(res["abstract"]["text"] + "\n")
+            (out / "abstract.txt").write_text(res["abstract"]["text"] + "\n", encoding="utf-8", newline="\n")
         timing_p = results / "timing" / "timing.json"                   # 5
         timing = json.loads(timing_p.read_text()) if timing_p.exists() else None
         man["inputs"]["timing"] = _sha(timing_p) if timing_p.exists() else None

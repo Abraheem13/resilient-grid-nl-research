@@ -90,7 +90,7 @@ def log(P: Paths, msg: str) -> None:
     line = f"{_now()}  {msg}"
     print(line, flush=True)
     P.launch.mkdir(parents=True, exist_ok=True)
-    with open(P.log, "a") as fh:
+    with open(P.log, "a", encoding="utf-8", newline="\n") as fh:
         fh.write(line + "\n")
 
 
@@ -135,13 +135,8 @@ def run_specs(specs: list, root: pathlib.Path, workers: int) -> list:
 # ------------------------------------------------------------------------------------------------- checks
 
 def _pid_alive(pid: int) -> bool:
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return False
-    except PermissionError:
-        return True
-    return True
+    from cvvbench import _env
+    return _env.pid_alive(pid)                       # Windows: OpenProcess, never os.kill (it would terminate)
 
 
 def take_lock(P: Paths) -> int:
@@ -176,13 +171,8 @@ def check_env(workers: int) -> None:
 
 
 def _mem_available_mb() -> float | None:
-    try:
-        for line in open("/proc/meminfo"):
-            if line.startswith("MemAvailable:"):
-                return float(line.split()[1]) / 1024.0
-    except OSError:
-        return None
-    return None
+    from cvvbench import _env
+    return _env.mem_available_mb()
 
 
 def trace_mb(draw: int, seed: int, days: int) -> float:

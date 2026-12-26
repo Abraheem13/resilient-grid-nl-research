@@ -1,5 +1,7 @@
 # Native Windows check of the fallback (plan, Compute). GitHub-hosted runner only; branch windows-test or by hand.
 name: windows
+concurrency:
+  group: win-${{ github.sha }}
 on:
   workflow_dispatch:
   push:
@@ -43,3 +45,39 @@ jobs:
         run: |
           uv run --frozen pytest -m "not slow" -p no:cacheprovider -q tests/test_env.py tests/test_data.py tests/test_ac_solver.py tests/test_projection.py tests/test_runner.py tests/test_equal_start.py tests/test_osc_runner.py tests/test_probe.py > t.log 2>&1 || true
           grep -E "^(FAILED|ERROR)|passed|failed" t.log | head -n 9 | cut -c1-400 | sed 's/^/::notice::/'
+  as_on_the_pc:
+    # The way the production PC does it: zip download, Windows PowerShell 5.1, no git, no uv beforehand.
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [check, timing]
+    runs-on: windows-latest
+    timeout-minutes: 200
+    steps:
+      - name: download and setup
+        shell: powershell
+        run: |
+          cd $env:USERPROFILE
+          curl.exe -sSL -o repo.zip "https://codeload.github.com/${{ github.repository }}/zip/${{ github.sha }}"
+          Expand-Archive repo.zip unz -Force
+          Move-Item (Get-ChildItem unz -Directory).FullName resilient-grid-nl-research
+          cd resilient-grid-nl-research
+          powershell -NoProfile -ExecutionPolicy Bypass -File scripts\workstation.ps1 setup *>&1 | Tee-Object -FilePath ..\setup.log
+          $c = $LASTEXITCODE; Get-Content ..\setup.log | Select-Object -Last 6 | ForEach-Object { "::notice::setup: $_" }; exit $c
+      - name: ${{ matrix.part }}
+        shell: powershell
+        env:
+          CVV_TIMING_ARGS: --days 1 --repeats 1
+        run: |
+          cd $env:USERPROFILE\resilient-grid-nl-research
+          powershell -NoProfile -ExecutionPolicy Bypass -File scripts\workstation.ps1 ${{ matrix.part }} *>&1 | Tee-Object -FilePath ..\part.log
+          $c = $LASTEXITCODE; $t = Get-Content ..\part.log
+          $t | Select-String "^(FAILED|ERROR)|Error|STOP" | Select-Object -First 4 | ForEach-Object { "::notice::hit: $_" }
+          $t | Select-Object -Last 5 | ForEach-Object { "::notice::end: $_" }; exit $c
+      - name: run is refused before the freeze
+        if: matrix.part == 'check' && always()
+        shell: powershell
+        run: |
+          cd $env:USERPROFILE\resilient-grid-nl-research
+          powershell -NoProfile -ExecutionPolicy Bypass -File scripts\workstation.ps1 run *>&1 | ForEach-Object { "::notice::run: $_" }
+          exit 0

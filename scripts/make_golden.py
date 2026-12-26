@@ -32,5 +32,5 @@ if __name__ == "__main__":
     g = compute()
     p = pathlib.Path(__file__).resolve().parents[1] / "tests" / "golden" / "timing_draw2000.json"
     if "--write" in sys.argv:
-        p.write_text(json.dumps(g, indent=1, sort_keys=True))
+        p.write_text(json.dumps(g, indent=1, sort_keys=True), encoding="utf-8", newline="\n")
     print(json.dumps({k: v["traj_sha256"][:16] for k, v in g.items()}, indent=1))

@@ -141,7 +141,7 @@ def main(argv=None) -> int:
             print(f"REFUSED: {old.name} exists"); return 2
         sums.replace(old)
         text = f"# amendment {a.amend}: {a.reason.strip()}\n" + text
-    tmp = prereg / ".SHA256SUMS.tmp"; tmp.write_text(text); tmp.replace(sums)
+    tmp = prereg / ".SHA256SUMS.tmp"; tmp.write_text(text, encoding="utf-8", newline="\n"); tmp.replace(sums)
     print(f"WROTE {sums}")
     return 0
 

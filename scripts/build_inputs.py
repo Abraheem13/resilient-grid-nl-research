@@ -92,5 +92,5 @@ if __name__ == "__main__":
     fail |= h != exp
     print(f"{'case33bw':10s} 33-i regime centroids  SHA-256 {h[:12]}...  " +
           ("OK (matches the declared hash)" if h == exp else f"FAIL (declared {exp[:12]}...)"))
-    (out / "build_inputs_report.json").write_text(json.dumps(report, indent=1))
+    (out / "build_inputs_report.json").write_text(json.dumps(report, indent=1), encoding="utf-8", newline="\n")
     sys.exit(1 if fail else 0)

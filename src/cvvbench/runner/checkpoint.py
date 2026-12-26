@@ -40,7 +40,7 @@ def save(run_dir: pathlib.Path, tick: int, state: dict) -> pathlib.Path:
     final = run_dir / f"ckpt_{tick:08d}.npz"; tmp = run_dir / f".ckpt_{tick:08d}.tmp.npz"
     np.savez(tmp, **flat)
     digest = hashlib.sha256(tmp.read_bytes()).hexdigest()
-    (run_dir / f".ckpt_{tick:08d}.sha256.tmp").write_text(digest)
+    (run_dir / f".ckpt_{tick:08d}.sha256.tmp").write_text(digest, encoding="utf-8", newline="\n")
     os.replace(tmp, final)
     os.replace(run_dir / f".ckpt_{tick:08d}.sha256.tmp", run_dir / f"ckpt_{tick:08d}.sha256")
     return final
@@ -65,5 +65,5 @@ def clear(run_dir: pathlib.Path) -> None:
 
 def write_json_atomic(path: pathlib.Path, obj) -> None:
     tmp = path.with_suffix(path.suffix + ".tmp")
-    tmp.write_text(json.dumps(obj, indent=1, sort_keys=True, default=str))
+    tmp.write_text(json.dumps(obj, indent=1, sort_keys=True, default=str), encoding="utf-8", newline="\n")
     os.replace(tmp, path)
