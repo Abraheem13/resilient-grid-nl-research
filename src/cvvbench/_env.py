@@ -184,7 +184,7 @@ def env_record() -> dict:
             pk[p] = None
     cpu = platform.processor()
     try:
-        with open("/proc/cpuinfo") as fh:
+        with open("/proc/cpuinfo" if not IS_WINDOWS else os.devnull) as fh:
             for line in fh:
                 if line.startswith("model name"):
                     cpu = line.split(":", 1)[1].strip()
