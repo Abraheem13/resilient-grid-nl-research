@@ -94,8 +94,20 @@ def main(*a):
         rc = LA.main([str(x) for x in a])
     return rc, buf.getvalue()
 
+# A10 W-1: the launcher needs a passing post-freeze golden check next to the results. Built through the normal
+# functions (golden.postfreeze_result / write_result), here with a synthetic post-freeze reference compared with itself
+# (the Linux pre-freeze values with nothing withheld): no golden episode is run in this chain.
+from cvvbench.runner import golden as GD
+REF_ = json.loads((pathlib.Path(sys.argv[2]) / "golden" / GD.TOLERANCE_NAME).read_text(encoding="utf-8"))
+for e_ in REF_["episodes"].values():
+    e_["withheld"] = []
+def postcheck(res_dir):
+    r_ = GD.postfreeze_result(REF_, REF_, hashlib.sha256(json.dumps(REF_, sort_keys=True).encode()).hexdigest())
+    assert r_["passed"], r_["differences"]
+    GD.write_result(GD.result_path(res_dir), r_)
 out = {}
 out["plan"] = main(RES, "--plan")
+postcheck(RES)
 r1 = main(RES, "--workers", 1); out["first"] = r1[0]
 if r1[0] != 130:
     sys.stderr.write("FIRST LAUNCH: " + r1[1][-4000:])
@@ -130,6 +142,7 @@ st = MOVED / "offline" / "case33bw" / "N3" / "frozen"
 meta = json.loads(st.with_suffix(".json").read_text())
 offline.write_state(st, {"w": np.ones(1)}, {k: v for k, v in meta.items() if k not in ("sha256", "file", "version")})
 m3 = an.run(MOVED, TMP / "out_stale"); out["stale_status"] = m3["status"]
+postcheck(MOVED)
 out["launch_stale"] = main(MOVED, "--workers", 1)
 print("RESULT " + json.dumps(out, default=str))
 '''
@@ -160,6 +173,7 @@ def test_chain_interrupt_continue_complete(chain):
     rc, text = out["second"]
     assert rc == 0, text[-3000:]
     assert "run locks of a stopped launcher removed" in text
+    assert "post-freeze golden check passed on" in text and "sha256" in text     # A10 W-1: logged
     assert out["repeated"] == 0                                         # finished runs are not repeated
     assert out["n_calls_second"] > 0
     dec = out["decisions"]
@@ -421,3 +435,37 @@ def test_real_freeze_needs_launch_and_tuning_folders(tmp_path, monkeypatch):
     AN.SYNTHETIC_SESSION = True
     m = AN.run(tmp_path / "res2", tmp_path / "o4")
     assert "A10 R-2" not in m["status"]
+
+
+def test_launcher_needs_a_passing_post_freeze_check(tmp_path):
+    """A10 W-1: missing, failed, other platform, other code tree -> refused; passing -> accepted (reference sha kept)."""
+    import copy
+    from cvvbench.runner import golden
+    LA = _launch()
+    P = LA.Paths(tmp_path / "results")
+    with pytest.raises(LA.LaunchRefused, match="no post-freeze golden check result"):
+        LA.check_postfreeze(P)
+    R = golden.load(golden.GOLDEN_DIR / golden.TOLERANCE_NAME)
+    for e in R["episodes"].values():
+        e["withheld"] = []
+    sha = "a" * 64
+    path = golden.result_path(P.results)
+    assert path == tmp_path / golden.POSTFREEZE_RESULT
+    g = copy.deepcopy(R); k = sorted(g["episodes"])[0]; g["episodes"][k]["cost"][0]["sum"] *= 1 + 1e-8
+    golden.write_result(path, golden.postfreeze_result(R, g, sha))                 # failed through the normal function
+    with pytest.raises(LA.LaunchRefused, match="did not pass"):
+        LA.check_postfreeze(P)
+    ok = golden.postfreeze_result(R, R, sha)
+    assert ok["passed"]
+    golden.write_result(path, dict(ok, platform="windows-x86_64" if golden.platform_tag() != "windows-x86_64"
+                                   else "linux-x86_64"))
+    with pytest.raises(LA.LaunchRefused, match="checked on"):
+        LA.check_postfreeze(P)
+    golden.write_result(path, dict(ok, code_tree_sha256="0" * 64))
+    with pytest.raises(LA.LaunchRefused, match="another code tree"):
+        LA.check_postfreeze(P)
+    golden.write_result(path, dict(ok, reference_sha256=None))
+    with pytest.raises(LA.LaunchRefused, match="SHA-256 of the post-freeze reference"):
+        LA.check_postfreeze(P)
+    golden.write_result(path, ok)
+    assert LA.check_postfreeze(P)["reference_sha256"] == sha

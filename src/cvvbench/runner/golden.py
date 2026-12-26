@@ -22,6 +22,14 @@ import sys
 import numpy as np
 
 REL_TOL = 1e-9
+# A10_windows_review.md §2 ruling (items 1-5), adopted 2026-12-26 after the Windows failure was seen (before the freeze,
+# no learner run, no evaluation draw): values in % of J_nc that are a DIFFERENCE of two costs are compared in absolute
+# percentage points, their daily numerators against that day's reference cost. Enumerated keys, never judged.
+COST_DIFF_ENDPOINTS = ("J_exc", "J_exc_W", "J_post")
+PP_KEYS = ("primary", "ratio_of_sums", "x_window")      # |diff| <= PP_TOL percentage points
+PP_TOL = 1e-9
+DAY_NUM_KEY, DAY_DEN_KEY = "day_num", "day_den"        # |diff| <= DAY_NUM_TOL x that day's reference day_den
+DAY_NUM_TOL = 1e-11
 REFERENCE_PLATFORM = "linux-x86_64"
 GOLDEN_NAME = "timing_draw2000.json"
 TOLERANCE_NAME = "tolerance_draw2000.json"
@@ -211,6 +219,59 @@ def _cmp(path, ref, got, scale, out):
         out.append(f"{path}: unexpected type {type(ref).__name__}")
 
 
+def _cmp_abs(path, ref, got, tol, out):
+    """Like _cmp, with an absolute bound on floats: tol is a number, or a list (one bound per element of an array)."""
+    if isinstance(ref, dict):
+        if not isinstance(got, dict) or set(ref) != set(got):
+            out.append(f"{path}: keys {sorted(ref)} != {sorted(got) if isinstance(got, dict) else got}")
+            return
+        for k in ref:
+            _cmp_abs(f"{path}.{k}", ref[k], got[k], tol, out)
+    elif isinstance(ref, list):
+        if not isinstance(got, list) or len(ref) != len(got):
+            out.append(f"{path}: length {len(ref)} != {len(got) if isinstance(got, list) else got}")
+            return
+        if isinstance(tol, list) and len(tol) != len(ref):
+            out.append(f"{path}: {len(ref)} values but {len(tol)} bounds")
+            return
+        for i, (x, y) in enumerate(zip(ref, got)):
+            _cmp_abs(f"{path}[{i}]", x, y, tol[i] if isinstance(tol, list) else tol, out)
+    elif isinstance(ref, float) and isinstance(got, float) and math.isfinite(ref) and math.isfinite(got):
+        if not isinstance(tol, float) and not isinstance(tol, int):
+            out.append(f"{path}: no scalar bound")
+        elif abs(got - ref) > tol:
+            out.append(f"{path}: {got!r} vs {ref!r}, absolute {abs(got - ref):.2e} > {tol:g}")
+    else:
+        _cmp(path, ref, got, 0.0, out)                     # NaN, inf, ints, flags, labels: as before (exact)
+
+
+def _cmp_metrics(ref: dict, got: dict, out: list) -> None:
+    """The metrics part: the A10 §2 rule on PP_KEYS and day_num of the cost-difference endpoints, _cmp elsewhere."""
+    if not isinstance(ref, dict) or not isinstance(got, dict) or set(ref) != set(got):
+        _cmp("metrics", ref, got, 0.0, out)
+        return
+    for k in ref:
+        r, g, path = ref[k], got[k], f"metrics.{k}"
+        if not (isinstance(r, dict) and isinstance(g, dict) and r.get("endpoint") in COST_DIFF_ENDPOINTS
+                and set(r) == set(g)):
+            _cmp(path, r, g, 0.0, out)
+            continue
+        for f in r:
+            if f in PP_KEYS:
+                _cmp_abs(f"{path}.{f}", r[f], g[f], PP_TOL, out)
+            elif f == DAY_NUM_KEY:
+                den, num = r.get(DAY_DEN_KEY), r[f]
+                if not (isinstance(den, dict) and isinstance(den.get("array"), list) and isinstance(num, dict)
+                        and set(num) == {"array"} and len(num["array"]) == len(den["array"])):
+                    out.append(f"{path}.{f}: needs per-day arrays of {DAY_NUM_KEY} and {DAY_DEN_KEY} in the reference")
+                    continue
+                bounds = [DAY_NUM_TOL * abs(x) if isinstance(x, float) and math.isfinite(x) else 0.0
+                          for x in den["array"]]
+                _cmp_abs(f"{path}.{f}", num, g[f], bounds, out)
+            else:
+                _cmp(f"{path}.{f}", r[f], g[f], 0.0, out)
+
+
 def _common(ref: dict, got: dict) -> dict:
     """got restricted to the reference's fields where the reference withheld violation fields (made before the freeze)
     and this platform computed them (after the freeze): those are not compared; everything else must match exactly."""
@@ -231,13 +292,15 @@ def _common(ref: dict, got: dict) -> dict:
 
 
 def compare(ref: dict, got: dict) -> list:
-    """Differences beyond the tolerance (an empty list = pass). Ints, bools and strings exact; floats <= REL_TOL."""
+    """Differences beyond the tolerance (an empty list = pass). Ints, bools and strings exact; floats <= REL_TOL
+    relative, except the cost-difference keys of the metrics (A10 §2: PP_KEYS <= PP_TOL pp, day_num <= DAY_NUM_TOL x
+    day_den). The episode cost aggregates of every arm stay at REL_TOL, so a real divergence still fails there."""
     out = []
     if ref.get("version") != TOLERANCE_VERSION:
         out.append(f"reference version {ref.get('version')!r}, expected {TOLERANCE_VERSION}")
     got = _common(ref, got)
-    for part in ("episodes", "metrics"):
-        _cmp(part, ref.get(part), got.get(part), 0.0, out)
+    _cmp("episodes", ref.get("episodes"), got.get("episodes"), 0.0, out)
+    _cmp_metrics(ref.get("metrics"), got.get("metrics"), out)
     return out
 
 
@@ -325,3 +388,83 @@ def check_complete_after_freeze(rec: dict) -> list:
     """After the freeze every episode must carry vm_flag and v_int (nothing withheld)."""
     return [f"{k}: {e.get('withheld')} withheld after the freeze" for k, e in rec.get("episodes", {}).items()
             if e.get("withheld")]
+
+
+# A10 W-1: the launcher starts no run stage without a passing result of this check for this platform and code tree.
+POSTFREEZE_RESULT = "postfreeze_check.json"             # next to the results folder (<results>/../postfreeze_check.json)
+POSTFREEZE_RESULT_VERSION = "cvvbench-postfreeze-check-v1"
+
+
+class PostFreezeCheckError(RuntimeError):
+    pass
+
+
+def result_path(results) -> pathlib.Path:
+    """Default place of the result: next to the results folder (both workstation scripts use it)."""
+    return pathlib.Path(results).absolute().parent / POSTFREEZE_RESULT
+
+
+def _sha256(p) -> str:
+    import hashlib
+    return hashlib.sha256(pathlib.Path(p).read_bytes()).hexdigest()
+
+
+def postfreeze_result(R: dict, got: dict, reference_sha256: str) -> dict:
+    """The result record of the post-freeze check: R = the Linux post-freeze reference, got = compute() here."""
+    from . import manifest
+    bad = check_complete_after_freeze(R) + check_complete_after_freeze(got) + compare(R, got)
+    return dict(version=POSTFREEZE_RESULT_VERSION, passed=not bad, platform=platform_tag(),
+                code_tree_sha256=manifest.code_tree_sha(), reference=POSTFREEZE_NAME,
+                reference_sha256=reference_sha256, n_differences=len(bad), max_rel=max_rel(R, got),
+                differences=bad[:40])
+
+
+def write_result(path, res: dict) -> pathlib.Path:
+    from . import checkpoint
+    path = pathlib.Path(path); path.parent.mkdir(parents=True, exist_ok=True)
+    checkpoint.write_json_atomic(path, res)
+    return path
+
+
+def run_postfreeze_check(out, progress=None) -> dict:
+    """After the freeze only: the golden episodes (vm_flag and v_int included) against the post-freeze reference;
+    writes the result to `out` and returns it. Raises PostFreezeCheckError before the freeze or without reference."""
+    from . import manifest
+    if not manifest.frozen():
+        raise PostFreezeCheckError("the post-freeze golden check runs only after the freeze (prereg/SHA256SUMS)")
+    rp = GOLDEN_DIR / POSTFREEZE_NAME
+    if not rp.exists():
+        raise PostFreezeCheckError(f"{rp} is missing; it is made on {REFERENCE_PLATFORM} after the freeze")
+    res = postfreeze_result(load(rp), compute(progress=progress), _sha256(rp))
+    write_result(out, res)
+    return res
+
+
+def verify_result(path) -> dict:
+    """The launcher's gate (A10 W-1). Returns the result if it passed for this platform tag and this code tree, and
+    if the post-freeze reference in tests/golden (when present) is the one that was checked; raises otherwise."""
+    from . import manifest
+    path = pathlib.Path(path)
+    if not path.exists():
+        raise PostFreezeCheckError(f"no post-freeze golden check result at {path}: run "
+                                   f"`python scripts/make_golden.py --post-freeze-check --out {path}` first")
+    try:
+        res = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        raise PostFreezeCheckError(f"{path} is not readable ({e})")
+    if res.get("version") != POSTFREEZE_RESULT_VERSION:
+        raise PostFreezeCheckError(f"{path}: version {res.get('version')!r}, expected {POSTFREEZE_RESULT_VERSION}")
+    if res.get("passed") is not True:
+        raise PostFreezeCheckError(f"{path}: the post-freeze golden check did not pass "
+                                   f"({res.get('n_differences')} differences)")
+    if res.get("platform") != platform_tag():
+        raise PostFreezeCheckError(f"{path}: checked on {res.get('platform')!r}, this is {platform_tag()!r}")
+    if res.get("code_tree_sha256") != manifest.code_tree_sha():
+        raise PostFreezeCheckError(f"{path}: checked on another code tree; run the check again")
+    sha = res.get("reference_sha256")
+    if not isinstance(sha, str) or len(sha) != 64:
+        raise PostFreezeCheckError(f"{path}: no SHA-256 of the post-freeze reference")
+    rp = GOLDEN_DIR / POSTFREEZE_NAME
+    if rp.exists() and _sha256(rp) != sha:
+        raise PostFreezeCheckError(f"{path}: {POSTFREEZE_NAME} changed since the check; run the check again")
+    return res

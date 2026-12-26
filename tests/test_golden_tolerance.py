@@ -78,7 +78,7 @@ def test_violation_and_cost_functions_at_the_limits():
     assert ref["platform"] == golden.REFERENCE_PLATFORM
 
 
-def test_post_freeze_check_refuses_before_the_freeze():
+def test_post_freeze_check_refuses_before_the_freeze(tmp_path):
     import pathlib
     import subprocess
     import sys
@@ -86,6 +86,43 @@ def test_post_freeze_check_refuses_before_the_freeze():
     if manifest.frozen():
         pytest.skip("frozen: the check itself runs (workstation run)")
     root = pathlib.Path(__file__).resolve().parents[1]
-    r = subprocess.run([sys.executable, str(root / "scripts" / "make_golden.py"), "--post-freeze-check"],
-                       capture_output=True, text=True, cwd=root)
+    r = subprocess.run([sys.executable, str(root / "scripts" / "make_golden.py"), "--post-freeze-check", "--out",
+                        str(tmp_path / "pf.json")], capture_output=True, text=True, cwd=root)
     assert r.returncode != 0 and "only after the freeze" in (r.stdout + r.stderr)
+    assert not (tmp_path / "pf.json").exists()
+
+
+WIN_KEY = "mvrural_x2/MV-mix/U2|MV-mix:background"
+WIN = dict(primary=2.466836117982643e-06, day_num=1.4799972833969745e-09)      # the Windows values (A10 §2)
+
+
+def _with(ref, pp=None, num=None):
+    import copy
+    g = copy.deepcopy(ref); m = g["metrics"][WIN_KEY]
+    if pp is not None:
+        m["primary"] = m["ratio_of_sums"] = pp; m["x_window"]["array"][0] = pp
+    if num is not None:
+        m["day_num"]["array"][0] = num
+    return g
+
+
+def test_cost_difference_rule_a10():
+    """A10 §2: the four Windows values pass (they fail the plain 1e-9 relative rule); 2e-9 pp fails; a changed episode
+    cost (1e-8 relative) still fails; a VM metric is not covered by the new rule."""
+    import copy
+    m = REF["metrics"][WIN_KEY]
+    assert m["endpoint"] in golden.COST_DIFF_ENDPOINTS
+    assert m["primary"] == 2.4668361121998235e-06 and m["day_num"]["array"][0] == 1.479997277704066e-09
+    g = _with(REF, WIN["primary"], WIN["day_num"])
+    assert golden.compare(REF, g) == []
+    assert abs(WIN["primary"] - m["primary"]) / m["primary"] > golden.REL_TOL      # the old rule would fail them
+    bad = golden.compare(REF, _with(REF, m["primary"] + 2e-9))
+    assert len(bad) == 3 and all("absolute" in x for x in bad)                     # primary, ratio_of_sums, x_window
+    bad = golden.compare(REF, _with(REF, num=m["day_num"]["array"][0] + 2e-11 * m["day_den"]["array"][0]))
+    assert len(bad) == 1 and ".day_num" in bad[0]
+    g = copy.deepcopy(g); g["episodes"]["mvrural_x2/MV-mix/U2"]["cost"][0]["sum"] *= 1 + 1e-8
+    assert any("episodes.mvrural_x2/MV-mix/U2.cost" in x for x in golden.compare(REF, g))
+    R = copy.deepcopy(REF); R["metrics"][WIN_KEY]["VM_W"] = 1e-3                     # a VM metric: 1e-9 relative
+    g = copy.deepcopy(R); g["metrics"][WIN_KEY]["VM_W"] = 1e-3 * (1 + 2e-9)          # 2e-12 absolute, 2e-9 relative
+    assert any(".VM_W" in x and "relative" in x for x in golden.compare(R, g))
+    assert set(golden.PP_KEYS) == {"primary", "ratio_of_sums", "x_window"} and golden.DAY_NUM_KEY == "day_num"

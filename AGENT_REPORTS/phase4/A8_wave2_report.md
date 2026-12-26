@@ -994,6 +994,45 @@ Changed: test_wave2 (the timing-draw run now writes compact files), test_e2e_tab
 - **Policies and proxy:** AppLocker or WDAC beyond Smart App Control; the uv download through a corporate proxy.
 - **The `windows-x86_64` golden file:** to be made on the runner. Whether another Windows CPU gives the same bits is untested; only the tolerance test is platform-independent.
 
+## 27. Corrections after A10's Windows review (prompt 2026-12-26_windows_fixes, A8; A10_windows_review.md)
+### 27.1 Tolerance rule for cost differences (A10 §2, items 1 to 5)
+- **`cvvbench/runner/golden.py` constants:**
+  - `COST_DIFF_ENDPOINTS = ("J_exc", "J_exc_W", "J_post")`
+  - `PP_KEYS = ("primary", "ratio_of_sums", "x_window")` with `PP_TOL = 1e-9` percentage points (absolute)
+  - `day_num` with `DAY_NUM_TOL = 1e-11 x` that day's reference `day_den`
+- **How the rule is applied:** the keys are enumerated, never judged. `_cmp_metrics` applies the rule only to metric records whose `endpoint` is one of the three. Every other field stays at 1e-9 relative, including all episode cost aggregates; ints, flags and labels stay exact; NaN must equal NaN. `compare()` is used by the test and by the post-freeze check, so the same rule holds in both.
+- **Tests:** `test_golden_tolerance.py::test_cost_difference_rule_a10`:
+  - The four Windows values pass, and the plain relative rule would have failed them (2.3e-9).
+  - primary + 2e-9 pp fails on primary, ratio_of_sums and x_window.
+  - day_num + 2e-11 x day_den fails.
+  - A 1e-8 relative change of the MV-mix U2 episode cost still fails.
+  - A VM metric (VM_W, synthetic) changed by 2e-9 relative fails, although it is 2e-12 absolute.
+- **Linux:** golden and tolerance pass; see 27.3.
+
+### 27.2 W-1: the launcher needs a passing post-freeze check
+- **New functions in `golden.py`:**
+  - `result_path(results)` gives `<results>/../postfreeze_check.json`, the same place in both workstation scripts. `workstation.ps1` already writes `%USERPROFILE%\cvvbench\postfreeze_check.json` next to `results`.
+  - `postfreeze_result(R, got, reference_sha256)` builds the record: passed, platform tag, `code_tree_sha()`, reference name and SHA-256, differences.
+  - `write_result` is atomic.
+  - `run_postfreeze_check(out)` refuses before the freeze or without the reference.
+  - `verify_result(path)` checks the record.
+- **`make_golden.py --post-freeze-check`:** takes `--results <dir>` (result next to it) or `--out <file>`.
+- **`scripts/launch.py`:** `check_postfreeze(P)` runs in `launch()` after the freeze and environment checks, before the lock and before any stage.
+  - It refuses when the record is missing, unreadable, from another version, not passed, from another platform or from another code tree, when it has no reference SHA-256, or when the reference in `tests/golden` changed since the check.
+  - The launch log records the platform, the reference SHA-256 and the code tree.
+  - `--status` and `--plan` do not need it. No environment variable or option skips it, and tmux use is unaffected.
+- **Tests:**
+  - `test_launch.py::test_launcher_needs_a_passing_post_freeze_check` covers missing, failed (made through `postfreeze_result` with a 1e-8 cost change), other platform, other code tree, no reference SHA, and passing.
+  - The chain builds the file through `postfreeze_result`/`write_result` for both results folders, using a synthetic post-freeze reference compared with itself. It also asserts that the log line is present.
+  - The dry-run tests do not start the launcher and are unchanged.
+
+### 27.3 Test results
+- **Regression group B** (`test_launch`, `test_wave2`, `test_e2e_tables`, `test_analyse_gaps`; code before W-1): **71 passed**, 1 deselected (slow), 20 min.
+- **After the fixes:**
+  - `test_golden_tolerance.py` (9 tests) plus the new launcher test, `test_refused_without_freeze` and `test_plan_before_freeze`: **11 passed**.
+  - Re-run of `test_launch.py` with the gate (chain included): **13 passed**, 1 deselected, 16 min.
+  - golden, tolerance, env, runner, osc and probe: **46 passed**.
+
 ## 10. Sources
 
 A1 v2.3 §A6.2, §A6.3, §A7, §A8; A5 report §3.3, §14.9(c) and code `certC2.py`, `certC3.py`, `mvr_cert2.py`, `sim2.py` (l. 72–82), `run_g2b.py` (l. 9); A6 wave-1 report §4 (IR-1…IR-3), A6 spec §2.3, §3.5, §6.2; A7 G1 `fam12.py`, `fam3.py` and pickles; `gate3/A7_addendum_year_length.md`; FR D-020, D-022 (`FR_ruling_tuning_schedules.md`), D-023 (`FR_ruling_outcome_rules.md` §3 P-14, §4, RL-6, RL-11); I-070 prompt; `phase3/pilot_code/a8p3_v2/budget_v4.py`; `A6_tuning_schedules.md` §1–§4, §6; `protocol/metrics.py` (`tick_violation`, `run_metrics`); ISSUE_TRACKER I-064; coordinator messages on D-021, D-022 and I-064.

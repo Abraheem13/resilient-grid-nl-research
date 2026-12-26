@@ -139,6 +139,16 @@ def _pid_alive(pid: int) -> bool:
     return _env.pid_alive(pid)                       # Windows: OpenProcess, never os.kill (it would terminate)
 
 
+def check_postfreeze(P: Paths) -> dict:
+    """A10 W-1: no run stage starts unless <results>/../postfreeze_check.json (make_golden.py --post-freeze-check)
+    passed for this platform tag and this code tree. No switch skips it; --status and --plan do not need it."""
+    from cvvbench.runner import golden
+    try:
+        return golden.verify_result(golden.result_path(P.results))
+    except golden.PostFreezeCheckError as e:
+        raise LaunchRefused(str(e))
+
+
 def take_lock(P: Paths) -> int:
     """One launcher per results folder. A lock of a dead process (stop, reboot) is taken over, and the run-level
     LOCK files it left are removed (else pool would skip those runs for 6 h). Returns the number removed."""
@@ -474,12 +484,15 @@ def launch(results, workers: int) -> int:
     P = Paths(results)
     AN.check_freeze()                                      # the analysis' own lock: frozen prereg and code tree
     check_env(workers)
+    pf = check_postfreeze(P)                               # A10 W-1: a passing post-freeze golden check of this host
     removed = take_lock(P)
     from cvvbench import _env
     awake = _env.keep_awake()                              # Windows: no sleep while the launcher runs (own request)
     try:
         log(P, f"launch {VERSION}, {workers} workers, pid {os.getpid()}" + ("; sleep held off" if awake else "")
                + (f"; {removed} run locks of a stopped launcher removed" if removed else ""))
+        log(P, f"post-freeze golden check passed on {pf['platform']}: reference {pf['reference']} sha256 "
+               f"{pf['reference_sha256']}, code tree {pf['code_tree_sha256']}")
         st = status(P, workers, quiet=True)
         mb = st["left_mb"]
         if any(not P.record(f).exists() for f in FEEDERS):          # before the records: the whole matrix
