@@ -908,6 +908,92 @@ Changed: test_wave2 (the timing-draw run now writes compact files), test_e2e_tab
   - `test_launch.py::test_real_freeze_needs_launch_and_tuning_folders`: refused without `launch/`, refused without `tuning/`, passes with both, and exempt when synthetic.
   - The dry-run, B1-1547 and launcher children set `SYNTHETIC_SESSION = True`.
 
+- **Result:** `test_analyse_dry_runs.py` with the diagnostics assertion: 3 passed (13 min 50 s).
+
+## 26. Native Windows fallback (prompt 2026-12-26_native_windows, A8; plan §A6.3 and Compute)
+**Status (coordinator, 2026-12-26):**
+- On the production PC, Smart App Control (Code Integrity, Enterprise signing level) blocks the unsigned `.venv\Scripts\python.exe` that uv creates.
+- So native Windows also needs the administrator. Nothing is built around that block (ruling). WSL2 stays the preferred path.
+- Items 1 to 4 are finished and documented, and the work stops here.
+
+### 26.1 Item 1: timing and launcher on Windows
+- **`cvvbench._env` helpers** (ctypes, no new package). Linux keeps the /proc and `resource` paths unchanged.
+  - `ram_total_mb`, `mem_available_mb`: GlobalMemoryStatusEx.
+  - `peak_rss_mb`: K32GetProcessMemoryInfo, PeakWorkingSetSize.
+  - `loadavg_1min`: None on Windows; recorded as NaN.
+  - `pid_alive`: OpenProcess plus GetExitCodeProcess. `os.kill(pid, 0)` would terminate the process on Windows.
+  - `keep_awake`: SetThreadExecutionState for this process only; no setting is changed.
+- **`_env.check`** reports a problem on Windows when Python's UTF-8 mode is off (`PYTHONUTF8=1`).
+- **Callers:** `scripts/run_timing.py` and `scripts/launch.py` use these helpers. The launcher and the timing ask for no sleep while they run.
+
+### 26.2 Item 2: text, paths, renames
+- **UTF-8 and "\n" on every write whose bytes are hashed or compared.** Files:
+  - `checkpoint` (sidecar and JSON), `loader` (CSV with `encoding="utf-8"`, and `completeness.json`), `matrix`
+  - `freeze.py`, `analyse.py`, `build_inputs.py`, `run_timing.py`, `make_golden.py`, `launch.log`
+  - Reads rely on `PYTHONUTF8=1`, which `workstation.ps1` sets and `_env.check` requires.
+- **POSIX keys:**
+  - `manifest.code_tree_sha` hashes the `as_posix()` names. The coordinator fixed my edit of it (a comment had cut off the content hash) and added a case-stable sort and a test. My other one-line edits were checked: none has the same mistake.
+  - `analyse.py` output keys use `as_posix()`.
+  - Run ids already exclude `offline_root`, and `offline_state`/`gamma0` must be relative POSIX paths (O-18a), so run ids are platform-free.
+- **Atomic renames:** `checkpoint.replace`/`unlink` retry a Windows PermissionError for about 6 s (a reader such as `--status`, or an antivirus scan). Linux does one plain call.
+  - Used in checkpoint, osc_record, probe, offline and the pool's retry.
+- **Long paths:**
+  - The longest run file is 126 characters with `C:\Users\<user>` (19), e.g. `...\runs\mvrural_x2\escalated_cell\d2000\s1234\B10\<16 hex>\.ckpt_00000000.sha256.tmp`.
+  - The longest site-packages file is 100 characters below `.venv\Lib\site-packages\`.
+  - `setup` refuses a repository path over 80 characters, a `CVV_HOME` over 100, and OneDrive. That keeps every path under 260 without the registry switch.
+- **Workers and Ctrl-C:**
+  - The pool already uses "spawn"; both scripts have the `__main__` guard.
+  - Ctrl-C in a foreground timing reaches the console group, and `launch.py` handles KeyboardInterrupt.
+  - The hidden `run` is ended by `workstation.ps1 stop` (`taskkill /T /F` on the launcher pid in `launch/LOCK`). Recovery is the existing path: a dead launcher's lock is taken over and its run LOCK files are removed.
+- **Line ends:** `setup` and `check` refuse files with CR in src, configs, scripts, prereg and tests, and in pyproject.toml and uv.lock. A CRLF copy would change the code-tree hash and be refused after the freeze.
+
+### 26.3 Item 3: `scripts/workstation.ps1`
+- **Basics:**
+  - Windows PowerShell 5.1, ASCII only, called with `powershell -NoProfile -ExecutionPolicy Bypass -File`. The bypass is per process; the PC's policy is not changed.
+  - No registry, PATH or system change. uv runs with `--no-registry --no-bin` and `UV_NO_MODIFY_PATH`, and only uv-managed Python is used.
+  - uv 0.11.32 is a portable zip in `%USERPROFILE%\cvvbench\uv`, checked by SHA-256 `acfde570...0b984`. That is GitHub's published `.sha256`, re-hashed here.
+- **Commands:** setup, check, timing, run, status, stop and analyse.
+  - Physical cores come from Win32_Processor.
+  - Input 2 goes through `build_inputs.py --restore`.
+  - `run` is a hidden `Start-Process` with a stdout/stderr log in `%USERPROFILE%\cvvbench`. It runs the post-freeze golden check first, and refuses before the freeze (same order as the .sh).
+- **Tested here:** parse with no errors under pwsh 7.4 (Linux). Smoke tests of help, setup on a non-Windows host (refused), status and run without setup (refused), stop with nothing running, and `Check-LineEnds` on the repository.
+- **Coordinator's Windows run:** setup and the inputs work, both rebuilds are within tolerance, and restore gives the exact SHA-256.
+
+### 26.4 Item 4: per-platform golden hashes and the tolerance test
+- **`cvvbench/runner/golden.py`:** `platform_tag()` gives `linux-x86_64` or `windows-x86_64`. `golden_path` picks `tests/golden/<platform>/timing_draw2000.json` if present, else the Linux file.
+  - `test_golden`: a platform without its own file must match the Linux bits, or the key is skipped with the reason.
+  - `make_golden.py --write` on Windows writes the per-platform file only after the tolerance check passed there.
+- **Tolerance data:** `tests/golden/tolerance_draw2000.json` (17.6 kB, Linux), with the 11 golden episodes plus U1/B_nc references of the four day-0 cells:
+  - per-day aggregates of the per-minute cost (sum, abs, sq, t-weighted sum, min, max);
+  - per-day abs sums of q, q_c, d, p, v_true and v;
+  - exact config and box_change counts;
+  - every `metrics.run_metrics` output of the day-0 episodes.
+- **Comparison:** floats <= 1e-9 relative (scale max(|ref|, mean |x|)); ints, flags and labels exact. No per-minute array is stored.
+- **Ruling (b):** `tests/golden/violation_limits.json` holds `tick_violation`, the runner's own per-tick expression (its presence in run_one is asserted) and `tick_cost`. Inputs are a synthetic array at 0.95 and 1.05 with offsets 0, ±1e-12, ±1e-9 and ±1e-6, for both feeders' v_ref.
+- **Ruling (c):** `make_golden.py --post-freeze-check [--out]` refuses before the freeze. It needs `tests/golden/tolerance_postfreeze_draw2000.json`, which `--tolerance --write` makes on Linux after the freeze. It requires vm_flag and v_int in every episode. `workstation.ps1 run` calls it first.
+- **Tests:** `tests/test_golden_tolerance.py`, 7 tests: reference shape, tolerance, the comparison catches a 1e-8 change and an exact-count change, the withheld fields, the platform file choice, limits, and refusal before the freeze.
+- **Linux result:** golden 11/11, tolerance 7/7.
+- **Windows result (coordinator, first run):** golden 8 of 11 equal. The largest relative difference of the summed traces is 4.3e-16.
+
+### 26.5 Issues
+- **W-3 (ruled):** before the freeze, vm_flag and v_int are not computed (I-064, guard kept). The tolerance reference lists them as `withheld`; see 26.4 (b) and (c).
+- **W-4 (ruled, code unchanged):** a bus voltage exactly at 0.95 or 1.05 p.u. counts as a violation: `|v-1| - 0.05` = 4.4e-17 > 0, so v_int is about 4e-17.
+  - Supplement sentence (S1): "v(t) is computed in double precision without a tolerance; a value within 1e-16 p.u. of a limit may be counted."
+  - Slack set points checked: |V_slack| = 1.0 (case33bw, 34 configurations) and 1.025 (mvrural_x2, 97 configurations). No ext_grid or gen set point sits at 0.95 or 1.05, and no no-load bus voltage equals a limit exactly.
+- **W-5:** many windowed metrics are NaN on a 1-day episode (no complete window on day 0: 33-ii J_exc_W, MV-mix:ii and :iii). The tolerance test compares those NaNs exactly. Windowed values are covered only by J_exc / J_post cells and by the per-day cost aggregates.
+- **W-6:** `scripts/workstation.sh` (coordinator's): `test_golden_tolerance.py` in `check` and `--post-freeze-check` before `run`. The coordinator is adding both.
+- **W-8 (with A10, coordinator):** on Windows, 4 values exceed 1e-9 relative. They are probably the MV-mix U2 background metrics, which are differences of two nearly equal costs (day_num 1.5e-9). The scale of `_cmp` for such metrics is the reference value itself. Whether a cost scale applies is A10's question; the rule is unchanged.
+- **W-9 (fixed by the coordinator):** in PowerShell 5.1, `Check-LineEnds` ignored `-Include` together with `-LiteralPath`, read binary files and stopped every setup. My pwsh 7 test did not show it.
+- **W-7 (risk):** an update after the freeze that changes src, configs or scripts makes every run refused (F-6). WINDOWS_SETUP.md §3 says so.
+
+### 26.6 Not testable here
+- **Native Windows is blocked on the PC by Smart App Control**, so the following can only be tested on GitHub's windows-latest runner or after an administrator decision.
+- **Windows PowerShell 5.1** (as opposed to pwsh 7): `Start-Process -RedirectStandardOutput` with `-WindowStyle Hidden`, `Compress-Archive`, and `ExitCode` after `HasExited`.
+- **On Windows:** the ctypes calls, and `checkpoint.replace` under a real sharing violation.
+- **Process lifetime:** a hidden run surviving a closed window; `stop`/`taskkill /T` ending the workers; a takeover after a forced stop.
+- **Policies and proxy:** AppLocker or WDAC beyond Smart App Control; the uv download through a corporate proxy.
+- **The `windows-x86_64` golden file:** to be made on the runner. Whether another Windows CPU gives the same bits is untested; only the tolerance test is platform-independent.
+
 ## 10. Sources
 
 A1 v2.3 §A6.2, §A6.3, §A7, §A8; A5 report §3.3, §14.9(c) and code `certC2.py`, `certC3.py`, `mvr_cert2.py`, `sim2.py` (l. 72–82), `run_g2b.py` (l. 9); A6 wave-1 report §4 (IR-1…IR-3), A6 spec §2.3, §3.5, §6.2; A7 G1 `fam12.py`, `fam3.py` and pickles; `gate3/A7_addendum_year_length.md`; FR D-020, D-022 (`FR_ruling_tuning_schedules.md`), D-023 (`FR_ruling_outcome_rules.md` §3 P-14, §4, RL-6, RL-11); I-070 prompt; `phase3/pilot_code/a8p3_v2/budget_v4.py`; `A6_tuning_schedules.md` §1–§4, §6; `protocol/metrics.py` (`tick_violation`, `run_metrics`); ISSUE_TRACKER I-064; coordinator messages on D-021, D-022 and I-064.
