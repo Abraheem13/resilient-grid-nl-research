@@ -260,6 +260,11 @@ def test_h1a_needs_n_osc_in_every_ok_projected_run_and_names_failed_runs_without
     assert k["H1a"]["text"].endswith("; 1 failed projected run without an n_osc count (oscillation before the failure "
                                      "was not measured: core 33-iii N3 d1 s3 (SOLVER_FAIL)).")
     assert "1 failed projected run without an n_osc count" in k["text"] and len(k["failed_without_count"]) == 1
+    bad.update(n_osc=0, n_br=0, n_osc_ticks=0)                                  # A10 P2-1: counted up to the failure
+    k = A.kr5_events({"core": f})
+    named = "1 failed projected run counted only up to the failure (core 33-iii N3 d1 s3 (SOLVER_FAIL))"
+    assert k["H1a"]["status"] == "holds" and k["H1a"]["text"].endswith("; " + named + ".")
+    assert named in k["text"] and k["failed_without_count"] == [] and len(k["failed_with_count"]) == 1
 
 
 # ------------------------------------------------------------------------- A8 excerpt format v1 (§21.1)

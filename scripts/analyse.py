@@ -139,19 +139,25 @@ def check_record_shas(results: pathlib.Path, shas: dict, refuse=None) -> str:
 
 def rederive_records(results: pathlib.Path, recs: dict, esc_path: pathlib.Path | None) -> dict:
     """A10 R-2: each record re-derived from the tuning folders by the frozen rule (tuning.evaluate, and
-    tuning.escalation_record for the escalation file) must equal the file. Feeders without a tuning folder: 'no
-    tuning folder' (not re-derived). Returns {name: 'equal' | 'no tuning folder'}; a difference is refused."""
+    tuning.escalation_record for the escalation file) must equal the file. A record whose tuning/<feeder> folder is
+    missing is refused (A10 P2-2); only a synthetic session reads 'no tuning folder' (not re-derived). Returns {name: 'equal' | 'no tuning folder'}; a difference is refused."""
     from cvvbench.runner import tuning
     out, off = {}, str(results / "offline")
+
+    def missing(name, folder):
+        if not SYNTHETIC_SESSION:
+            raise AnalysisRefused(f"tuning record {name}: {results / 'tuning' / folder} is missing, so the record cannot "
+                                  "be derived again (A10 P2-2)")
+        return "no tuning folder"
     for f in FEEDERS:
         if not (results / "tuning" / f).exists():
-            out[f"{f}.json"] = "no tuning folder"; continue
+            out[f"{f}.json"] = missing(f"{f}.json", f); continue
         if not tuning.same_record(recs[f], tuning.evaluate(f, results / "tuning", off, read_only=True)):
             raise AnalysisRefused(f"tuning record {f}.json differs from tuning.evaluate on {results / 'tuning'}")
         out[f"{f}.json"] = "equal"
     if esc_path is not None and esc_path.exists():
         if not (results / "tuning" / "mvrural_x2").exists():
-            out[esc_path.name] = "no tuning folder"
+            out[esc_path.name] = missing(esc_path.name, "mvrural_x2")
         elif not tuning.same_record(json.loads(esc_path.read_text()), tuning.escalation_record(
                 "mvrural_x2", results / "tuning", off, results / "tuning_record" / "mvrural_x2.json", read_only=True)):
             raise AnalysisRefused(f"{esc_path.name} differs from tuning.escalation_record on the tuning folders")

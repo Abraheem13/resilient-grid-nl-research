@@ -1254,7 +1254,7 @@ def kr5_events(datas: dict, other=(), excerpts=None) -> dict:
                 if rid not in seen:
                     seen.add(rid); runs.append((tag, r, True))
     runs += [(str(r.get("role") or r.get("cell_role") or "other"), r, False) for r in other]
-    breaches, osc, n_proj, unmeasured, failed_nocount = [], [], 0, [], []
+    breaches, osc, n_proj, unmeasured, failed_nocount, failed_counted = [], [], 0, [], [], []
     for tag, r, ev in runs:
         if not _is_projected_arm(r):
             continue
@@ -1264,6 +1264,8 @@ def kr5_events(datas: dict, other=(), excerpts=None) -> dict:
                    run_id=r.get("run_id"), evaluation=ev)
         if ev and _blank(r.get("n_osc")):          # every projected evaluation run needs its own count
             (unmeasured if _ok(r) else failed_nocount).append(dict(who, status=r.get("status")))
+        elif ev and not _ok(r) and r.get("status") != "CERT_BREACH":       # A10 P2-1: a breach is named below
+            failed_counted.append(dict(who, status=r.get("status")))
         if r.get("status") == "CERT_BREACH" or _num0(r.get("n_br")) > 0:
             breaches.append(dict(who, n_br=_num0(r.get("n_br")), status=r.get("status")))
         if ev and _num0(r.get("n_osc")) > 0:
@@ -1299,13 +1301,15 @@ def kr5_events(datas: dict, other=(), excerpts=None) -> dict:
                  " (no n_osc value), so H1(a) cannot hold.")
     if failed_nocount:
         text += " " + _failed_nocount_text(failed_nocount) + "."
+    if failed_counted:
+        text += " " + _failed_counted_text(failed_counted) + "."
     if fires or osc:
         import warnings
         warnings.warn(KR5Event(text), stacklevel=2)
     h1a = h1a_line(n_proj, breaches, osc, cnt, measured, unmeasured=unmeasured, n_ok=n_ok, failed_nocount=failed_nocount,
-                   no_excerpt=no_exc)
+                   no_excerpt=no_exc, failed_counted=failed_counted)
     return dict(fires=fires, n=len(breaches) + len(osc), breaches=breaches, oscillation=osc, audit_counts=cnt,
-                oscillation_measured=measured, unmeasured=unmeasured, failed_without_count=failed_nocount, events_without_excerpt=no_exc,
+                oscillation_measured=measured, unmeasured=unmeasured, failed_without_count=failed_nocount, failed_with_count=failed_counted, events_without_excerpt=no_exc,
                 events=breaches + osc, text=text, H1a=h1a)
 
 
@@ -1315,13 +1319,20 @@ def _failed_nocount_text(fl: list) -> str:
                                                          f"({b['status']})" for b in fl) + ")")
 
 
+def _failed_counted_text(fl: list) -> str:
+    """A10 P2-1, FR §9.11 item 5: every failed projected evaluation run is named, also when it carries a count."""
+    return (f"{len(fl)} failed projected run{'s' if len(fl) > 1 else ''} counted only up to the failure ("
+            + "; ".join(f"{b['role']} {b['cell']} {b['arm']} d{b['draw']} s{b['seed']} ({b['status']})" for b in fl) + ")")
+
+
 def h1a_line(n_proj: int, breaches: list, osc: list, cnt: dict, measured: bool, *, unmeasured=(), n_ok=None,
-             failed_nocount=(), no_excerpt: int = 0) -> dict:
+             failed_nocount=(), no_excerpt: int = 0, failed_counted=()) -> dict:
     """FR §9.10 item 2: H1(a) 'holds' only if n_br = 0 and n_osc = 0 in every projected evaluation run, with an n_osc
     value in EVERY projected evaluation run with status OK; otherwise 'not shown', with FR's sentence and the counts.
-    Never 'holds' while an event stands. Failed runs without a count are named, with their number, in either text."""
+    Never 'holds' while an event stands. Every failed run is named, with their number, in either text."""
     ev_br = [b for b in breaches if b["evaluation"]]
     tail = f"; {_failed_nocount_text(list(failed_nocount))}" if failed_nocount else ""
+    tail += f"; {_failed_counted_text(list(failed_counted))}" if failed_counted else ""
     if not ev_br and not osc and measured:
         return dict(status="holds", text=f"H1(a) holds: no certificate breach (n_br = 0) and no sustained coherent "
                                           f"set-point oscillation (n_osc = 0) in {n_ok} projected runs{tail}.")

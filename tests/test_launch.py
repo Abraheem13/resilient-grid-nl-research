@@ -390,7 +390,14 @@ def test_edited_tuning_record_refused(tmp_path, monkeypatch):
     P.esc_record.unlink()
     (tmp_path / "tuning" / "case33bw").mkdir(parents=True)                       # re-derivation from the folders
     monkeypatch.setattr(tuning, "evaluate", lambda f, root, off, **k: dict(rec, feeder=f))
+    with pytest.raises(AN.AnalysisRefused, match="P2-2"):                        # a feeder's folder is missing
+        AN.rederive_records(tmp_path, recs, None)
+    monkeypatch.setattr(AN, "SYNTHETIC_SESSION", True)
     assert AN.rederive_records(tmp_path, recs, None) == {"case33bw.json": "equal", "mvrural_x2.json": "no tuning folder"}
+    monkeypatch.setattr(AN, "SYNTHETIC_SESSION", False)
+    (tmp_path / "tuning" / "mvrural_x2").mkdir()
+    monkeypatch.setattr(tuning, "evaluate", lambda f, root, off, **k: dict(rec, feeder=f))
+    assert AN.rederive_records(tmp_path, recs, None) == {"case33bw.json": "equal", "mvrural_x2.json": "equal"}
     monkeypatch.setattr(tuning, "evaluate", lambda f, root, off, **k: dict(edited, feeder=f))
     with pytest.raises(AN.AnalysisRefused, match="tuning.evaluate"):
         AN.rederive_records(tmp_path, recs, None)

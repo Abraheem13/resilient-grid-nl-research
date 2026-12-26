@@ -50,3 +50,49 @@ No. Only two rulings favour N3, and both carry counterweights in the code and in
 
 ## Verdict
 **Freeze after R-1, R-2 and R-3.** Each is less than an hour of work, and none changes a rule. Part 2 (FR §9.10) is still pending.
+
+---
+
+# Part 2 (diff ddf6dd0..ab0bd07; FR §9.10–§9.13; plan v2.16)
+
+**Checked on:** the repository at HEAD ab0bd07; `git diff HEAD -- src` is empty. Synthetic rows only.
+**Probes:** in `/tmp/claude-0/s/127954732872/scratchpad/a10p2/`: `h1a.py` with `h1a.log`, and `f4chk.py` with `f4chk.log`.
+
+## R-1 to R-3
+- **R-1: closed.** Voided labels now name whose runs failed, e.g. "inconclusive (run failures: comparator B2, 10)" for B0 − B1 and for the F5 rows (`f4chk.log`). Note only: the FR §8 header still says "either arm of the contrast", while D-027 §4 (the rule the code follows) voids the whole cell.
+- **R-2: closed one way only.**
+  - The hash binding is complete: `launch.write_record` writes the sha before the file, and `check_records` runs before every stage; `analyse.check_record_shas` checks the same hashes.
+  - The re-derivation is not complete. `analyse.check_folders` requires only that `<results>/tuning` exists. `rederive_records` then returns **"no tuning folder"** for a feeder whose `tuning/<feeder>` is missing, and the analysis goes on.
+  - A record and `decisions.json` are both plain files, so they can be changed together. For such a feeder nothing then binds the C⁻ ranking terms.
+  - **Must fix (P2-2):** outside `SYNTHETIC_SESSION`, refuse "no tuning folder" for every record present, the escalation record included.
+- **R-3: closed.** Plan l. 17 and l. 20 now read "pre-specified (hash-recorded)".
+
+## H1(a)
+- **Missing count:** "holds" is impossible. An OK projected run without `n_osc` gives "not shown".
+- **Standing event:** "holds" is impossible. Any `n_osc` event, including a "ringing" or "not audited" one, gives "not shown". So does a CERT_BREACH or `n_br` > 0.
+- **Failed run:** **"holds" is possible with the failure unnamed (P2-1, must fix).**
+  - Mechanism: `run_one` writes `n_osc` for aborted runs too, but `kr5_events` names failed runs only when they have **no** count (`failed_nocount`).
+  - `h1a.log`: with one SOLVER_FAIL or ESTIMATOR_FAIL run carrying `n_osc` = 0, the output is "H1(a) holds: … in 3 projected runs." The 4th run is neither named nor counted.
+  - This breaks FR §9.11 item 5 ("Runs that failed are named by number in the H1(a) sentence"). A projected run that fails, for example in the solver, is exactly what a safety reader asks about.
+  - **Fix:** name every failed projected evaluation run, with or without a count, in both texts.
+
+## Oscillation and S-T rules: is any arm treated differently?
+- **Oscillation: no.**
+  - `OscRecorder` runs for every arm. It uses the droop step for B1, kind "none" for B_nc, and the OFO step otherwise.
+  - In tuning, `n_osc` > 0 makes a trial infeasible for every arm, B1 and B0 included (`tuning._score_trial`).
+  - Excerpts and audits are restricted to estimator arms, which matches the KR-5 scope (projected arms).
+- **S-T: no.** A run with `n_osc` > 0 ranks last for every arm (FR §9.13 item 2), and a failed run also ranks last.
+
+## D1 to D3
+- **D1 to D3 reach no code, the abstract or a claim.**
+  - `out["diagnostics"]` is computed last in `Analysis.run`, after every code, the abstract, KR-5 and H1(a), and nothing reads it.
+  - `analyse.py` only writes it to `tables/diagnostics.csv`.
+  - The status string and the wording rules are FR §9.12's.
+- **Note:** `analyse.py` puts the diagnostics into `codes.json` because it writes every key except "abstract". They should be excluded from that file so that the name does not mislead. Fixing this is optional.
+
+## A8's last work (`check_folders`, `Probes`)
+- **`Probes`:** it is lazy and re-reads the files on every pass. A missing probe file reads "not stored". A row without a spec raises `KeyError`, so it can never pass silently. Its `NO_ESTIMATE` equals `analysis.NO_ESTIMATOR`. No error found.
+- **`check_folders`:** it carries the P2-2 gap above.
+- **`SYNTHETIC_SESSION`:** it is a module constant inside the hashed tree. Changing it at runtime is a deliberate bypass, like any monkeypatch. Note only.
+
+**freeze after P2-1 (name every failed projected run in H1(a)) and P2-2 (refuse "no tuning folder" outside synthetic sessions)**
