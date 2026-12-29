@@ -65,3 +65,35 @@
   - W-1, the launcher requiring a passing post-freeze check;
   - the §4 sentence.
 - **Separately:** the PC's Application Control policy currently blocks the unsigned `.venv\Scripts\python.exe`, and WSL is not installed. Neither route runs until the administrator acts.
+
+## Confirmation (2026-12-29; read-only; repository working tree)
+- **Tolerance rule (`golden.py`): confirmed.**
+  - The rule is coded exactly as ruled in §2:
+    - `COST_DIFF_ENDPOINTS` = J_exc, J_exc_W, J_post;
+    - `PP_KEYS` = primary, ratio_of_sums, x_window, compared in absolute terms at `PP_TOL` = 1e-9 pp;
+    - `day_num` is compared element by element against 1e-11 × the reference `day_den`, and the comparison is refused unless both are per-day arrays.
+  - Everything else still goes through `_cmp` at 1e-9 relative. That includes the episode cost aggregates of every arm and VM/VI. Ints, flags and labels stay exact.
+  - The post-freeze result is built with the same `compare`.
+  - `test_cost_difference_rule_a10` checks the boundaries:
+    - the four Windows values pass, although they fail the old rule;
+    - +2e-9 pp fails in all three PP keys;
+    - +2e-11 × `day_den` fails;
+    - a 1e-8 change in an episode cost still fails;
+    - VM stays on the relative rule.
+- **Launcher gate (W-1): confirmed, for Linux above all.**
+  - `launch()` calls `check_postfreeze` after `check_freeze` and `check_env`, before the lock and before any stage. No switch skips it; `--status` and `--plan` do not call it.
+  - `verify_result` refuses each of these cases:
+    - a missing or unreadable result file;
+    - the wrong version;
+    - `passed` not true;
+    - another `platform_tag`;
+    - another `code_tree_sha`;
+    - a missing reference SHA, or a post-freeze reference changed since the check.
+  - It applies equally on `linux-x86_64`, where the check compares against the Linux reference itself.
+  - The result paths agree: the launcher reads `<results>/../postfreeze_check.json`, which is `$HOME_DIR/postfreeze_check.json` in both workstation scripts.
+  - `test_launcher_needs_a_passing_post_freeze_check` covers missing, failed, other-platform and changed-reference results, and the pass. The coordinator reports `tests/test_launch.py` at 14 passed on 82b7e14; I did not re-run it.
+  - The `CVV_CHECKED` shortcut in `workstation.sh` no longer bypasses anything.
+- **Plan (Compute, §A17 C): confirmed.** The rule, its numbers and its timing (set after the failure was seen) are declared. So are the launcher gate and my §4 sentence.
+  - **Note, not blocking:** the "Production PC" bullet still says "WSL2 is not yet installed". The user now reports Ubuntu installed, so A1 should update that factual line.
+
+**Verdict: freeze, for the WSL2/Linux route (first) and, given that the Windows test runs of this commit pass, also for native Windows (reserve).** On both routes, production starts only after the post-freeze golden check passes on the PC itself. The timing checkpoint on the PC is still open.
