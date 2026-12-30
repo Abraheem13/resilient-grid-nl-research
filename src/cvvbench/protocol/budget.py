@@ -20,6 +20,35 @@ KNOBS = {
 }
 TUNED_DIMS = {"B1": 5, "B2": 3, "B3": 4, "B4": 4, "B5": 3, "B6": 4, "B7": 2, "B8": 2, "B9": 4, "B10": 4,
               "N0": 5, "N1": 8, "N2": 5, "N3": 8, "B0": 0, "U1": 0, "U2": 0}
+# the sizes an estimator reads from its hp (nl.py K, k_w; gp.py K_GP, C_GP; meta.py d_a); N0 and N2 are key-free
+SIZE_KEYS = {"N1": ("K", "k_w"), "N3": ("K", "k_w"), "B9": ("K_GP", "C_GP"), "B10": ("d_a",)}
+
+
+def size_knobs(arm: str, feeder: str, hp: dict | None = None) -> dict:
+    """The frozen sizes of `arm` on `feeder` as hp entries ({} for an arm without sizes); k_w is the entry of the
+    hp's C2 (15 if absent, the estimator's default). The ONE source of the sizes for the hp of a run (`with_sizes`)
+    and for the reported budget (loader.budget_of), so the two cannot differ (I-103)."""
+    keys = SIZE_KEYS.get(arm, ())
+    if not keys:
+        return {}
+    k = KNOBS[feeder]
+    C2 = int((hp or {}).get("C2", 15))
+    if "k_w" in keys and C2 not in k["k_w"]:
+        raise ValueError(f"{feeder} {arm}: no k_w is declared for C2 = {C2} (KNOBS: {sorted(k['k_w'])})")
+    return {x: (k["k_w"][C2] if x == "k_w" else k[x]) for x in keys}
+
+
+def with_sizes(arm: str, feeder: str, hp: dict) -> dict:
+    """A copy of hp with the arm's sizes on the feeder (`size_knobs`): the hp an estimator is built with and the hp
+    that is hashed (run id, offline state). A size already in hp that differs from the declaration raises; it is
+    never overwritten. Arms without sizes: an unchanged copy. Applied wherever the hp of a run is made
+    (matrix.to_runspec, tuning.prepare_offline, scripts/run_timing.py) and in loader.budget_of (I-103)."""
+    hp = dict(hp)
+    for x, v in size_knobs(arm, feeder, hp).items():
+        if x in hp and hp[x] != v:
+            raise ValueError(f"{feeder} {arm}: hp has {x} = {hp[x]!r}, the declared size is {v} (budget.KNOBS)")
+        hp[x] = v
+    return hp
 
 
 def trials(d: int) -> int:

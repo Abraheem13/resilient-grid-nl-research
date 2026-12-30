@@ -29,8 +29,9 @@ import time
 LABEL = {"B7": 0, "B8": 30}
 
 
-def _hp(arm, cell, hps):
-    hp = dict(hps.get(arm, {}))
+def _hp(arm, cell, hps, feeder):
+    from cvvbench.protocol import budget
+    hp = budget.with_sizes(arm, feeder, hps.get(arm, {}))  # I-103: timed at the feeder's declared sizes, as the runs
     if arm == "U2" and cell == "MV-mix":
         hp.setdefault("refresh", 15)                       # ladder step (ii), already applied (A1 §A6.2)
     return hp
@@ -63,7 +64,7 @@ def time_all(arms, method, a, hps, out):
     recs = {}
     for f, c in (("case33bw", "33-ii"), ("mvrural_x2", "MV-mix")):
         for arm in arms:
-            hp = _hp(arm, c, hps)
+            hp = _hp(arm, c, hps, f)
             kw = dict(projection=method, label_latency=LABEL.get(arm))
             cls = run_one.estimator_class(arm)
             off_cpu = None

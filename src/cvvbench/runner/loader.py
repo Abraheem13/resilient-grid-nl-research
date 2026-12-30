@@ -422,14 +422,18 @@ def budget_of(feeder: str, arm: str, hp: dict | None, m: int, label_latency=None
     protocol.budget.formula / mult_adds with the frozen hp and the feeder's knobs; B0 / U2 S and U from their own
     budget()). mult_adds = mult_adds_est (learner-specific) + mult_adds_common (dither/box + OFO step; B1: droop law);
     proj_mult_adds_per_iter = |V| m^2 per Wolfe major iteration of Pi_H (data-dependent, not in mult_adds; its cost
-    is in the measured wall time). B1: S = 7 + 2m (A6 §4.2), U = 0; B_nc: all 0 (I-090)."""
+    is in the measured wall time). B1: S = 7 + 2m (A6 §4.2), U = 0; B_nc: all 0 (I-090).
+    I-103: the sizes (K, k_w, K_GP, C_GP, d_a) are those of budget.with_sizes, the function that gives every run its
+    hp (matrix.to_runspec), so the reported budget is that of the estimator as built; a frozen hp that carries another
+    size raises ValueError (tests/test_knobs_reach_estimators.py builds the estimators and compares)."""
     from types import SimpleNamespace
     from ..protocol import budget as BU
     from . import run_one
-    hp = hp or {}
+    hp = BU.with_sizes(arm, feeder, hp or {})
     k = BU.KNOBS[feeder]; C2 = int(hp.get("C2", 15))
+    sz = BU.size_knobs(arm, feeder, hp)                    # only the arm's own sizes; the others are not in its formula
     tv = hp.get("T_v_s", math.inf)
-    mk = dict(m=m, N_b=k["N_b"], K=k["K"], k_w=k["k_w"][C2], C2=C2, K_GP=k["K_GP"], C_GP=k["C_GP"], d_a=k["d_a"],
+    mk = dict(m=m, N_b=k["N_b"], C2=C2, **sz,
               W_pe=int(hp.get("W_pe", 15)), n_e=BU.LIB_ENTRIES_MAX[feeder], scale=bool(hp.get("scale", True)),
               output=str(hp.get("output", "mixture")), scale_fit=bool(hp.get("scale_fit", True)),
               C_key=int(hp.get("C_key", 15)), finite_T_v=tv is not None and math.isfinite(float(tv)),
@@ -446,8 +450,7 @@ def budget_of(feeder: str, arm: str, hp: dict | None, m: int, label_latency=None
         ctx = SimpleNamespace(m=m, X0=np.zeros((m, m)))
         b = cls(dict(hp), ctx, None).budget()
         return dict(memory_S=int(b.persistent_floats), writes_U=float(b.writes_per_hour), **mad)
-    kw = dict(m=m, N_b=k["N_b"] if getattr(cls, "uses_library", False) else 1, K=k["K"], k_w=k["k_w"][C2], C2=C2,
-              K_GP=k["K_GP"], C_GP=k["C_GP"], d_a=k["d_a"])
+    kw = dict(m=m, N_b=k["N_b"] if getattr(cls, "uses_library", False) else 1, C2=C2, **sz)
     if arm == "B3":
         kw["W_pe"] = int(hp.get("W_pe", 15))
     if arm in ("B7", "B8"):

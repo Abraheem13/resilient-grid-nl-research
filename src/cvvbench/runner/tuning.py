@@ -213,8 +213,10 @@ def select_1547(trials: list, hps: dict) -> dict:
 # ------------------------------------------------------------------------------------------ 2. offline states
 def prepare_offline(feeder: str, offline_dir, hp_tab: dict, arms=None) -> list:
     """Offline arms: one state per trial (<offline_dir>/<feeder>/<arm>/trial<i>) from the REC recording
-    <offline_dir>/<feeder>/rec. Existing states with the same hp hash are kept (resumable)."""
+    <offline_dir>/<feeder>/rec. Existing states with the same hp hash are kept (resumable). The hp is the run's
+    (matrix.to_runspec): the table's entry with the feeder's declared sizes (budget.with_sizes, I-103)."""
     from ..estimators import base
+    from ..protocol import budget as BU
     from . import run_one, world
     done = []
     rec = pathlib.Path(offline_dir) / feeder / "rec"
@@ -226,6 +228,7 @@ def prepare_offline(feeder: str, offline_dir, hp_tab: dict, arms=None) -> list:
             continue
         cls = run_one.estimator_class(arm)
         for key, hp in hp_tab[feeder][arm].items():
+            hp = BU.with_sizes(arm, feeder, hp)
             out = pathlib.Path(offline_dir) / feeder / arm / key
             meta = out.with_suffix(".json")
             if meta.exists() and json.loads(meta.read_text()).get("hp_sha256") == offline.hp_sha(hp):

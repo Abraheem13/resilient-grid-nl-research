@@ -150,4 +150,5 @@ def test_matrix_tuning_and_st_rows():
     assert st["secondary_T/TP-1"]["runs"] == 13 * 4 and st["secondary_T/TP-2"]["runs"] == 6 * 4
     r = next(x for x in doc["runs"] if x["cell_role"] == "secondary_T" and x["arm"] == "N3")
     rs = matrix.to_runspec(r, {"case33bw": {"N3": {"top1": {"a": 1.0}}}}, "/x")
-    assert rs.hp == {"a": 1.0} and rs.offline_state.endswith("case33bw/N3/top1") and rs.draw == 1003 and rs.days == 90
+    assert rs.hp == {"a": 1.0, "K": 90, "k_w": 48}         # I-103: N3 gets the feeder's declared sizes (C2 = 15)
+    assert rs.offline_state.endswith("case33bw/N3/top1") and rs.draw == 1003 and rs.days == 90

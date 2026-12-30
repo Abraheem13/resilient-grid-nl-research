@@ -28,6 +28,7 @@ from dataclasses import fields
 import yaml
 
 from ..data import schedules, seeds
+from ..protocol import budget as BU
 from . import offline
 from .run_one import RunSpec
 
@@ -370,7 +371,9 @@ def to_runspec(row: dict, hp_table: dict, offline_dir: str | None = None) -> Run
     (they have no hp, {}); any other missing entry raises MissingHyperparameters, and an arm whose entry is None (no
     feasible configuration) raises NoFeasibleConfiguration. Offline state <feeder>/<arm>/<hp_key or frozen> and the
     Gamma_0 <feeder>/rec_gamma0, both relative to offline_dir (RunSpec.offline_root, O-18a: the run id does not
-    depend on where the results lie); U2 on MV-mix gets refresh = 15."""
+    depend on where the results lie); U2 on MV-mix gets refresh = 15. N1, N3, B9 and B10 get the feeder's declared
+    sizes (budget.with_sizes, I-103: K and k_w by the hp's C2, K_GP and C_GP, d_a), which are then part of the run id
+    and of the offline-state hash; a different size already in the table raises ValueError."""
     names = {f.name for f in fields(RunSpec)}
     kw = {k: v for k, v in row.items() if k in names}
     hp_arm = B1_1547_HP if row.get("variant") == B1_1547_VARIANT else row["arm"]
@@ -390,7 +393,7 @@ def to_runspec(row: dict, hp_table: dict, offline_dir: str | None = None) -> Run
         hp = _hp_entry(tab_f, hp_arm, what)
     if hp is None:
         raise NoFeasibleConfiguration(f"{what}: {NO_FEASIBLE}; the arm has no evaluation rows")
-    hp = dict(hp)
+    hp = BU.with_sizes(row["arm"], row["feeder"], hp)       # I-103: a copy, with the declared sizes of the feeder
     if row["arm"] == "U2" and row["cell"] == "MV-mix" and not row.get("hp_key"):
         hp.setdefault("refresh", 15)
     kw["hp"] = hp

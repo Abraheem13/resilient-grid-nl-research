@@ -4,8 +4,13 @@ Code, pre-registration and records of a gated benchmark. It asks when adaptive e
 (dV/dQ) improves an online feedback optimisation (OFO) Volt/VAR controller in PV-rich distribution feeders. Every
 estimator feeds the same projected controller with the same stability certificate, so that only the estimate differs.
 
-**Status (2026-12-25): the plan is a draft and is not frozen. No tuning or evaluation run has been made, and there are no
-results.** The start script and the analysis refuse to run until the plan is frozen.
+**Status (2026-12-30): the plan of this benchmark (Part 1) is a draft and is not frozen. No tuning or evaluation run has
+been made, and there are no results.** The start script and the analysis refuse to run until the plan is frozen. The value
+gate of Part 1, computed before any learner, puts perfect sensitivity knowledge below 0.5 % of the no-control cost in all
+15 feeder-regime cells. On 2026-12-30 the working direction therefore changed to Volt/VAR optimisation under intermittent
+communication (branch `commloss-fallback`; `docs/COMMLOSS_DESIGN.md`; `prereg/commloss_plan.md`, a draft that is not
+locked): this work is exploratory and has no results. The supervising professor has not yet approved the new direction,
+and whether the Part 1 runs are still executed is open (DECISION_LOG.md, D-031 and D-033).
 
 ## Run it on a workstation
 
