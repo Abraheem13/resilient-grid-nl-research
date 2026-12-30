@@ -86,6 +86,13 @@ def all_metrics(args, pb, q, vm, loss) -> dict:
     return plant.metrics(vm, loss) if args.task == "loss" else plant.metrics(vm, loss, parts=pb.parts(q))
 
 
+def _tolist(v) -> list:
+    """A tensor on any device, or an array, as a list of floats."""
+    if isinstance(v, torch.Tensor):
+        v = v.detach().cpu().numpy()
+    return np.asarray(v, float).reshape(-1).tolist()
+
+
 def outdir(args, pv: float) -> pathlib.Path:
     p = tagdir(args) / f"pv{pv:g}"
     p.mkdir(parents=True, exist_ok=True)
@@ -206,8 +213,8 @@ def cmd_train(args) -> None:
                                  best_restart=res.best_restart, wall_time=res.wall_time,
                                  val_residual=[float(r) for r in res.val_residual],
                                  nonfinite_steps=list(map(int, res.nonfinite_steps)), settings=res.settings,
-                                 slope_bound=[float(x) for x in res.policy.slope_bound(grid.S)],
-                                 physical={k: np.asarray(v, float).tolist() for k, v in res.policy.physical().items()})
+                                 slope_bound=_tolist(res.policy.slope_bound(grid.S)),
+                                 physical={k: _tolist(v) for k, v in res.policy.physical().items()})
             log(f"  {name:16s} params {res.n_params:3d}  val J {res.val_cost:.5f} MW  "
                 f"(restarts {' '.join(f'{c:.5f}' for c in res.val_costs)})  {res.wall_time:.0f} s")
         (outdir(args, pv) / "train.json").write_text(json.dumps(dict(cap=cap, methods=summary, args=vars(args)),

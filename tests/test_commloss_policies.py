@@ -14,7 +14,7 @@ S_REF = torch.tensor([0.70, 0.55, 0.90, 0.70, 0.62, 0.80], dtype=F64)       # MV
 CAP = torch.tensor([6.0, 5.0, 7.0, 6.0, 4.0, 6.5], dtype=F64)               # MVAr per p.u.
 AGES = [0.0, 5.0, T_C - 1e-9, float(T_C), T_C + 1.0, 60.0, 1e3, 1e7, math.inf]
 EXPECTED_PARAMS = {"unity": 0, "hold": 0, "hold_timeout": 1, "default1547": 0, "droop_shared": 3, "droop_local": 18,
-                   "affine_local": 18, "affdz_local": 30, "setpoint_droop": 12, "aware": 54, "aware_noage": 48, "aware_nodrift": 48,
+                   "affine_local": 18, "affdz_local": 30, "switch_local": 36, "setpoint_droop": 12, "aware": 54, "aware_noage": 48, "aware_nodrift": 48,
                    "aware_nocommand": 30, "aware_noanchor": 42}
 CAPPED = [n for n in P.ALL_METHODS if n != "default1547"]
 
@@ -61,7 +61,7 @@ def dtarget_dv(pol, args):
 # ----------------------------------------------------------------------------------------------- interface
 def test_registry_lists():
     assert P.ALL_BASELINES == ["unity", "hold", "hold_timeout", "default1547", "droop_shared", "droop_local",
-                               "affine_local", "affdz_local", "setpoint_droop"]
+                               "affine_local", "affdz_local", "switch_local", "setpoint_droop"]
     assert P.PROPOSED == ["aware"]
     assert len(P.ABLATIONS) == 4 and all(n.startswith("aware_") for n in P.ABLATIONS)
     assert P.ALL_METHODS == P.ALL_BASELINES + P.PROPOSED + P.ABLATIONS
@@ -134,7 +134,7 @@ def test_slope_bound_is_a_true_bound(name):
                     assert (g.abs() <= bound * (1 + 1e-9) + 1e-12).all(), (name, seed, scale, s_mult, mode)
                     if s_mult == 1.0 and scale == 1.0:
                         worst = torch.maximum(worst, (g.abs() / bound.clamp_min(1e-300)).amax(dim=0))
-    if name in ("default1547", "droop_local", "affine_local", "affdz_local", "setpoint_droop", "aware", "aware_nocommand"):
+    if name in ("default1547", "droop_local", "affine_local", "affdz_local", "switch_local", "setpoint_droop", "aware", "aware_nocommand"):
         assert (worst > 0.999).all(), "the reported bound should be attained somewhere (it is the true supremum)"
 
 
@@ -289,6 +289,9 @@ def test_infinite_and_extreme_ages_give_finite_values_and_gradients(name, mode):
     if out.requires_grad:                             # hold_timeout in eval mode is a hard switch: no gradient
         out.pow(2).sum().backward()
         for key, prm in pol.named_parameters():
+            if name == "switch_local" and not mode and key == "raw_tau":
+                assert prm.grad is None               # hard switch in eval mode: the timeout has no gradient
+                continue
             assert prm.grad is not None and torch.isfinite(prm.grad).all(), key
     else:
         assert pol.n_params() == 0 or (name == "hold_timeout" and not mode)

@@ -518,9 +518,52 @@ class AffineDzLocal(Aware):
         return torch.where(_fresh(age), q0 + torch.zeros_like(v), super().target(q0, v0, p0, age, v, p, qmax, S))
 
 
+class SwitchLocal(Aware):
+    """Hold the last command until a tuned timeout, then the per-inverter local rule of ``affdz_local``.
+
+    The strongest "switch" baseline: it uses the command while it is young and a fitted local rule afterwards, with
+    one timeout per inverter (36 parameters), but never blends the two and never corrects the held command.
+    eval(): hard switch at age >= tau_i.  train(): sigmoid in log-age, as in ``hold_timeout``.
+    Slope bound = S_i * k_i (the rule's gain; the held command has no voltage term), capped as above.
+    """
+    name = "switch_local"
+
+    def __init__(self, S, slope_cap, sharpness: float = 6.0):
+        super().__init__(S, slope_cap, no_command=True)   # its reset() runs before raw_tau exists: see _init
+        self.sharpness = float(sharpness)
+        self.raw_tau = self._new(self.n)
+        self.reset()
+
+    def timeout(self) -> Tensor:
+        return T_MIN + T_SCALE * F.softplus(self.raw_tau)
+
+    def target(self, q0, v0, p0, age, v, p, qmax, S):
+        rule = super().target(q0, v0, p0, age, v, p, qmax, S)
+        tau = self.timeout()
+        if self.training:
+            a = torch.clamp(age, min=1e-6, max=1e12)
+            w = torch.sigmoid(self.sharpness * (torch.log(tau) - torch.log(a)))
+            w = torch.where(torch.isfinite(age), w, torch.zeros_like(w))
+        else:
+            w = (age < tau).to(rule.dtype)
+        return w * q0 + (1.0 - w) * rule
+
+    def _init(self, gen):
+        super()._init(gen)
+        if not hasattr(self, "raw_tau"):
+            return
+        tau = np.full(self.n, 60.0) if gen is None else np.exp(gen.uniform(math.log(T_C), math.log(1440.0), size=self.n))
+        self._set(self.raw_tau, [_softplus_inv(t / T_SCALE) for t in tau])
+
+    def physical(self):
+        out = super().physical()
+        out["timeout_min"] = self.timeout().detach().clone()
+        return out
+
+
 # ----------------------------------------------------------------------------------------------- registry
 ALL_BASELINES = ["unity", "hold", "hold_timeout", "default1547", "droop_shared", "droop_local", "affine_local",
-                 "affdz_local", "setpoint_droop"]
+                 "affdz_local", "switch_local", "setpoint_droop"]
 PROPOSED = ["aware"]
 ABLATIONS = ["aware_noage", "aware_nodrift", "aware_nocommand", "aware_noanchor"]
 ALL_METHODS = ALL_BASELINES + PROPOSED + ABLATIONS
@@ -529,7 +572,8 @@ _ABLATION_FLAGS = {"aware_noage": dict(no_age=True), "aware_nodrift": dict(no_dr
                    "aware_nocommand": dict(no_command=True), "aware_noanchor": dict(no_anchor=True)}
 _CLASSES = {"unity": Unity, "hold": Hold, "hold_timeout": HoldTimeout, "default1547": Default1547,
             "droop_shared": DroopShared, "droop_local": DroopLocal, "affine_local": AffineLocal,
-            "affdz_local": AffineDzLocal, "setpoint_droop": SetpointDroop, "aware": Aware}
+            "affdz_local": AffineDzLocal, "switch_local": SwitchLocal, "setpoint_droop": SetpointDroop,
+            "aware": Aware}
 
 
 def make(name: str, S, slope_cap, **kw) -> Policy:

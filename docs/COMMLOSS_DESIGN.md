@@ -119,6 +119,7 @@ cap), never by a penalty.
 | `droop_local` | as above with a tuned curve per inverter | baseline (strong) |
 | `affine_local` | hold inside the period; then `a_i + c_i p_i - k_i (v_i - 1)` per inverter | baseline (published class) |
 | `affdz_local` | hold inside the period; then `a_i + c_i p_i - k_i dz(v_i - vc_i; d_i)` per inverter | baseline (strongest local rule; added after the headroom run of 2026-12-30) |
+| `switch_local` | hold until a tuned timeout per inverter, then the rule of `affdz_local` | baseline (strongest switch rule; added after the substation headroom run of 2026-12-30) |
 | `setpoint_droop` | `q0 + c_i (p_i - p0_i) - k_i (v_i - v0_i)` for any age, no age term | baseline and ablation |
 | `aware` (ours) | blend below | proposed |
 

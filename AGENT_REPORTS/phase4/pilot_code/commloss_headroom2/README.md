@@ -4,6 +4,8 @@
 age-aware local rule (design contract `docs/COMMLOSS_DESIGN.md`, section 7) has room over strong baselines.**
 It replaces the first pilot (`../commloss_headroom/`), whose optimum, droop search, ages and topology handling were weak.
 
+A follow-up on a second task (reactive-power exchange at the substation, files with suffix `_pcc`) is at the end of this file.
+
 ## Data split (binding, design section 3)
 
 Week `w = day // 7` of the 366-day profile year. `w % 5 == 4` is TEST and **is never sampled here**
@@ -621,3 +623,446 @@ Best local rule on the selection half: affdz_local. Its gap to the central optim
 | 1.5 | x2.0 (15.7 MVAr/p.u.) | 29.94 [28.11, 31.75] | 26.85 [25.03, 28.73] | 27.81 [25.97, 29.67] | 26.03 [24.28, 27.77] | 75.85 [54.58, 100.24] | 29.64 [27.48, 32.05] | 25.51 [23.77, 27.30] | -1.339 [-1.541, -1.188] (droop_local) | -0.679 [-1.025, -0.470] | -0.521 [-0.638, -0.389] (affdz_local) | -0.270 [-0.480, -0.134] |
 | 1.5 | x4.0 (31.5 MVAr/p.u.) | 30.02 [28.20, 31.83] | 26.70 [25.01, 28.39] | 27.84 [26.00, 29.69] | 25.34 [23.63, 27.06] | 75.85 [54.58, 100.24] | 29.65 [27.38, 32.14] | 25.11 [23.42, 26.84] | -1.587 [-1.663, -1.513] (droop_local) | -1.115 [-1.539, -0.812] | -0.222 [-0.265, -0.177] (affdz_local) | -0.243 [-0.579, -0.032] |
 | 1.5 | abs19.1 (19.1 MVAr/p.u.) | 30.01 [28.20, 31.83] | 26.74 [24.93, 28.61] | 27.80 [25.95, 29.64] | 25.75 [24.04, 27.48] | 75.85 [54.58, 100.24] | 29.69 [27.54, 32.08] | 25.36 [23.65, 27.11] | -1.373 [-1.646, -1.196] (droop_local) | -0.765 [-1.173, -0.511] | -0.389 [-0.461, -0.315] (affdz_local) | -0.179 [-0.441, -0.039] |
+
+# Follow-up: reactive-power exchange at the substation (TSO-DSO interface), result files with suffix `_pcc`
+
+**Status: exploratory, development data only, same split as above (training weeks for fitting, validation weeks
+3-43 for selection, validation weeks 8-48 for every reported number; test weeks never sampled, same assertion).**
+Question: does the command carry information that no inverter can observe, and does the age-aware rule then have
+room over the local-only rule?
+
+## Setup of the follow-up
+
+- `Q_sub` = reactive power the upstream grid feeds into the feeder at the slack bus, MVAr,
+  `Im(V_s conj(I_slack))`. Sign checked on a load-only case: `Q_sub = +2.435` MVAr for 2.300 MVAr of load
+  (positive = import; the difference is the reactive loss of the lines).
+- Cost `J2 = loss_MW + 1000 * sum_buses max(|V-1| - 0.045, 0)^2 + 0.5 * (Q_sub - r)^2` (MU = 0.5 MW per MVAr^2);
+  `J2_eval` is the same with margin 0 (limits 0.95-1.05). Tables give `J2_eval` in kW-equivalent (x1000).
+- Request models. **B1**: `r = 0` at all times. **B2**: `r` piecewise constant over clock-aligned 60-minute
+  blocks, each block i.i.d. uniform in [-0.5, +0.5] MVAr (one series for the year,
+  `SeedSequence(20261231, spawn_key=(4242,))`). A command issued at `t - age` is the minimiser of `J2` for the
+  state **and the request** valid at `t - age`; the cost at `t` uses the request valid at `t`. No rule sees `r`
+  except through the command (`q0`, with `p0`, `v0`).
+- Same instants, noise paths, training ages, six topologies, PV scales, ages and local loop as the main study
+  (same random streams). Slope cap 19.1 MVAr per p.u. for every rule at both PV scales.
+- Central reference: `argmin J2` at the present state and present request, sequential box-QP with exact gradients
+  from four starts (zero, random, all inverters at +limit, all at -limit); the starts agree to 1e-9 kW. Checked
+  against multi-start SciPy L-BFGS-B (`selftest_pcc.py`: 7e-12 MW). Older commands use one start (zero).
+  "Unreachable" = the request lies outside the interval of `Q_sub` spanned by all six inverters at their limits.
+- Rules: `none`, `default1547`, `droop_local`, `affine_local`, `affdz_local`, `hold`, `setpoint`, `aware`,
+  `aware_noage` (definitions above). The six tuned rules are trained on mean `J2` over the same age mixture with
+  the same search for every rule: four L-BFGS-B runs of 100 iterations (same start scheme as above), one DE run
+  (population 30, 25 generations, on the fixed 240-snapshot subset) polished by L-BFGS-B, and 300 further L-BFGS-B
+  iterations from the rule's best candidate (added because several 100-iteration runs from random starts had not
+  converged; it changed the best training cost of a rule by at most 0.5 %). The candidate with the lowest mean `J2` on the
+  selection half is kept. At most 3 worker processes.
+- Intervals: `snap` = bootstrap over snapshots, stratified by topology; `week` = bootstrap over the **five**
+  report weeks (blocks = weeks). Five blocks give a coarse interval (it can never be wider than the range of the
+  five weekly values), so the number of weeks with a negative difference is given next to it.
+
+Commands (Git Bash, repository root, `PYTHONPATH="src;AGENT_REPORTS/phase4/pilot_code/commloss_headroom2"`,
+4 to 6 minutes per call with 3 workers):
+
+```
+P=AGENT_REPORTS/phase4/pilot_code/commloss_headroom2
+.venv/Scripts/python $P/selftest_pcc.py 1.5                 # sign of Q_sub, gradients, optimiser (optional)
+for mode in B1 B2; do for pv in 1.0 1.5; do for ph in sets t1 t2 t3 t4 eval; do
+  HR2_NPROC=3 .venv/Scripts/python $P/run_pcc.py $pv $mode $ph; done; done; done
+.venv/Scripts/python $P/analyze_pcc.py                      # results/tables_pcc.json, results/tables_pcc.md
+```
+
+Files: `pcc.py` (cost, central solver, scenarios, pool tasks), `run_pcc.py`, `analyze_pcc.py`, `selftest_pcc.py`;
+`results/main_pv*_B*_pcc.json/.npz`, `results/tables_pcc.json` (every number), `results/tables_pcc.md`.
+
+## Variants run in the follow-up (all of them)
+
+B1 and B2, PV scale 1.0 and 1.5, cap 19.1 MVAr per p.u., full search for all four (no shortened search was
+needed). The first training phase of B1 at PV 1.0 showed that 100 L-BFGS-B iterations from random starts had not
+converged for some rules, so the 300-iteration phase `t4` was added for every rule and every configuration; B1 at
+PV 1.5 was evaluated once before that phase existed and re-evaluated with it (same chosen candidates; the earlier
+output was overwritten). Nothing else was run or dropped.
+
+## Plain-language reading of the follow-up
+
+`J2_eval` in kW-equivalent, age mixture, report half; `week` intervals over the five report weeks, `k/5` = weeks
+in which the difference is negative.
+
+| | B1, PV 1.0 | B1, PV 1.5 | B2, PV 1.0 | B2, PV 1.5 |
+|---|---|---|---|---|
+| central optimum: J2_eval / tracking RMS MVAr | 22.31 / 0.034 | 33.52 / 0.129 | 24.34 / 0.051 | 34.84 / 0.131 |
+| aware | 24.93 / 0.074 | 40.77 / 0.152 | 57.58 / 0.265 | 73.94 / 0.295 |
+| aware_noage | 25.00 / 0.076 | 40.04 / 0.148 | 68.15 / 0.299 | 85.35 / 0.334 |
+| affdz_local | 28.64 / 0.106 | 45.55 / 0.156 | 69.22 / 0.305 | 88.56 / 0.332 |
+| affine_local | 31.62 / 0.124 | 49.88 / 0.174 | 71.57 / 0.310 | 92.28 / 0.340 |
+| setpoint | 27.93 / 0.102 | 51.25 / 0.184 | 76.17 / 0.323 | 103.22 / 0.370 |
+| droop_local | 68.67 / 0.304 | 93.78 / 0.360 | 104.19 / 0.405 | 137.62 / 0.466 |
+| hold | 133.61 / 0.460 | 191.51 / 0.471 | 181.23 / 0.550 | 243.08 / 0.567 |
+| default1547 | 585.62 / 1.054 | 601.91 / 1.064 | 619.67 / 1.086 | 655.43 / 1.113 |
+| none | 763.03 / 1.195 | 825.34 / 1.188 | 794.93 / 1.221 | 878.03 / 1.232 |
+| aware minus best single baseline | -3.01 [-4.35, -2.04], 5/5 (setpoint) | -4.78 [-6.03, -3.68], 5/5 (affdz_local) | -11.64 [-12.63, -10.62], 5/5 (affdz_local) | -14.62 [-17.00, -12.35], 5/5 (affdz_local) |
+| aware minus affdz_local | -3.72 [-4.86, -2.76], 5/5 | -4.78 [-6.03, -3.68], 5/5 | -11.64 [-12.63, -10.62], 5/5 | -14.62 [-17.00, -12.35], 5/5 |
+| aware minus per-age best baseline (ideal switch) | -0.99 [-1.55, -0.64], 5/5 | -1.08 [-2.26, -0.42], 5/5 | -0.10 [-0.76, 0.79], 3/5 | -0.91 [-2.48, -0.01], 4/5 |
+| aware minus aware_noage | -0.08 [-0.14, -0.02], 4/5 | +0.73 [0.53, 0.98], 0/5 | -10.57 [-12.68, -8.28], 5/5 | -11.41 [-13.19, -9.95], 5/5 |
+
+**B1 (request 0 at all times).** The local-only rule is no longer close to the centre: `affdz_local` is 6.3 (PV
+1.0) and 12.0 (PV 1.5) kW-equivalent above the central optimum, against 0.15 and 1.2 in the loss-only task at the same cap. The
+proposed rule removes 59 % and 40 % of that gap over the age mixture and beats the best single baseline by 11 %
+at both PV scales, in all five weeks. At PV 1.0 the tracking error falls from 0.106 to 0.074 MVAr RMS; at PV 1.5
+the tracking error is unchanged (0.152 against 0.156, difference -0.004 [-0.013, 0.007]) and the gain is in losses
+(25.9 against 28.5 kW) and voltage penalty. Against the per-age best baseline the gain is about 1 kW-equivalent
+(4 % and 2.5 %), same sign in all weeks. By age, against the best baseline: tie at 5 min at both scales;
+PV 1.0 wins from 14 min to 24 h (0.4 to 3.0); PV 1.5 ties at 14, 30 and 720 min (the means at 14 and 30 min are
+negative but only 1 and 2 weeks of 5 are) and wins at 60, 120, 240 min and 24 h (1.6 to 3.9). **It loses when
+never commanded**: +0.70 [0.36, 1.08] and +3.18 [2.04, 4.52] against `affdz_local`, 0/5 weeks, same cause as
+before (the fallback inside the jointly trained rule is worse than the local rule trained alone). **The age term
+does not matter in B1**: -0.08 (0.3 %) at PV 1.0 and +0.73 at PV 1.5, where the rule without it is better in
+every week. The trained time constants are hours to "never"; the weight is driven by the PV drift.
+
+**B2 (request changes every hour).** Here the command carries what no inverter can observe, and the age of the
+command decides whether that information is still true (the request has changed for 8 %, 23 %, 50 % and 100 % of
+snapshots at 5, 14, 30 and >= 60 min). The proposed rule beats the best single baseline (`affdz_local`) by 17 %
+at both PV scales, all five weeks, tracking RMS 0.265 against 0.305 and 0.295 against 0.332 MVAr. **The age term
+now matters**: without it the rule loses 10.6 and 11.4 kW-equivalent (16 % and 13 %), all five weeks, and is
+little better than the local-only rule; the trained time constants are 22 to 54 min for five of six inverters at
+PV 1.0 (25 to 58 min for three inverters at PV 1.5, 2 to 10 h for the other three). Where it does not win:
+
+- **Against the per-age best baseline (keep the setpoint rule or hold while the command is young, switch to the
+  local rule afterwards) the mixture is a tie at PV 1.0** (-0.10 [-0.76, 0.79], 3/5 weeks) and marginal at PV 1.5
+  (-0.91 [-2.48, -0.01], 4/5). A plain time-out switch between two existing rules is therefore as good as the
+  blend on this age grid. Such a switch also needs the age, so the finding is "age-awareness is needed", not
+  "this blend is needed".
+- 5 min: tie at both scales (PV 1.5 tracking RMS 0.007 worse, [0.001, 0.012]). 14 min: tie at PV 1.0 (-0.79
+  [-1.60, 0.05]), small win at PV 1.5 (-2.51 [-7.08, -0.07], 4/5).
+- 30 min, where half of the commands are stale: clear win, -7.1 [-8.5, -5.8] and -9.7 [-14.8, -6.0], 5/5.
+- 60 min and older, and never commanded: ties or small losses against `affdz_local` (PV 1.0: +1.40, +0.15,
+  +0.97, +1.14 [0.21, 2.24], +0.92, +2.20 [1.59, 3.20]; PV 1.5: +0.88, -0.48, +1.05, +0.47, +0.48, +0.47, all
+  intervals including zero).
+- The distance to the centre stays large (33 and 39 kW-equivalent): once the request has changed, no rule that
+  only sees the old command can track it; the local-only rules sit at 0.31-0.33 MVAr RMS, which is the spread of
+  the request itself (0.29) combined with their B1 error.
+
+**Does this task give the method real room?** Yes over local-only rules: 11 % (B1) and 17 % (B2) of `J2_eval`,
+in every report week, against about 0.3 % to 2 % in the loss-only task. But the part of the method that produces
+it differs. In B1 it is the command with the drift-weighted blend; the age term is useless there. In B2 the age
+term is essential, yet an ideal time-out switch between the setpoint rule and the local rule equals the blend on
+the mixture; the blend's own advantage is confined to the age where commands are partly stale (30 min), and it
+pays 0.5 to 2 kW-equivalent at old ages for its jointly trained fallback. Only one age of the grid (30 min) lies
+in the partly-stale zone, so the grid may understate or overstate the blend against a switch.
+
+**Suspicious behaviour checked.** No snapshot failed to converge under the local loop. The four central starts
+agree to 1e-9 kW; 610 to 820 of the 16 200 command solves per report set stop at a line search that cannot
+improve further (last QP step at most 7e-6 MVAr). The request is unreachable in 0.7 % (B1) and 4.6 % (B2) of
+snapshots at PV 1.0 (not enough injection at high load) and never at PV 1.5; at PV 1.5 the central optimum itself
+leaves 0.7-0.8 % of snapshots outside the voltage limits and misses the request by more than 0.2 MVAr in about
+2 % (largest 2.0 MVAr), because tracking and the upper voltage limit conflict at high PV. `hold`, `default1547`
+and `none` are far off (their means are dominated by the tracking term). Runs from random starts differ widely
+(e.g. `affdz_local` 31.6 against 617.7 after 100 iterations), so the result rests on the nested warm starts, the
+DE run and the 300-iteration polish, the same for every rule. Training and selection costs differ in level
+because the weeks differ. Week-level intervals rest on five weeks only.
+
+# Tables of the follow-up (all four configurations)
+
+## Request model B1, PV scale 1.0: report set 1800 snapshots (300 per topology), 5 weeks (8, 18, 28, 38, 48); search per rule: 4 L-BFGS-B x 100 iterations + DE 30x25 with polish + 300 more L-BFGS-B iterations from the rule's best candidate
+
+### Age mixture (mean over the ten ages), snapshot-level 95 % intervals
+
+| rule | n par | J2_eval kW-eq | tracking RMS MVAr | mean abs error MVAr | losses kW | any-viol % |
+|---|---|---|---|---|---|---|
+| central optimum (argmin J2, present state and request) | 0 | 22.31 [21.40, 23.29] | 0.034 [0.024, 0.044] | 0.012 [0.011, 0.014] | 21.75 [20.94, 22.52] | 0.06 [0.00, 0.17] |
+| none | 0 | 763.03 [740.82, 783.79] | 1.195 [1.179, 1.210] | 1.136 [1.119, 1.153] | 34.30 [33.27, 35.26] | 7.06 [5.89, 8.22] |
+| default1547 | 0 | 585.62 [569.99, 600.26] | 1.054 [1.040, 1.067] | 1.008 [0.993, 1.021] | 29.90 [29.09, 30.67] | 0.28 [0.06, 0.56] |
+| droop_local | 18 | 68.67 [66.09, 71.37] | 0.304 [0.296, 0.313] | 0.252 [0.244, 0.260] | 22.20 [21.46, 22.91] | 0.17 [0.00, 0.39] |
+| affine_local | 18 | 31.62 [29.73, 33.82] | 0.124 [0.118, 0.130] | 0.085 [0.082, 0.088] | 22.64 [21.88, 23.36] | 0.17 [0.00, 0.39] |
+| affdz_local | 30 | 28.64 [27.39, 29.90] | 0.106 [0.100, 0.112] | 0.073 [0.070, 0.076] | 22.77 [22.01, 23.49] | 0.17 [0.00, 0.39] |
+| hold | 0 | 133.61 [129.42, 138.31] | 0.460 [0.455, 0.466] | 0.262 [0.258, 0.266] | 23.74 [22.94, 24.49] | 1.21 [0.95, 1.48] |
+| setpoint | 12 | 27.93 [26.49, 29.56] | 0.102 [0.097, 0.106] | 0.056 [0.054, 0.058] | 22.05 [21.25, 22.80] | 0.19 [0.05, 0.38] |
+| aware | 54 | 24.93 [23.83, 26.07] | 0.074 [0.069, 0.080] | 0.041 [0.039, 0.043] | 21.92 [21.13, 22.67] | 0.14 [0.00, 0.33] |
+| aware_noage | 48 | 25.00 [23.92, 26.19] | 0.076 [0.070, 0.081] | 0.042 [0.040, 0.044] | 21.89 [21.10, 22.65] | 0.15 [0.00, 0.34] |
+
+### J2_eval, kW-equivalent, by age of the command (means; intervals in tables_pcc.json)
+
+| rule | age 0 | age 5 | age 14 | age 30 | age 60 | age 120 | age 240 | age 720 | age 1440 | age inf | mixture |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| hold | 22.31 | 22.78 | 25.25 | 29.27 | 38.28 | 60.94 | 113.74 | 213.64 | 46.88 | 763.03 | 133.61 |
+| setpoint | 22.31 | 22.70 | 23.47 | 23.78 | 25.14 | 28.05 | 32.22 | 37.19 | 27.70 | 36.78 | 27.93 |
+| affdz_local | 28.64 | 28.64 | 28.64 | 28.64 | 28.64 | 28.64 | 28.64 | 28.64 | 28.64 | 28.64 | 28.64 |
+| aware | 22.31 | 22.70 | 23.10 | 23.41 | 24.01 | 25.14 | 26.63 | 27.92 | 24.70 | 29.34 | 24.93 |
+| aware_noage | 22.31 | 22.69 | 23.12 | 23.45 | 24.04 | 25.22 | 26.83 | 28.36 | 24.70 | 29.31 | 25.00 |
+| central | 22.31 | 22.31 | 22.31 | 22.31 | 22.31 | 22.31 | 22.31 | 22.31 | 22.31 | 22.31 | 22.31 |
+
+### Tracking RMS error, MVAr, by age of the command (means; intervals in tables_pcc.json)
+
+| rule | age 0 | age 5 | age 14 | age 30 | age 60 | age 120 | age 240 | age 720 | age 1440 | age inf | mixture |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| hold | 0.034 | 0.044 | 0.081 | 0.115 | 0.165 | 0.260 | 0.413 | 0.607 | 0.185 | 1.195 | 0.460 |
+| setpoint | 0.034 | 0.044 | 0.057 | 0.063 | 0.075 | 0.098 | 0.131 | 0.164 | 0.093 | 0.158 | 0.102 |
+| affdz_local | 0.106 | 0.106 | 0.106 | 0.106 | 0.106 | 0.106 | 0.106 | 0.106 | 0.106 | 0.106 | 0.106 |
+| aware | 0.034 | 0.043 | 0.051 | 0.057 | 0.065 | 0.076 | 0.092 | 0.102 | 0.071 | 0.112 | 0.074 |
+| aware_noage | 0.034 | 0.042 | 0.050 | 0.058 | 0.064 | 0.077 | 0.094 | 0.108 | 0.072 | 0.113 | 0.076 |
+| central | 0.034 | 0.034 | 0.034 | 0.034 | 0.034 | 0.034 | 0.034 | 0.034 | 0.034 | 0.034 | 0.034 |
+
+### Paired differences, proposed rule (`aware`) minus ... (negative = `aware` better). Best baseline chosen on the selection half among none, default1547, droop_local, affine_local, affdz_local, hold, setpoint. `snap` / `week` = 95 % interval over snapshots / over the five weeks; `w<0` = weeks (of 5) in which the difference is negative
+
+| age | best baseline | d J2_eval snap | d J2_eval week | w<0 | d RMS MVAr week | minus affdz_local: d J2_eval week | w<0 | d RMS week | minus aware_noage: d J2_eval week | w<0 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 0 | setpoint | 0.00 [-0.00, 0.00] | 0.00 [-0.00, 0.00] | 2 | -0.000 [-0.000, -0.000] | -6.33 [-8.28, -4.97] | 5 | -0.072 [-0.099, -0.047] | -0.00 [-0.00, -0.00] | 4 |
+| 5 | hold | -0.09 [-0.17, 0.01] | -0.09 [-0.28, 0.13] | 3 | -0.001 [-0.005, 0.002] | -5.95 [-7.95, -4.52] | 5 | -0.063 [-0.086, -0.039] | 0.01 [-0.01, 0.02] | 2 |
+| 14 | setpoint | -0.37 [-0.91, -0.07] | -0.37 [-0.89, -0.06] | 4 | -0.006 [-0.015, 0.000] | -5.54 [-7.43, -4.13] | 5 | -0.055 [-0.075, -0.034] | -0.02 [-0.08, 0.02] | 2 |
+| 30 | setpoint | -0.37 [-0.55, -0.23] | -0.37 [-0.43, -0.32] | 5 | -0.005 [-0.007, -0.004] | -5.23 [-6.86, -4.01] | 5 | -0.049 [-0.064, -0.032] | -0.04 [-0.10, -0.00] | 4 |
+| 60 | setpoint | -1.12 [-1.71, -0.67] | -1.12 [-2.06, -0.62] | 5 | -0.011 [-0.015, -0.007] | -4.63 [-6.17, -3.44] | 5 | -0.042 [-0.054, -0.028] | -0.03 [-0.07, 0.02] | 4 |
+| 120 | setpoint | -2.91 [-4.52, -1.86] | -2.91 [-5.23, -1.47] | 5 | -0.021 [-0.028, -0.014] | -3.51 [-4.76, -2.39] | 5 | -0.030 [-0.039, -0.019] | -0.08 [-0.18, 0.01] | 3 |
+| 240 | affdz_local | -2.02 [-2.40, -1.64] | -2.02 [-2.70, -1.24] | 5 | -0.014 [-0.018, -0.010] | -2.02 [-2.70, -1.24] | 5 | -0.014 [-0.018, -0.010] | -0.20 [-0.29, -0.11] | 5 |
+| 720 | affdz_local | -0.73 [-1.10, -0.36] | -0.73 [-1.19, -0.22] | 4 | -0.004 [-0.007, -0.001] | -0.73 [-1.19, -0.22] | 4 | -0.004 [-0.007, -0.001] | -0.44 [-0.61, -0.23] | 5 |
+| 1440 | setpoint | -2.99 [-4.92, -1.61] | -2.99 [-6.54, -0.90] | 5 | -0.022 [-0.034, -0.012] | -3.94 [-5.48, -2.66] | 5 | -0.035 [-0.046, -0.023] | 0.00 [-0.06, 0.08] | 3 |
+| inf | affdz_local | 0.70 [0.49, 0.94] | 0.70 [0.36, 1.08] | 0 | 0.006 [0.004, 0.008] | 0.70 [0.36, 1.08] | 0 | 0.006 [0.004, 0.008] | 0.02 [-0.21, 0.29] | 3 |
+| mixture, best single rule | setpoint | -3.01 [-3.72, -2.46] | -3.01 [-4.35, -2.04] | 5 | -0.027 [-0.033, -0.022] | -3.72 [-4.86, -2.76] | 5 | -0.032 [-0.041, -0.021] | -0.08 [-0.14, -0.02] | 4 |
+| mixture, per-age best rule (ideal switch) | per age | -0.99 [-1.44, -0.72] | -0.99 [-1.55, -0.64] | 5 | -0.008 [-0.011, -0.005] | -3.72 [-4.86, -2.76] | 5 | -0.032 [-0.041, -0.021] | -0.08 [-0.14, -0.02] | 4 |
+
+Mixture d J2_eval per report week (8, 18, 28, 38, 48): against setpoint -2.10, -3.27, -5.73, -1.79, -2.42; against the ideal switch -0.71, -0.99, -2.14, -0.66, -0.58; against affdz_local -4.18, -2.76, -2.44, -3.29, -5.76; against aware_noage -0.08, -0.16, -0.02, 0.01, -0.13.
+Distance to the central optimum, mixture J2_eval (week intervals): none 740.71 [636.89, 870.07]; default1547 563.31 [529.62, 603.87]; droop_local 46.36 [38.91, 53.62]; affine_local 9.30 [7.19, 11.62]; affdz_local 6.33 [4.97, 8.28]; hold 111.30 [96.51, 130.30]; setpoint 5.62 [4.30, 6.98]; aware 2.61 [2.00, 3.41]; aware_noage 2.69 [2.04, 3.53].
+
+Request and reference: request outside the range the six inverters can span at their limits in 0.72 % of report snapshots (below the range, i.e. not enough injection: 0.72 %); all six inverters at a limit in the central optimum: 0.39 %; central optimum misses the request by more than 0.05 MVAr in 2.3 % and by more than 0.2 MVAr in 0.6 % of snapshots (it trades tracking against losses and voltage limits; largest miss 0.65 MVAr). Request differs between command instant and evaluation instant: age 0: 0 %, age 5: 0 %, age 14: 0 %, age 30: 0 %, age 60: 0 %, age 120: 0 %, age 240: 0 %, age 720: 0 %, age 1440: 0 %.
+Central solver: largest last QP step 6.8e-06 MVAr; line-search stops {'train': 94, 'sel': 564, 'rep': 620}; four starts at the evaluation instant differ by at most 6.4e-10 kW in cost and 6.9e-06 MVAr in q.
+Snapshots where the damped local loop did not reach a fixed point (residual > 1e-6 MVAr after 400 steps): none.
+
+### Training record (cost = mean J2 with margin, kW-equivalent; candidates in order: L-BFGS-B starts, then DE + polish)
+
+| rule | n par | training cost per candidate | selection cost per candidate | chosen |
+|---|---|---|---|---|
+| droop_local | 18 | 81.999 86.340 73.200 90.365 72.473 72.473 | 71.618 74.837 63.254 77.609 63.443 63.443 | 2 (lbfgs) |
+| affine_local | 18 | 33.918 35.505 33.888 44.513 33.417 33.417 | 27.228 28.724 27.186 32.742 27.242 27.242 | 2 (lbfgs) |
+| affdz_local | 30 | 32.041 31.605 617.704 54.113 32.346 31.517 | 26.066 25.780 609.820 47.525 26.483 25.681 | 5 (polish) |
+| setpoint | 12 | 31.945 31.945 31.945 31.945 31.945 31.945 | 25.252 25.252 25.253 25.252 25.250 25.250 | 5 (polish) |
+| aware | 54 | 27.687 27.420 27.998 30.380 28.397 27.393 | 22.528 22.579 22.861 24.487 23.370 22.576 | 0 (lbfgs) |
+| aware_noage | 48 | 27.576 27.520 27.643 28.756 27.674 27.515 | 22.737 22.663 23.124 23.461 22.916 22.652 | 5 (polish) |
+
+Trained `aware`: time constants T_i (min) 1e+05, 3.54e+03, 1.23e+04, 5.98e+03, 9.33e+03, 6.49e+03; drift scales P_i (p / S) 0.563, 0.167, 0.0998, 0.0989, 0.0958, 0.0882. Seconds: {"t1": 318, "t2": 284, "t3": 271, "t4": 216, "eval": 67}.
+
+## Request model B2, PV scale 1.0: report set 1800 snapshots (300 per topology), 5 weeks (8, 18, 28, 38, 48); search per rule: 4 L-BFGS-B x 100 iterations + DE 30x25 with polish + 300 more L-BFGS-B iterations from the rule's best candidate
+
+### Age mixture (mean over the ten ages), snapshot-level 95 % intervals
+
+| rule | n par | J2_eval kW-eq | tracking RMS MVAr | mean abs error MVAr | losses kW | any-viol % |
+|---|---|---|---|---|---|---|
+| central optimum (argmin J2, present state and request) | 0 | 24.34 [23.36, 25.40] | 0.051 [0.042, 0.060] | 0.020 [0.018, 0.022] | 23.03 [22.21, 23.81] | 0.06 [0.00, 0.17] |
+| none | 0 | 794.93 [768.71, 820.53] | 1.221 [1.201, 1.241] | 1.135 [1.114, 1.156] | 34.30 [33.27, 35.26] | 7.06 [5.89, 8.22] |
+| default1547 | 0 | 619.67 [598.69, 639.88] | 1.086 [1.067, 1.104] | 1.007 [0.988, 1.026] | 29.90 [29.09, 30.67] | 0.28 [0.06, 0.56] |
+| droop_local | 18 | 104.19 [99.56, 108.99] | 0.405 [0.393, 0.416] | 0.327 [0.317, 0.338] | 22.14 [21.40, 22.84] | 0.17 [0.00, 0.39] |
+| affine_local | 18 | 71.57 [68.66, 74.74] | 0.310 [0.302, 0.318] | 0.260 [0.252, 0.268] | 22.41 [21.65, 23.13] | 0.17 [0.00, 0.39] |
+| affdz_local | 30 | 69.22 [66.84, 71.82] | 0.305 [0.297, 0.312] | 0.257 [0.249, 0.265] | 22.60 [21.85, 23.31] | 0.17 [0.00, 0.39] |
+| hold | 0 | 181.23 [176.04, 186.98] | 0.550 [0.543, 0.557] | 0.365 [0.359, 0.370] | 24.92 [24.10, 25.66] | 1.29 [1.04, 1.57] |
+| setpoint | 12 | 76.17 [73.88, 78.67] | 0.323 [0.317, 0.329] | 0.227 [0.223, 0.232] | 23.07 [22.27, 23.81] | 0.22 [0.07, 0.41] |
+| aware | 54 | 57.58 [55.66, 59.73] | 0.265 [0.259, 0.272] | 0.201 [0.195, 0.207] | 22.08 [21.29, 22.81] | 0.14 [0.00, 0.33] |
+| aware_noage | 48 | 68.15 [65.79, 70.61] | 0.299 [0.292, 0.305] | 0.218 [0.212, 0.223] | 22.53 [21.73, 23.28] | 0.17 [0.02, 0.36] |
+
+### J2_eval, kW-equivalent, by age of the command (means; intervals in tables_pcc.json)
+
+| rule | age 0 | age 5 | age 14 | age 30 | age 60 | age 120 | age 240 | age 720 | age 1440 | age inf | mixture |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| hold | 24.34 | 31.17 | 44.21 | 68.91 | 116.08 | 138.94 | 193.92 | 268.38 | 131.41 | 794.93 | 181.23 |
+| setpoint | 24.34 | 31.26 | 42.53 | 63.45 | 100.92 | 104.67 | 105.32 | 103.83 | 107.84 | 77.49 | 76.17 |
+| affdz_local | 69.22 | 69.22 | 69.22 | 69.22 | 69.22 | 69.22 | 69.22 | 69.22 | 69.22 | 69.22 | 69.22 |
+| aware | 24.34 | 31.27 | 41.74 | 56.36 | 70.62 | 69.37 | 70.19 | 70.35 | 70.13 | 71.41 | 57.58 |
+| aware_noage | 24.34 | 34.87 | 45.06 | 62.14 | 90.38 | 90.29 | 90.49 | 77.52 | 92.35 | 74.07 | 68.15 |
+| central | 24.34 | 24.34 | 24.34 | 24.34 | 24.34 | 24.34 | 24.34 | 24.34 | 24.34 | 24.34 | 24.34 |
+
+### Tracking RMS error, MVAr, by age of the command (means; intervals in tables_pcc.json)
+
+| rule | age 0 | age 5 | age 14 | age 30 | age 60 | age 120 | age 240 | age 720 | age 1440 | age inf | mixture |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| hold | 0.051 | 0.128 | 0.205 | 0.300 | 0.426 | 0.470 | 0.567 | 0.688 | 0.434 | 1.221 | 0.550 |
+| setpoint | 0.051 | 0.129 | 0.197 | 0.284 | 0.394 | 0.401 | 0.401 | 0.398 | 0.405 | 0.328 | 0.323 |
+| affdz_local | 0.305 | 0.305 | 0.305 | 0.305 | 0.305 | 0.305 | 0.305 | 0.305 | 0.305 | 0.305 | 0.305 |
+| aware | 0.051 | 0.131 | 0.196 | 0.261 | 0.311 | 0.306 | 0.309 | 0.309 | 0.309 | 0.313 | 0.265 |
+| aware_noage | 0.051 | 0.155 | 0.211 | 0.279 | 0.366 | 0.364 | 0.365 | 0.328 | 0.370 | 0.317 | 0.299 |
+| central | 0.051 | 0.051 | 0.051 | 0.051 | 0.051 | 0.051 | 0.051 | 0.051 | 0.051 | 0.051 | 0.051 |
+
+### Paired differences, proposed rule (`aware`) minus ... (negative = `aware` better). Best baseline chosen on the selection half among none, default1547, droop_local, affine_local, affdz_local, hold, setpoint. `snap` / `week` = 95 % interval over snapshots / over the five weeks; `w<0` = weeks (of 5) in which the difference is negative
+
+| age | best baseline | d J2_eval snap | d J2_eval week | w<0 | d RMS MVAr week | minus affdz_local: d J2_eval week | w<0 | d RMS week | minus aware_noage: d J2_eval week | w<0 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 0 | setpoint | 0.00 [-0.00, 0.00] | 0.00 [-0.00, 0.00] | 2 | -0.000 [-0.000, -0.000] | -44.87 [-47.36, -42.79] | 5 | -0.253 [-0.269, -0.242] | 0.00 [-0.00, 0.00] | 2 |
+| 5 | hold | 0.10 [-0.21, 0.42] | 0.10 [-0.37, 0.58] | 2 | 0.004 [-0.000, 0.008] | -37.94 [-41.27, -35.00] | 5 | -0.174 [-0.192, -0.160] | -3.60 [-4.99, -2.08] | 5 |
+| 14 | setpoint | -0.79 [-1.70, 0.11] | -0.79 [-1.60, 0.05] | 3 | -0.001 [-0.006, 0.004] | -27.48 [-29.90, -25.46] | 5 | -0.108 [-0.117, -0.101] | -3.32 [-4.53, -2.09] | 5 |
+| 30 | setpoint | -7.09 [-8.81, -5.17] | -7.09 [-8.45, -5.75] | 5 | -0.023 [-0.029, -0.017] | -12.86 [-14.28, -11.41] | 5 | -0.043 [-0.049, -0.038] | -5.78 [-7.70, -4.22] | 5 |
+| 60 | affdz_local | 1.40 [0.01, 2.66] | 1.40 [-0.18, 3.16] | 1 | 0.006 [0.001, 0.011] | 1.40 [-0.18, 3.16] | 1 | 0.006 [0.001, 0.011] | -19.77 [-23.31, -16.97] | 5 |
+| 120 | affdz_local | 0.15 [-0.84, 1.17] | 0.15 [-1.16, 1.78] | 2 | 0.002 [-0.002, 0.005] | 0.15 [-1.16, 1.78] | 2 | 0.002 [-0.002, 0.005] | -20.92 [-25.70, -16.76] | 5 |
+| 240 | affdz_local | 0.97 [-0.02, 1.97] | 0.97 [-0.66, 2.72] | 2 | 0.004 [-0.000, 0.009] | 0.97 [-0.66, 2.72] | 2 | 0.004 [-0.000, 0.009] | -20.30 [-27.40, -15.23] | 5 |
+| 720 | affdz_local | 1.14 [0.38, 2.06] | 1.14 [0.21, 2.24] | 1 | 0.005 [0.003, 0.007] | 1.14 [0.21, 2.24] | 1 | 0.005 [0.003, 0.007] | -7.16 [-12.53, -1.95] | 4 |
+| 1440 | affdz_local | 0.92 [0.14, 1.81] | 0.92 [-0.49, 2.43] | 1 | 0.004 [0.000, 0.008] | 0.92 [-0.49, 2.43] | 1 | 0.004 [0.000, 0.008] | -22.21 [-27.29, -17.46] | 5 |
+| inf | affdz_local | 2.20 [1.43, 3.00] | 2.20 [1.59, 3.20] | 0 | 0.008 [0.007, 0.009] | 2.20 [1.59, 3.20] | 0 | 0.008 [0.007, 0.009] | -2.66 [-4.53, -0.56] | 4 |
+| mixture, best single rule | affdz_local | -11.64 [-12.64, -10.71] | -11.64 [-12.63, -10.62] | 5 | -0.040 [-0.043, -0.037] | -11.64 [-12.63, -10.62] | 5 | -0.040 [-0.043, -0.037] | -10.57 [-12.68, -8.28] | 5 |
+| mixture, per-age best rule (ideal switch) | per age | -0.10 [-0.54, 0.38] | -0.10 [-0.76, 0.79] | 3 | 0.001 [-0.000, 0.003] | -11.64 [-12.63, -10.62] | 5 | -0.040 [-0.043, -0.037] | -10.57 [-12.68, -8.28] | 5 |
+
+Mixture d J2_eval per report week (8, 18, 28, 38, 48): against affdz_local -13.07, -10.80, -10.09, -11.17, -12.97; against the ideal switch 0.34, -0.44, 1.54, -0.92, -0.76; against affdz_local -13.07, -10.80, -10.09, -11.17, -12.97; against aware_noage -13.54, -9.17, -12.84, -6.99, -10.87.
+Distance to the central optimum, mixture J2_eval (week intervals): none 770.58 [661.55, 894.63]; default1547 595.33 [566.57, 627.87]; droop_local 79.84 [76.73, 83.17]; affine_local 47.23 [43.87, 50.88]; affdz_local 44.87 [42.79, 47.36]; hold 156.88 [143.37, 170.89]; setpoint 51.82 [48.50, 55.55]; aware 33.23 [31.40, 35.23]; aware_noage 43.81 [40.04, 47.91].
+
+Request and reference: request outside the range the six inverters can span at their limits in 4.61 % of report snapshots (below the range, i.e. not enough injection: 4.61 %); all six inverters at a limit in the central optimum: 3.17 %; central optimum misses the request by more than 0.05 MVAr in 6.8 % and by more than 0.2 MVAr in 1.3 % of snapshots (it trades tracking against losses and voltage limits; largest miss 0.68 MVAr). Request differs between command instant and evaluation instant: age 0: 0 %, age 5: 8 %, age 14: 23 %, age 30: 49 %, age 60: 100 %, age 120: 100 %, age 240: 100 %, age 720: 100 %, age 1440: 100 %.
+Central solver: largest last QP step 5.0e-06 MVAr; line-search stops {'train': 113, 'sel': 662, 'rep': 820}; four starts at the evaluation instant differ by at most 6.1e-10 kW in cost and 5.1e-06 MVAr in q.
+Snapshots where the damped local loop did not reach a fixed point (residual > 1e-6 MVAr after 400 steps): none.
+
+### Training record (cost = mean J2 with margin, kW-equivalent; candidates in order: L-BFGS-B starts, then DE + polish)
+
+| rule | n par | training cost per candidate | selection cost per candidate | chosen |
+|---|---|---|---|---|
+| droop_local | 18 | 119.198 126.040 112.630 130.515 113.112 112.630 | 108.370 114.006 101.837 116.767 102.766 101.837 | 2 (lbfgs) |
+| affine_local | 18 | 74.928 76.134 74.917 75.481 74.922 74.916 | 67.024 69.177 67.027 67.937 66.915 67.042 | 4 (de+lbfgs) |
+| affdz_local | 30 | 72.669 73.606 669.063 95.614 82.423 72.642 | 66.641 66.743 652.613 84.722 71.474 66.700 | 0 (lbfgs) |
+| setpoint | 12 | 82.667 82.667 82.667 82.667 82.667 82.667 | 73.158 73.150 73.152 73.152 73.159 73.158 | 1 (lbfgs) |
+| aware | 54 | 61.182 61.038 63.891 66.130 62.000 60.994 | 55.598 55.321 56.524 57.339 55.047 55.313 | 4 (de+lbfgs) |
+| aware_noage | 48 | 70.249 70.331 71.394 72.790 72.457 70.112 | 64.393 64.298 64.980 64.429 64.159 64.416 | 4 (de+lbfgs) |
+
+Trained `aware`: time constants T_i (min) 22.3, 2.02e+03, 30.4, 39.6, 53.9, 27.2; drift scales P_i (p / S) 4.39, 0.265, 1.16, 2.87, 0.124, 5.26. Seconds: {"t1": 199, "t2": 182, "t3": 206, "t4": 198, "eval": 54}.
+
+## Request model B1, PV scale 1.5: report set 1800 snapshots (300 per topology), 5 weeks (8, 18, 28, 38, 48); search per rule: 4 L-BFGS-B x 100 iterations + DE 30x25 with polish + 300 more L-BFGS-B iterations from the rule's best candidate
+
+### Age mixture (mean over the ten ages), snapshot-level 95 % intervals
+
+| rule | n par | J2_eval kW-eq | tracking RMS MVAr | mean abs error MVAr | losses kW | any-viol % |
+|---|---|---|---|---|---|---|
+| central optimum (argmin J2, present state and request) | 0 | 33.52 [28.35, 39.26] | 0.129 [0.095, 0.158] | 0.021 [0.016, 0.027] | 25.06 [23.49, 26.67] | 0.67 [0.33, 1.06] |
+| none | 0 | 825.34 [783.81, 871.89] | 1.188 [1.172, 1.204] | 1.130 [1.113, 1.147] | 37.67 [36.16, 39.15] | 7.94 [6.72, 9.22] |
+| default1547 | 0 | 601.91 [580.69, 623.63] | 1.064 [1.045, 1.082] | 1.000 [0.983, 1.016] | 34.03 [32.39, 35.70] | 1.00 [0.56, 1.50] |
+| droop_local | 18 | 93.78 [86.79, 101.30] | 0.360 [0.345, 0.376] | 0.281 [0.270, 0.292] | 27.63 [26.10, 29.16] | 1.28 [0.78, 1.78] |
+| affine_local | 18 | 49.88 [42.61, 57.80] | 0.174 [0.155, 0.191] | 0.093 [0.087, 0.100] | 29.68 [28.17, 31.20] | 0.89 [0.50, 1.33] |
+| affdz_local | 30 | 45.55 [38.54, 53.26] | 0.156 [0.136, 0.175] | 0.077 [0.071, 0.083] | 28.50 [27.02, 30.00] | 1.06 [0.61, 1.56] |
+| hold | 0 | 191.51 [166.57, 219.58] | 0.471 [0.464, 0.478] | 0.269 [0.265, 0.274] | 27.05 [25.61, 28.53] | 3.10 [2.52, 3.68] |
+| setpoint | 12 | 51.25 [42.95, 60.51] | 0.184 [0.166, 0.202] | 0.081 [0.076, 0.087] | 26.34 [24.82, 27.88] | 1.38 [0.95, 1.82] |
+| aware | 54 | 40.77 [34.37, 47.93] | 0.152 [0.130, 0.174] | 0.065 [0.059, 0.070] | 25.89 [24.36, 27.45] | 1.07 [0.66, 1.52] |
+| aware_noage | 48 | 40.04 [33.61, 47.22] | 0.148 [0.125, 0.170] | 0.056 [0.051, 0.062] | 25.78 [24.25, 27.33] | 1.04 [0.63, 1.48] |
+
+### J2_eval, kW-equivalent, by age of the command (means; intervals in tables_pcc.json)
+
+| rule | age 0 | age 5 | age 14 | age 30 | age 60 | age 120 | age 240 | age 720 | age 1440 | age inf | mixture |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| hold | 33.52 | 36.28 | 39.27 | 45.08 | 61.56 | 132.72 | 242.32 | 324.65 | 174.40 | 825.34 | 191.51 |
+| setpoint | 33.52 | 36.61 | 37.69 | 39.43 | 43.81 | 59.95 | 70.53 | 74.39 | 60.32 | 56.23 | 51.25 |
+| affdz_local | 45.55 | 45.55 | 45.55 | 45.55 | 45.55 | 45.55 | 45.55 | 45.55 | 45.55 | 45.55 | 45.55 |
+| aware | 33.52 | 35.99 | 36.45 | 38.15 | 39.87 | 42.13 | 43.94 | 45.32 | 43.63 | 48.73 | 40.77 |
+| aware_noage | 33.52 | 35.92 | 36.59 | 38.02 | 39.48 | 41.58 | 42.98 | 45.63 | 40.85 | 45.87 | 40.04 |
+| central | 33.52 | 33.52 | 33.52 | 33.52 | 33.52 | 33.52 | 33.52 | 33.52 | 33.52 | 33.52 | 33.52 |
+
+### Tracking RMS error, MVAr, by age of the command (means; intervals in tables_pcc.json)
+
+| rule | age 0 | age 5 | age 14 | age 30 | age 60 | age 120 | age 240 | age 720 | age 1440 | age inf | mixture |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| hold | 0.129 | 0.134 | 0.147 | 0.179 | 0.221 | 0.289 | 0.423 | 0.600 | 0.211 | 1.188 | 0.471 |
+| setpoint | 0.129 | 0.139 | 0.142 | 0.152 | 0.165 | 0.178 | 0.219 | 0.283 | 0.164 | 0.212 | 0.184 |
+| affdz_local | 0.156 | 0.156 | 0.156 | 0.156 | 0.156 | 0.156 | 0.156 | 0.156 | 0.156 | 0.156 | 0.156 |
+| aware | 0.129 | 0.139 | 0.143 | 0.147 | 0.149 | 0.151 | 0.161 | 0.164 | 0.156 | 0.178 | 0.152 |
+| aware_noage | 0.129 | 0.136 | 0.143 | 0.147 | 0.150 | 0.146 | 0.153 | 0.165 | 0.145 | 0.160 | 0.148 |
+| central | 0.129 | 0.129 | 0.129 | 0.129 | 0.129 | 0.129 | 0.129 | 0.129 | 0.129 | 0.129 | 0.129 |
+
+### Paired differences, proposed rule (`aware`) minus ... (negative = `aware` better). Best baseline chosen on the selection half among none, default1547, droop_local, affine_local, affdz_local, hold, setpoint. `snap` / `week` = 95 % interval over snapshots / over the five weeks; `w<0` = weeks (of 5) in which the difference is negative
+
+| age | best baseline | d J2_eval snap | d J2_eval week | w<0 | d RMS MVAr week | minus affdz_local: d J2_eval week | w<0 | d RMS week | minus aware_noage: d J2_eval week | w<0 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 0 | setpoint | -0.00 [-0.00, -0.00] | -0.00 [-0.00, -0.00] | 5 | -0.000 [-0.000, -0.000] | -12.03 [-17.63, -7.20] | 5 | -0.027 [-0.081, -0.003] | -0.00 [-0.00, -0.00] | 5 |
+| 5 | hold | -0.30 [-1.51, 0.72] | -0.30 [-1.41, 0.68] | 4 | 0.005 [-0.008, 0.015] | -9.56 [-12.60, -6.89] | 5 | -0.017 [-0.063, 0.010] | 0.07 [-0.43, 0.71] | 4 |
+| 14 | setpoint | -1.25 [-3.74, 0.26] | -1.25 [-4.89, 0.86] | 1 | 0.001 [-0.008, 0.012] | -9.10 [-12.22, -6.49] | 5 | -0.013 [-0.051, 0.011] | -0.14 [-0.44, 0.07] | 4 |
+| 30 | setpoint | -1.28 [-2.86, 0.04] | -1.28 [-4.92, 0.82] | 2 | -0.005 [-0.023, 0.015] | -7.40 [-8.97, -5.81] | 5 | -0.009 [-0.040, 0.016] | 0.13 [-0.19, 0.55] | 1 |
+| 60 | setpoint | -3.94 [-5.96, -2.09] | -3.94 [-8.76, -0.75] | 5 | -0.016 [-0.040, 0.009] | -5.68 [-6.84, -4.78] | 5 | -0.007 [-0.025, 0.010] | 0.39 [0.17, 0.68] | 0 |
+| 120 | affdz_local | -3.43 [-4.30, -2.56] | -3.43 [-4.56, -1.83] | 5 | -0.005 [-0.013, 0.002] | -3.43 [-4.56, -1.83] | 5 | -0.005 [-0.013, 0.002] | 0.55 [0.16, 0.91] | 1 |
+| 240 | affdz_local | -1.61 [-2.02, -1.22] | -1.61 [-2.08, -1.14] | 5 | 0.005 [0.003, 0.011] | -1.61 [-2.08, -1.14] | 5 | 0.005 [0.003, 0.011] | 0.96 [0.64, 1.43] | 0 |
+| 720 | affdz_local | -0.23 [-0.53, 0.07] | -0.23 [-1.12, 0.76] | 3 | 0.008 [0.005, 0.011] | -0.23 [-1.12, 0.76] | 3 | 0.008 [0.005, 0.011] | -0.32 [-0.67, 0.04] | 3 |
+| 1440 | affdz_local | -1.92 [-2.32, -1.52] | -1.92 [-2.27, -1.52] | 5 | -0.000 [-0.003, 0.002] | -1.92 [-2.27, -1.52] | 5 | -0.000 [-0.003, 0.002] | 2.78 [2.02, 3.48] | 0 |
+| inf | affdz_local | 3.18 [2.76, 3.63] | 3.18 [2.04, 4.52] | 0 | 0.022 [0.013, 0.041] | 3.18 [2.04, 4.52] | 0 | 0.022 [0.013, 0.041] | 2.86 [2.01, 3.94] | 0 |
+| mixture, best single rule | affdz_local | -4.78 [-5.73, -3.92] | -4.78 [-6.03, -3.68] | 5 | -0.004 [-0.013, 0.007] | -4.78 [-6.03, -3.68] | 5 | -0.004 [-0.013, 0.007] | 0.73 [0.53, 0.98] | 0 |
+| mixture, per-age best rule (ideal switch) | per age | -1.08 [-1.55, -0.66] | -1.08 [-2.26, -0.42] | 5 | 0.002 [-0.005, 0.007] | -4.78 [-6.03, -3.68] | 5 | -0.004 [-0.013, 0.007] | 0.73 [0.53, 0.98] | 0 |
+
+Mixture d J2_eval per report week (8, 18, 28, 38, 48): against affdz_local -3.91, -5.99, -6.81, -3.23, -4.06; against the ideal switch -0.70, -0.29, -3.50, -0.61, -0.49; against affdz_local -3.91, -5.99, -6.81, -3.23, -4.06; against aware_noage 0.69, 0.43, 0.70, 0.64, 1.17.
+Distance to the central optimum, mixture J2_eval (week intervals): none 791.82 [713.11, 875.22]; default1547 568.39 [515.09, 615.02]; droop_local 60.26 [48.74, 70.85]; affine_local 16.36 [10.03, 23.75]; affdz_local 12.03 [7.20, 17.63]; hold 158.00 [114.86, 206.44]; setpoint 17.73 [6.74, 32.41]; aware 7.25 [3.60, 11.62]; aware_noage 6.52 [2.77, 11.01].
+
+Request and reference: request outside the range the six inverters can span at their limits in 0.00 % of report snapshots (below the range, i.e. not enough injection: 0.00 %); all six inverters at a limit in the central optimum: 0.06 %; central optimum misses the request by more than 0.05 MVAr in 2.4 % and by more than 0.2 MVAr in 1.8 % of snapshots (it trades tracking against losses and voltage limits; largest miss 2.01 MVAr). Request differs between command instant and evaluation instant: age 0: 0 %, age 5: 0 %, age 14: 0 %, age 30: 0 %, age 60: 0 %, age 120: 0 %, age 240: 0 %, age 720: 0 %, age 1440: 0 %.
+Central solver: largest last QP step 3.2e-06 MVAr; line-search stops {'train': 80, 'sel': 459, 'rep': 612}; four starts at the evaluation instant differ by at most 1.3e-09 kW in cost and 5.4e-06 MVAr in q.
+Snapshots where the damped local loop did not reach a fixed point (residual > 1e-6 MVAr after 400 steps): none.
+
+### Training record (cost = mean J2 with margin, kW-equivalent; candidates in order: L-BFGS-B starts, then DE + polish)
+
+| rule | n par | training cost per candidate | selection cost per candidate | chosen |
+|---|---|---|---|---|
+| droop_local | 18 | 138.456 160.333 151.440 196.900 137.767 137.767 | 93.641 101.614 102.780 127.890 93.080 93.080 | 4 (de+lbfgs) |
+| affine_local | 18 | 98.459 98.458 98.458 243.143 98.468 98.457 | 48.202 48.230 48.204 106.287 48.198 48.218 | 4 (de+lbfgs) |
+| affdz_local | 30 | 87.486 90.406 94.731 92.616 92.638 87.481 | 43.409 42.286 45.680 44.668 43.078 43.333 | 1 (lbfgs) |
+| setpoint | 12 | 103.644 103.643 103.644 103.644 103.643 103.643 | 50.476 50.460 50.485 50.459 50.460 50.460 | 3 (lbfgs) |
+| aware | 54 | 77.791 77.155 77.599 82.386 78.921 77.078 | 37.843 37.869 37.838 41.461 38.451 37.838 | 2 (lbfgs) |
+| aware_noage | 48 | 77.373 77.580 78.367 79.126 77.532 77.351 | 37.017 37.883 37.460 38.270 37.141 37.047 | 0 (lbfgs) |
+
+Trained `aware`: time constants T_i (min) 311, 603, 78, 5.38e+04, 437, 9.39e+04; drift scales P_i (p / S) 6.53, 0.0992, 0.251, 0.277, 0.568, 0.11. Seconds: {"t1": 322, "t2": 291, "t3": 309, "t4": 240, "eval": 77}.
+
+## Request model B2, PV scale 1.5: report set 1800 snapshots (300 per topology), 5 weeks (8, 18, 28, 38, 48); search per rule: 4 L-BFGS-B x 100 iterations + DE 30x25 with polish + 300 more L-BFGS-B iterations from the rule's best candidate
+
+### Age mixture (mean over the ten ages), snapshot-level 95 % intervals
+
+| rule | n par | J2_eval kW-eq | tracking RMS MVAr | mean abs error MVAr | losses kW | any-viol % |
+|---|---|---|---|---|---|---|
+| central optimum (argmin J2, present state and request) | 0 | 34.84 [29.79, 40.40] | 0.131 [0.099, 0.161] | 0.024 [0.019, 0.030] | 26.06 [24.51, 27.68] | 0.78 [0.39, 1.17] |
+| none | 0 | 878.03 [834.26, 927.18] | 1.232 [1.211, 1.252] | 1.141 [1.119, 1.162] | 37.67 [36.16, 39.15] | 7.94 [6.72, 9.22] |
+| default1547 | 0 | 655.43 [631.04, 681.66] | 1.113 [1.092, 1.135] | 1.011 [0.990, 1.032] | 34.03 [32.39, 35.70] | 1.00 [0.56, 1.50] |
+| droop_local | 18 | 137.62 [128.82, 146.32] | 0.466 [0.450, 0.482] | 0.372 [0.359, 0.385] | 27.54 [26.01, 29.06] | 1.28 [0.78, 1.78] |
+| affine_local | 18 | 92.28 [84.66, 100.55] | 0.340 [0.328, 0.351] | 0.278 [0.269, 0.287] | 29.45 [27.93, 30.98] | 0.89 [0.50, 1.33] |
+| affdz_local | 30 | 88.56 [81.22, 96.48] | 0.332 [0.320, 0.343] | 0.274 [0.266, 0.282] | 28.50 [27.02, 30.00] | 1.17 [0.72, 1.67] |
+| hold | 0 | 243.08 [217.70, 271.19] | 0.567 [0.559, 0.574] | 0.376 [0.371, 0.382] | 27.92 [26.49, 29.39] | 3.17 [2.59, 3.77] |
+| setpoint | 12 | 103.22 [95.14, 112.10] | 0.370 [0.359, 0.380] | 0.252 [0.246, 0.259] | 27.34 [25.82, 28.88] | 1.39 [0.97, 1.82] |
+| aware | 54 | 73.94 [67.25, 81.00] | 0.295 [0.282, 0.307] | 0.215 [0.207, 0.221] | 26.97 [25.45, 28.52] | 1.04 [0.62, 1.48] |
+| aware_noage | 48 | 85.35 [78.90, 92.12] | 0.334 [0.323, 0.345] | 0.234 [0.227, 0.240] | 26.38 [24.87, 27.93] | 0.97 [0.56, 1.39] |
+
+### J2_eval, kW-equivalent, by age of the command (means; intervals in tables_pcc.json)
+
+| rule | age 0 | age 5 | age 14 | age 30 | age 60 | age 120 | age 240 | age 720 | age 1440 | age inf | mixture |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| hold | 34.84 | 43.51 | 58.60 | 84.73 | 141.61 | 211.53 | 334.64 | 384.36 | 258.94 | 878.03 | 243.08 |
+| setpoint | 34.84 | 44.24 | 57.56 | 81.27 | 126.29 | 135.63 | 155.53 | 148.59 | 146.88 | 101.36 | 103.22 |
+| affdz_local | 88.56 | 88.56 | 88.56 | 88.56 | 88.56 | 88.56 | 88.56 | 88.56 | 88.56 | 88.56 | 88.56 |
+| aware | 34.84 | 43.73 | 55.05 | 71.55 | 89.44 | 88.08 | 89.61 | 89.04 | 89.04 | 89.03 | 73.94 |
+| aware_noage | 34.84 | 44.84 | 56.61 | 77.68 | 112.57 | 110.21 | 112.04 | 99.68 | 113.72 | 91.32 | 85.35 |
+| central | 34.84 | 34.84 | 34.84 | 34.84 | 34.84 | 34.84 | 34.84 | 34.84 | 34.84 | 34.84 | 34.84 |
+
+### Tracking RMS error, MVAr, by age of the command (means; intervals in tables_pcc.json)
+
+| rule | age 0 | age 5 | age 14 | age 30 | age 60 | age 120 | age 240 | age 720 | age 1440 | age inf | mixture |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| hold | 0.131 | 0.174 | 0.241 | 0.330 | 0.456 | 0.486 | 0.592 | 0.689 | 0.459 | 1.232 | 0.567 |
+| setpoint | 0.131 | 0.180 | 0.240 | 0.324 | 0.438 | 0.428 | 0.466 | 0.475 | 0.449 | 0.368 | 0.370 |
+| affdz_local | 0.332 | 0.332 | 0.332 | 0.332 | 0.332 | 0.332 | 0.332 | 0.332 | 0.332 | 0.332 | 0.332 |
+| aware | 0.131 | 0.181 | 0.237 | 0.293 | 0.345 | 0.335 | 0.337 | 0.333 | 0.333 | 0.333 | 0.295 |
+| aware_noage | 0.131 | 0.187 | 0.243 | 0.315 | 0.410 | 0.397 | 0.401 | 0.368 | 0.407 | 0.346 | 0.334 |
+| central | 0.131 | 0.131 | 0.131 | 0.131 | 0.131 | 0.131 | 0.131 | 0.131 | 0.131 | 0.131 | 0.131 |
+
+### Paired differences, proposed rule (`aware`) minus ... (negative = `aware` better). Best baseline chosen on the selection half among none, default1547, droop_local, affine_local, affdz_local, hold, setpoint. `snap` / `week` = 95 % interval over snapshots / over the five weeks; `w<0` = weeks (of 5) in which the difference is negative
+
+| age | best baseline | d J2_eval snap | d J2_eval week | w<0 | d RMS MVAr week | minus affdz_local: d J2_eval week | w<0 | d RMS week | minus aware_noage: d J2_eval week | w<0 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 0 | setpoint | -0.00 [-0.00, -0.00] | -0.00 [-0.00, 0.00] | 2 | -0.000 [-0.000, 0.000] | -53.72 [-60.86, -47.40] | 5 | -0.200 [-0.284, -0.171] | -0.00 [-0.00, 0.00] | 2 |
+| 5 | hold | 0.22 [-0.96, 1.21] | 0.22 [-0.30, 0.85] | 2 | 0.007 [0.001, 0.012] | -44.83 [-49.16, -39.97] | 5 | -0.151 [-0.194, -0.122] | -1.11 [-1.72, -0.55] | 5 |
+| 14 | setpoint | -2.51 [-5.38, -0.40] | -2.51 [-7.08, -0.07] | 4 | -0.003 [-0.011, 0.005] | -33.51 [-37.81, -29.02] | 5 | -0.095 [-0.119, -0.074] | -1.56 [-2.99, -0.52] | 5 |
+| 30 | setpoint | -9.72 [-12.70, -7.12] | -9.72 [-14.82, -5.96] | 5 | -0.030 [-0.047, -0.014] | -17.01 [-20.57, -12.49] | 5 | -0.039 [-0.053, -0.025] | -6.12 [-8.16, -4.31] | 5 |
+| 60 | affdz_local | 0.88 [-1.27, 2.95] | 0.88 [-2.17, 4.57] | 3 | 0.013 [0.003, 0.024] | 0.88 [-2.17, 4.57] | 3 | 0.013 [0.003, 0.024] | -23.13 [-25.79, -20.61] | 5 |
+| 120 | affdz_local | -0.48 [-1.68, 0.71] | -0.48 [-1.31, 0.42] | 4 | 0.003 [-0.000, 0.007] | -0.48 [-1.31, 0.42] | 4 | 0.003 [-0.000, 0.007] | -22.13 [-25.71, -18.33] | 5 |
+| 240 | affdz_local | 1.05 [0.16, 1.96] | 1.05 [-0.04, 1.99] | 1 | 0.006 [0.002, 0.009] | 1.05 [-0.04, 1.99] | 1 | 0.006 [0.002, 0.009] | -22.43 [-29.57, -16.22] | 5 |
+| 720 | affdz_local | 0.47 [-0.08, 1.00] | 0.47 [-0.55, 1.42] | 1 | 0.001 [-0.002, 0.004] | 0.47 [-0.55, 1.42] | 1 | 0.001 [-0.002, 0.004] | -10.64 [-18.22, -4.77] | 5 |
+| 1440 | affdz_local | 0.48 [-0.05, 1.00] | 0.48 [-0.51, 1.41] | 1 | 0.001 [-0.002, 0.004] | 0.48 [-0.51, 1.41] | 1 | 0.001 [-0.002, 0.004] | -24.68 [-30.50, -17.68] | 5 |
+| inf | affdz_local | 0.47 [-0.04, 0.99] | 0.47 [-0.40, 1.34] | 1 | 0.001 [-0.002, 0.004] | 0.47 [-0.40, 1.34] | 1 | 0.001 [-0.002, 0.004] | -2.29 [-4.11, -0.70] | 4 |
+| mixture, best single rule | affdz_local | -14.62 [-15.88, -13.32] | -14.62 [-17.00, -12.35] | 5 | -0.037 [-0.042, -0.032] | -14.62 [-17.00, -12.35] | 5 | -0.037 [-0.042, -0.032] | -11.41 [-13.19, -9.95] | 5 |
+| mixture, per-age best rule (ideal switch) | per age | -0.91 [-1.55, -0.33] | -0.91 [-2.48, -0.01] | 4 | -0.000 [-0.004, 0.003] | -14.62 [-17.00, -12.35] | 5 | -0.037 [-0.042, -0.032] | -11.41 [-13.19, -9.95] | 5 |
+
+Mixture d J2_eval per report week (8, 18, 28, 38, 48): against affdz_local -12.49, -15.70, -19.16, -10.61, -15.32; against the ideal switch 0.15, -0.05, -4.15, -0.36, -0.43; against affdz_local -12.49, -15.70, -19.16, -10.61, -15.32; against aware_noage -14.88, -11.43, -11.41, -9.48, -9.82.
+Distance to the central optimum, mixture J2_eval (week intervals): none 843.19 [770.07, 923.46]; default1547 620.59 [578.13, 659.36]; droop_local 102.78 [88.99, 116.24]; affine_local 57.44 [49.77, 66.85]; affdz_local 53.72 [47.40, 60.86]; hold 208.24 [164.28, 258.87]; setpoint 68.38 [56.62, 84.82]; aware 39.10 [35.22, 44.19]; aware_noage 50.51 [46.00, 55.55].
+
+Request and reference: request outside the range the six inverters can span at their limits in 0.00 % of report snapshots (below the range, i.e. not enough injection: 0.00 %); all six inverters at a limit in the central optimum: 0.00 %; central optimum misses the request by more than 0.05 MVAr in 2.5 % and by more than 0.2 MVAr in 2.1 % of snapshots (it trades tracking against losses and voltage limits; largest miss 2.02 MVAr). Request differs between command instant and evaluation instant: age 0: 0 %, age 5: 7 %, age 14: 22 %, age 30: 51 %, age 60: 100 %, age 120: 100 %, age 240: 100 %, age 720: 100 %, age 1440: 100 %.
+Central solver: largest last QP step 5.5e-06 MVAr; line-search stops {'train': 114, 'sel': 716, 'rep': 681}; four starts at the evaluation instant differ by at most 7.2e-10 kW in cost and 3.3e-06 MVAr in q.
+Snapshots where the damped local loop did not reach a fixed point (residual > 1e-6 MVAr after 400 steps): none.
+
+### Training record (cost = mean J2 with margin, kW-equivalent; candidates in order: L-BFGS-B starts, then DE + polish)
+
+| rule | n par | training cost per candidate | selection cost per candidate | chosen |
+|---|---|---|---|---|
+| droop_local | 18 | 177.298 200.431 190.303 240.532 176.738 176.738 | 138.039 146.889 147.989 178.740 137.185 137.185 | 4 (de+lbfgs) |
+| affine_local | 18 | 141.649 141.660 141.654 285.705 141.652 141.649 | 88.677 88.719 88.698 148.151 88.688 88.677 | 0 (lbfgs) |
+| affdz_local | 30 | 130.438 132.987 136.298 134.188 134.848 130.328 | 85.029 82.926 86.095 86.173 83.825 84.723 | 1 (lbfgs) |
+| setpoint | 12 | 152.308 152.326 152.333 152.344 152.322 152.308 | 100.681 100.674 100.590 100.545 100.623 100.680 | 3 (lbfgs) |
+| aware | 54 | 111.285 111.295 111.789 114.003 113.353 110.762 | 71.162 70.799 71.234 74.400 73.261 70.265 | 5 (polish) |
+| aware_noage | 48 | 119.965 119.837 121.253 121.413 120.594 119.800 | 79.966 79.804 80.069 81.193 80.202 79.790 | 5 (polish) |
+
+Trained `aware`: time constants T_i (min) 215, 585, 136, 24.7, 58.4, 45.8; drift scales P_i (p / S) 30, 0.127, 0.241, 1.94, 0.21, 0.193. Seconds: {"t1": 344, "t2": 248, "t3": 261, "t4": 268, "eval": 85}.
+

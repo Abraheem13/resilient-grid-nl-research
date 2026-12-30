@@ -106,8 +106,10 @@ true. A "tie" means that the paired interval lies inside ±Δ; otherwise the res
 
 ## 6. Methods compared and the equal-budget rule
 
-1. Methods: the nine policies of DC §7 (`unity`, `hold`, `hold_timeout`, `default1547`, `droop_shared`,
-   `droop_local`, `affine_local`, `setpoint_droop`, `aware`). References, never counted as baselines: "always
+1. Methods: the eleven policies of DC §7 (`unity`, `hold`, `hold_timeout`, `default1547`, `droop_shared`,
+   `droop_local`, `affine_local`, `affdz_local`, `switch_local`, `setpoint_droop`, `aware`). `affdz_local` and
+   `switch_local` were added after validation results were seen (§12, items 4 and 4a), in both cases to make the
+   comparison harder for the proposed rule. References, never counted as baselines: "always
    connected" and "continuous" (DC §5). A local rule can do better than "always connected", which holds each command
    for 15 minutes; "continuous" is the reference used for gap closure. Neither is a proven bound for `J_eval`.
 2. The list is closed at the lock. No baseline is removed after the lock. A baseline added later (for example at a
@@ -269,6 +271,20 @@ This list goes into Methods. It is complete only when the slots are filled.
    `aware` or `aware_noage`, on validation data, and the other is reported as an ablation; (c) the unrolled
    gradient was replaced by the exact implicit gradient for speed (same gradient to 1e-6, tested).
    **[SLOT S-11]**: commits of these runs, and any later run.
+4a. **Follow-up headroom run with a reactive-power target at the substation**, 2026-12-30, validation weeks only
+   (`AGENT_REPORTS/phase4/pilot_code/commloss_headroom2/`, files with suffix `_pcc`; NumPy, global search, five
+   report weeks). Cost: losses + voltage penalty + 0.5 MW per MVAr² × (exchange − request)². Two request models:
+   B1, request zero; B2, request redrawn every hour, uniform in ±0.5 MVAr. Seen: the proposed rule is below the
+   best single baseline on the age mixture in all five weeks, by 3.0 kW-equivalent (11 %) and 4.8 (10 %) in B1 and
+   by 11.6 (17 %) and 14.6 (16 %) in B2, at PV scales 1.0 and 1.5. Not wins seen: ties at command ages of 5 to 30
+   minutes; a loss when no command was ever received (+0.7 and +3.2 against `affdz_local` in B1); in B2 an ideal
+   per-age choice between the baselines (hold or `setpoint_droop` while the command is young, a local rule after)
+   matches the proposed rule at PV 1.0 and nearly at PV 1.5. The age term is useless in B1 and essential in B2.
+   **Changes made after this result was seen:** (a) the task with a substation target was added to the study
+   (`--task pcc0`, `--task pccreq`), because the loss-only task leaves almost no room for any command-based rule
+   (item 3); (b) the baseline `switch_local` (hold until a tuned per-inverter timeout, then the rule of
+   `affdz_local`) was added, because the per-age result shows that a switch can match a blend. Both changes were
+   made on validation data and before any confirmatory run. Which tasks enter the primary set is an open slot.
 5. **Constants.** The constants of the DC (tick, command period, relaxation, penalty weight, margin, PV scales, noise
    levels, availability and duration grids) were set on 2026-12-30 after the pilot and before any run of the new
    code. The PV scales are those of the pilot.
