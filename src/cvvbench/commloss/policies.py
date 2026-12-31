@@ -59,8 +59,8 @@ A_SCALE = 0.2         # offset: a = A_SCALE * raw            [p.u. of rating]
 C_SCALE = 1.0         # active-power gain: c = C_SCALE * raw [p.u. q per p.u. p]
 VC_SCALE = 0.02       # curve centre: vc = 1 + VC_SCALE * raw [p.u. voltage]
 D_SCALE = 0.01        # dead-band half-width: d = D_SCALE * |raw| [p.u. voltage]
-T_SCALE = 60.0        # time constants and timeouts: T = T_MIN + T_SCALE * softplus(raw) [min]
-T_MIN = 1e-3
+T_SCALE = 60.0        # time constants and timeouts: T = T_SCALE * exp(log) [min]; the logarithm lets a fit reach any
+                      # time from minutes to 'never' (a linear scale could move it by about 18 h in 600 steps only)
 P_SCALE = 0.25        # drift scale: P = P_MIN + P_SCALE * softplus(raw) [p.u. of rating]
 P_MIN = 1e-4
 K_INIT = 3.0          # initial voltage gain [p.u. of rating per p.u. voltage], limited to half the cap
@@ -75,6 +75,11 @@ def dz(x: Tensor, d) -> Tensor:
 
 def _softplus_inv(y: float) -> float:
     return math.log(math.expm1(y))
+
+
+def _time(log_t: Tensor) -> Tensor:
+    """Minutes from the fitted logarithm; the clamp (far outside any age that occurs) keeps the value finite and > 0."""
+    return T_SCALE * torch.exp(torch.clamp(log_t, -10.0, 40.0))
 
 
 def _logit(x: Tensor) -> Tensor:
@@ -216,7 +221,7 @@ class Default1547(Policy):
 
 # ----------------------------------------------------------------------------------------------- tuned baselines
 class HoldTimeout(Policy):
-    """q0 until a tuned timeout tau, then 0.  tau = T_MIN + T_SCALE * softplus(raw) > 0 (minutes).
+    """q0 until a tuned timeout tau, then 0.  tau = T_SCALE * exp(log_tau) > 0 (minutes).
 
     eval(): hard switch, q0 * [age < tau].
     train(): differentiable surrogate, q0 * sigmoid(sharpness * (log tau - log age)), i.e. a steep sigmoid in
@@ -228,11 +233,11 @@ class HoldTimeout(Policy):
         super().__init__(S, slope_cap)
         self.per_inverter = bool(per_inverter)
         self.sharpness = float(sharpness)
-        self.raw_tau = self._new(self.n if per_inverter else 1)
+        self.log_tau = self._new(self.n if per_inverter else 1)
         self.reset()
 
     def timeout(self) -> Tensor:
-        return T_MIN + T_SCALE * F.softplus(self.raw_tau)
+        return _time(self.log_tau)
 
     def target(self, q0, v0, p0, age, v, p, qmax, S):
         tau = self.timeout()
@@ -249,10 +254,10 @@ class HoldTimeout(Policy):
 
     def _init(self, gen):
         if gen is None:
-            tau = np.full(self.raw_tau.numel(), 60.0)                         # one hour
+            tau = np.full(self.log_tau.numel(), 60.0)                         # one hour
         else:
-            tau = np.exp(gen.uniform(math.log(T_C), math.log(1440.0), size=self.raw_tau.numel()))
-        self._set(self.raw_tau, [_softplus_inv(t / T_SCALE) for t in tau])
+            tau = np.exp(gen.uniform(math.log(T_C), math.log(1440.0), size=self.log_tau.numel()))
+        self._set(self.log_tau, [math.log(t / T_SCALE) for t in tau])
 
     def physical(self):
         return {"timeout_min": self.timeout().detach().clone()}
@@ -403,14 +408,14 @@ class Aware(Policy):
             self.raw_a, self.raw_c2, self.raw_k2 = self._new(n), self._new(n), self._new(n)
             self.raw_vc, self.raw_d = self._new(n), self._new(n)
         if self.has_T:
-            self.raw_T = self._new(n)
+            self.log_T = self._new(n)
         if self.has_P:
             self.raw_P = self._new(n)
         self.reset()
 
     # physical parameters
     def trust_time(self) -> Tensor:
-        return T_MIN + T_SCALE * F.softplus(self.raw_T)
+        return _time(self.log_T)
 
     def drift_scale(self) -> Tensor:
         return P_MIN + P_SCALE * F.softplus(self.raw_P)
@@ -468,7 +473,7 @@ class Aware(Policy):
             self._set(self.raw_d, 0.2 if gen is None else gen.uniform(0.05, 1.0, size=n))   # d = 0.002 p.u.
         if self.has_T:
             T = np.full(n, 60.0) if gen is None else np.exp(gen.uniform(math.log(T_C), math.log(1440.0), size=n))
-            self._set(self.raw_T, [_softplus_inv(t / T_SCALE) for t in T])
+            self._set(self.log_T, [math.log(t / T_SCALE) for t in T])
         if self.has_P:
             P = np.full(n, P_SCALE) if gen is None else np.exp(gen.uniform(math.log(0.05), math.log(1.0), size=n))
             self._set(self.raw_P, [_softplus_inv(x / P_SCALE) for x in P])
@@ -529,13 +534,13 @@ class SwitchLocal(Aware):
     name = "switch_local"
 
     def __init__(self, S, slope_cap, sharpness: float = 6.0):
-        super().__init__(S, slope_cap, no_command=True)   # its reset() runs before raw_tau exists: see _init
+        super().__init__(S, slope_cap, no_command=True)   # its reset() runs before log_tau exists: see _init
         self.sharpness = float(sharpness)
-        self.raw_tau = self._new(self.n)
+        self.log_tau = self._new(self.n)
         self.reset()
 
     def timeout(self) -> Tensor:
-        return T_MIN + T_SCALE * F.softplus(self.raw_tau)
+        return _time(self.log_tau)
 
     def target(self, q0, v0, p0, age, v, p, qmax, S):
         rule = super().target(q0, v0, p0, age, v, p, qmax, S)
@@ -550,10 +555,10 @@ class SwitchLocal(Aware):
 
     def _init(self, gen):
         super()._init(gen)
-        if not hasattr(self, "raw_tau"):
+        if not hasattr(self, "log_tau"):
             return
         tau = np.full(self.n, 60.0) if gen is None else np.exp(gen.uniform(math.log(T_C), math.log(1440.0), size=self.n))
-        self._set(self.raw_tau, [_softplus_inv(t / T_SCALE) for t in tau])
+        self._set(self.log_tau, [math.log(t / T_SCALE) for t in tau])
 
     def physical(self):
         out = super().physical()
@@ -579,11 +584,11 @@ class SwitchSetpoint(Policy):
         self.sharpness = float(sharpness)
         self.young = SetpointDroop(S, slope_cap)
         self.old = Aware(S, slope_cap, no_command=True)
-        self.raw_tau = self._new(self.n)
+        self.log_tau = self._new(self.n)
         self.reset()
 
     def timeout(self) -> Tensor:
-        return T_MIN + T_SCALE * F.softplus(self.raw_tau)
+        return _time(self.log_tau)
 
     def target(self, q0, v0, p0, age, v, p, qmax, S):
         a = self.young.target(q0, v0, p0, age, v, p, qmax, S)
@@ -604,7 +609,7 @@ class SwitchSetpoint(Policy):
         self.young._init(gen)
         self.old._init(gen)
         tau = np.full(self.n, 60.0) if gen is None else np.exp(gen.uniform(math.log(T_C), math.log(1440.0), size=self.n))
-        self._set(self.raw_tau, [_softplus_inv(t / T_SCALE) for t in tau])
+        self._set(self.log_tau, [math.log(t / T_SCALE) for t in tau])
 
     def physical(self):
         return {**self.young.physical(), **self.old.physical(), "timeout_min": self.timeout().detach().clone()}

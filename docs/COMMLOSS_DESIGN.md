@@ -153,6 +153,11 @@ of steps and the same number of random restarts for every method, on the same pr
 the same number of samples from each of the 14 communication settings of section 6); the restart with the lowest
 validation `J` is kept. Slope bounds are capped by the certificate (section 9) before training, for every method alike.
 
+Time-outs and trust times are fitted in the logarithm of the time, for every method alike, so that the fit can reach any
+value from minutes to "never" (D-036). Fitting check: a rule whose validation cost is more than 0.5 % above that of one of
+its own special cases (for example `hold_timeout` above `hold`) is reported as under-fitted and is not compared before a
+refit.
+
 Equal budget rule: every trained method gets the same data, the same optimiser settings and the same restarts. The
 number of parameters is reported for each.
 

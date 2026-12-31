@@ -231,7 +231,7 @@ def test_aware_reduces_exactly_to_setpoint_droop():
     full = P.make("aware", S_REF, CAP)
     with torch.no_grad():
         full.raw_c1.copy_(aw.raw_c1), full.raw_k1.copy_(aw.raw_k1)
-        full.raw_T.fill_(1e15), full.raw_P.fill_(1e15)
+        full.log_T.fill_(1e15), full.raw_P.fill_(1e15)
     finite = [x[torch.isfinite(age).all(dim=1)] for x in args[:7]] + [S]
     assert torch.allclose(full.target(*finite), sp.target(*finite), rtol=1e-8, atol=1e-8)
 
@@ -291,7 +291,7 @@ def test_infinite_and_extreme_ages_give_finite_values_and_gradients(name, mode):
     if out.requires_grad:                             # hold_timeout in eval mode is a hard switch: no gradient
         out.pow(2).sum().backward()
         for key, prm in pol.named_parameters():
-            if name in ("switch_local", "switch_setpoint") and not mode and key == "raw_tau":
+            if name in ("switch_local", "switch_setpoint") and not mode and key == "log_tau":
                 assert prm.grad is None               # hard switch in eval mode: the timeout has no gradient
                 continue
             assert prm.grad is not None and torch.isfinite(prm.grad).all(), key
@@ -327,7 +327,7 @@ def test_hard_switch_at_the_command_period(name, mode):
 def test_hold_timeout_hard_in_eval_soft_in_train():
     pol = P.make("hold_timeout", S_REF, CAP)
     tau = pol.timeout().item()
-    assert tau == pytest.approx(60.0, abs=2 * P.T_MIN)
+    assert tau == pytest.approx(60.0, rel=1e-12)
     q0, v0, p0, _, v, p, qmax, S = inputs(70, B=30)
     at = lambda a: pol.target(q0, v0, p0, torch.full_like(v, a), v, p, qmax, S)   # noqa: E731
     pol.eval()
@@ -338,13 +338,13 @@ def test_hold_timeout_hard_in_eval_soft_in_train():
     assert torch.allclose(at(tau), 0.5 * q0)                                    # surrogate is centred on the timeout
     assert torch.allclose(at(0.0), q0) and torch.equal(at(math.inf), torch.zeros_like(q0))
     assert torch.allclose(at(tau / 3), q0, rtol=2e-3) and torch.allclose(at(tau * 3), 0 * q0, atol=2e-3)
-    (g,) = torch.autograd.grad(at(0.8 * tau).pow(2).sum(), pol.raw_tau)
+    (g,) = torch.autograd.grad(at(0.8 * tau).pow(2).sum(), pol.log_tau)
     assert torch.isfinite(g).all() and g.abs().sum() > 0
     # train(mode) switches back and forth
     assert torch.equal(pol.train(False).target(q0, v0, p0, torch.full_like(v, tau + 1), v, p, qmax, S), 0 * q0)
     # positive for any raw value; per-inverter variant
     with torch.no_grad():
-        pol.raw_tau.fill_(-1e6)
+        pol.log_tau.fill_(-1e6)
     assert pol.timeout().item() > 0
     assert P.make("hold_timeout", S_REF, CAP, per_inverter=True).n_params() == 6
 
@@ -353,7 +353,7 @@ def test_switch_setpoint_is_its_two_parts_around_the_timeout():
     pol = randomise(P.make("switch_setpoint", S_REF, CAP), 75).eval()
     q0, v0, p0, _, v, p, qmax, S = inputs(76, B=50)
     with torch.no_grad():
-        pol.raw_tau.fill_(P._softplus_inv(90.0 / P.T_SCALE))
+        pol.log_tau.fill_(np.log(90.0 / P.T_SCALE))
     young = P.make("setpoint_droop", S_REF, CAP)
     young.load_state_dict(pol.young.state_dict())
     old = P.make("affdz_local", S_REF, CAP)
@@ -365,7 +365,7 @@ def test_switch_setpoint_is_its_two_parts_around_the_timeout():
         assert torch.equal(at(pol, a), at(old, a))
     # no correction of the held command: switch_local with the same rule and timeout
     sw = P.make("switch_local", S_REF, CAP)
-    sw.load_state_dict({**pol.old.state_dict(), "raw_tau": pol.raw_tau.detach()})
+    sw.load_state_dict({**pol.old.state_dict(), "log_tau": pol.log_tau.detach()})
     with torch.no_grad():
         pol.young.raw_c1.fill_(0.0), pol.young.raw_k1.fill_(-1e4)
     for mode in (True, False):
@@ -378,7 +378,7 @@ def test_time_constants_positive_for_extreme_raw_values():
     aw = P.make("aware", S_REF, CAP)
     for val in (-1e9, -50.0, 0.0, 50.0, 1e9):
         with torch.no_grad():
-            aw.raw_T.fill_(val), aw.raw_P.fill_(val)
+            aw.log_T.fill_(val), aw.raw_P.fill_(val)
         assert (aw.trust_time() > 0).all() and (aw.drift_scale() > 0).all()
         out = aw.target(*inputs(80, B=40))
         assert torch.isfinite(out).all()
@@ -407,3 +407,25 @@ def test_default_gain_is_k_init_or_half_the_cap():
     zero = P.make("aware", S_REF, torch.zeros(6, dtype=F64))             # a zero cap is legal and gives zero gain
     assert torch.equal(zero.slope_bound(S_REF), torch.zeros(6, dtype=F64))
     assert torch.isfinite(zero.target(*inputs(90))).all()
+
+
+def test_a_timeout_can_be_fitted_from_one_hour_to_never():
+    """A linear time scale moved a time-out by about 18 h in 600 Adam steps: `hold_timeout` ended worse than `hold`."""
+    pol = P.make("hold_timeout", S_REF, CAP).train()
+    opt = torch.optim.Adam(pol.parameters(), lr=0.03)
+    q0, one = torch.ones(1, 6, dtype=torch.float64), torch.ones(1, 6, dtype=torch.float64)
+    age = 9000.0 * one                                                             # the oldest finite age of a week
+    for _ in range(600):
+        opt.zero_grad()
+        # the best answer is to hold for ever
+        young = pol.target(q0, one, one, age * 10 ** (-3 * torch.rand(1, 6, dtype=torch.float64)), one, one, one, S_REF)
+        (1.0 - young).square().mean().backward()
+        opt.step()
+    assert pol.timeout().item() > 9000.0
+
+
+def test_old_parameter_files_are_not_read_as_logarithms():
+    pol = P.make("switch_local", S_REF, CAP)
+    old = {("raw_tau" if k == "log_tau" else k): v for k, v in pol.state_dict().items()}
+    with pytest.raises(RuntimeError, match="log_tau"):
+        pol.load_state_dict(old)

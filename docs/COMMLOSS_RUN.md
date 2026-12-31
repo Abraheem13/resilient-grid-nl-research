@@ -50,7 +50,10 @@ bash scripts/commloss_full.sh              # tag full, all three tasks, both PV 
 
 Start the same command again after an interruption. Finished methods are kept (`--add`), at most one method is lost. It
 also adds methods that a run with older code did not have: it recomputes `hold`, compares it with the stored values, and
-stops if they differ. Results made with other training settings are never mixed in.
+stops if they differ. Results made with other training settings are never mixed in. The script starts with a quick check of
+every step (minutes), which also times the training on the GPU and on the processor and takes the better one, then runs the
+six parts (three tasks, two PV scales) side by side. `JOBS=1` in front of the command runs them one after the other. Parameter files made before the change of the time scale of 2026-12-31 (D-036) cannot be loaded; delete nothing,
+use a new tag or let `train` write them again.
 
 ## 4. Confirmatory run (test weeks, once)
 

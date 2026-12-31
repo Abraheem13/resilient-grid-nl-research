@@ -263,3 +263,16 @@ def gap_closure(d: dict, proposed: str, baselines) -> dict:
     gap = mean[best] - ref
     return dict(best_baseline=best, best_mean=mean[best], proposed_mean=mean[proposed], optimum_mean=ref, gap=gap,
                 closed_percent=100.0 * (mean[best] - mean[proposed]) / gap if gap > 0 else float("nan"))
+
+
+# (special case, general rule): the general rule can reproduce the special case, so a good fit cannot cost more
+NESTED = [("hold", "hold_timeout"), ("unity", "hold_timeout"), ("hold", "setpoint_droop"), ("droop_shared", "droop_local"),
+          ("affine_local", "affdz_local"), ("hold", "switch_local"), ("affdz_local", "switch_local"),
+          ("switch_local", "switch_setpoint"), ("aware_noage", "aware"), ("aware_nodrift", "aware"),
+          ("aware_nocommand", "aware"), ("aware_noanchor", "aware")]
+
+
+def fit_check(cost: dict, tol: float = 0.005) -> list:
+    """Under-fitted methods: (special case, general rule, relative excess) where the general rule's validation cost is
+    more than ``tol`` above that of its own special case. Fitting reached the wrong place, not a property of the rule."""
+    return [(a, b, cost[b] / cost[a] - 1.0) for a, b in NESTED if a in cost and b in cost and cost[b] > (1.0 + tol) * cost[a]]

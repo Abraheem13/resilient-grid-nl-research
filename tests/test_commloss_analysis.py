@@ -130,3 +130,16 @@ def test_one_week_gives_no_interval_and_no_small_p():
     r = A.primary(A.pool([(1.0, 0, fake(1.0, 0, weeks=[3]))]), "aware", ["best"], [], "loss", {"j_eval": 0.1, "loss_kw": 0.1, "any_viol": 0.1})
     j = r["comparisons"]["best/j_eval"]
     assert j["p"] == 1.0 and j["lo"] == float("-inf") and j["verdict"] == "inconclusive"
+
+
+def test_fit_check_names_a_rule_that_loses_to_its_own_special_case():
+    # the numbers of the first full run (2026-12-31), which led to the logarithmic time scale
+    bad = A.fit_check({"unity": 0.32888, "hold": 0.16009, "hold_timeout": 0.16763})
+    assert [b[:2] for b in bad] == [("hold", "hold_timeout")] and bad[0][2] == pytest.approx(0.0471, abs=1e-3)
+    assert A.fit_check({"hold": 0.16009, "hold_timeout": 0.16040, "aware": 0.1}) == []
+
+
+def test_nested_pairs_name_registered_methods():
+    pytest.importorskip("torch")
+    from cvvbench.commloss import policies as P
+    assert {n for ab in A.NESTED for n in ab} <= set(P.ALL_METHODS)

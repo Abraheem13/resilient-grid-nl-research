@@ -198,3 +198,4 @@
 - Added `switch_setpoint`, the planned analysis, a lock with a one-time log, a resumable full run; plan draft v0.2 (D-034). Old and new code give the same `hold` results.
 - GPU against CPU on the quick check (topology-mismatch condition, one week, PV 1.5): `hold`, `switch_local` and `aware` agree to all printed digits.
 - `mvrural_x2` measured and dropped as second feeder (D-035). Literature: two close papers found and unread (I-105).
+- First full run on the PC showed `hold_timeout` above `hold`: linear time scale, now logarithmic, with a fitting check (D-036, I-107). `switch_local` was not affected (0.05752 MW before and after). The full run is now six parts side by side; the script measures whether the GPU or the processor trains faster.

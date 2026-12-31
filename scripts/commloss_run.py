@@ -235,6 +235,10 @@ def stored_training(args, pv: float, cap: float) -> dict:
     return {n: r for n, r in d["methods"].items() if (pol / f"{n}.pt").exists()}
 
 
+def fit_problems(methods: dict) -> list:
+    return analysis.fit_check({n: min(r["val_costs"]) for n, r in methods.items()})
+
+
 def cmd_train(args) -> None:
     if args.confirm:
         raise SystemExit("refused: nothing is trained on test weeks")
@@ -273,6 +277,8 @@ def cmd_train(args) -> None:
                 f"(restarts {' '.join(f'{c:.5f}' for c in res.val_costs)})  {res.wall_time:.0f} s")
             save_text(outdir(args, pv) / "train.json",             # after every method: a cut run loses one method
                       json.dumps(dict(cap=cap, methods=summary, args=vars(args)), indent=1, default=str))
+        for sp, gen, x in fit_problems(summary):
+            log(f"  UNDER-FITTED: {gen} is {100 * x:.1f} % worse than its special case {sp}; do not compare it before a refit")
 
 
 # ---------------------------------------------------------------------------------------------------------- static
@@ -570,6 +576,12 @@ def cmd_report(args) -> None:
             out_json["study"] = _study_section(lines, d, prop, args, delta)
     for pv in args.pv:
         lines += [f"## PV scale {pv:g}", ""]
+        f = outdir(args, pv) / "train.json"
+        if f.exists():
+            bad = fit_problems(json.loads(f.read_text())["methods"])
+            lines += ["Fitting check (a rule must not cost more than its own special case, tolerance 0.5 % on the validation batches): "
+                      + ("passed." if not bad else "**FAILED:** " + "; ".join(f"`{g}` is {100 * x:.1f} % worse than `{sp}`" for sp, g, x in bad)
+                         + ". Refit before these methods are compared."), ""]
         f = outdir(args, pv) / f"static_{split}.npz"
         if f.exists():
             z = _stored(f)

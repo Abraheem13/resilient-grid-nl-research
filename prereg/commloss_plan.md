@@ -128,7 +128,9 @@ true. A "tie" means that the paired interval lies inside ±Δ; otherwise the res
    validation curve of every restart is stored in `train.json`), the number of steps is raised for every method.
 7. Time-outs (`hold_timeout`, `switch_local`, `switch_setpoint`) are fitted by gradient like every other parameter:
    training uses a steep sigmoid in the logarithm of the age, evaluation and validation use the hard switch. There is
-   no grid search (v0.1 said otherwise; the code never had one).
+   no grid search (v0.1 said otherwise; the code never had one). All times are fitted in the logarithm. In addition to the
+   criterion of item 6, no rule may cost more than 0.5 % above one of its own special cases on the validation batches
+   (`analysis.NESTED`); otherwise the budget is raised for all methods.
 8. The slope cap from the certificate is applied to every method alike, before fitting (DC §8, §9).
 9. `default1547` and `unity` are untuned by definition. Their role is the fallback used in one published field deployment (unity, arXiv 2305.06702) and the default curve of IEEE 1547-2018. A win over them alone is never
    reported as the result.
@@ -302,7 +304,10 @@ This list goes into Methods. It is complete only when the slots are filled.
    weaker than what item 4a had already shown to match the proposed rule. (b) The report of v0.1 pooled all 14
    communication settings; it now uses the primary set of §7.3, both intervals, the Holm family and the win rule of
    §10. The pooled numbers in `AGENT_REPORTS/phase4/commloss_pilot/` include availability 0 and 1 and must not be quoted
-   for the primary set. (c) The second feeder was measured before any code was written for it (§8 item 4).
+   for the primary set. (c) The second feeder was measured before any code was written for it (§8 item 4). (d) The first full development run (code 69a61bd) is replaced by a new one; its first training step showed the reason: `hold_timeout`
+   (validation cost 0.1676 MW) had ended above `hold` (0.1601 MW), which it contains, because its time scale was linear and a fit
+   could move it by about 18 hours only. The logarithmic scale is applied to the time-outs of the baselines and to the
+   trust times of the proposed rule alike. All methods are fitted again.
 5. **Constants.** The constants of the DC (tick, command period, relaxation, penalty weight, margin, PV scales, noise
    levels, availability and duration grids) were set on 2026-12-30 after the pilot and before any run of the new
    code. The PV scales are those of the pilot.
