@@ -52,8 +52,13 @@ text, was read). Every other reference is **TO VERIFY (abstract-level lead)**: i
 AI agent on 2026-12-30 and has not been checked at source. Authors, venue, year and content must all be confirmed
 before any of them is cited.
 
+**Update 2026-12-31.** The leads were checked in Crossref, OpenAlex and arXiv; the result, with corrected records and new close
+papers, is `AGENT_REPORTS/phase4/commloss_literature_2026-12-31.md` and replaces the "TO VERIFY" marks below. Two papers on local
+control under cyber failures (IJEPES 135:107569 and 142:108320, 2022) are closer than anything listed here and have not been
+read; C1 and C2 stay provisional until they are. Local control after a lost link is not claimed as new.
+
 ### C1. A measured comparison across link availability
-What: eight baseline policies and the proposed rule, compared on AC power flow across availability (1.0 to 0.0),
+What: eleven baseline policies and the proposed rule, compared on AC power flow across availability (1.0 to 0.0),
 mean outage duration (1 h to 24 h), two PV scales and six topologies, with the same fitting budget, test weeks read
 once, and paired intervals.
 
@@ -79,8 +84,8 @@ Closest prior work:
   IEEE Trans. Smart Grid 15 (2024), doi 10.1109/tsg.2024.3381984, arXiv 2211.09557. Record VERIFIED (repo, additions
   row P3W3-003); read for the IEEE 1547 curve constraints only ("rest of the paper not read"). Its content on
   learned rules and stability, as reported by the check, is TO VERIFY.
-- Learned local rules with stability constraints, trained through unrolled dynamics: Gupta, Kekatos,
-  Chatzivasileiadis, arXiv 2301.01440; Cui, Li, Zhang, arXiv 2110.01126. TO VERIFY (abstract-level leads).
+- Learned local rules with stability constraints, trained through unrolled dynamics: Gupta, Mehrizi-Sani,
+  Chatzivasileiadis, Kekatos, arXiv 2301.01440; Cui, Li, Zhang, arXiv 2110.01126. TO VERIFY (abstract-level leads).
 - Yuan, Cavraro, Singh, Cortés, "Learning Provably Stable Local Volt/Var Controllers for Efficient Network
   Operation", IEEE Trans. Power Systems 39 (2024), doi 10.1109/tpwrs.2023.3268684. VERIFIED (repo, row P3-003;
   Crossref record and abstract). The arXiv number 2209.12956 given by the check is TO VERIFY.
@@ -143,7 +148,7 @@ words in addition. MDPI section names in brackets.
 | 2 | Related work [Introduction] | 900 | Local rules and their stability; learned local rules; set-point plus recourse; hybrid schemes under link outage; standards on default behaviour; positioning table |
 | 3 | Motivating evidence [Materials and Methods] | 600 | Part 1 value gate, 15 cells, reasons; why the link matters more than the model |
 | 4 | Problem setting [Materials and Methods] | 1,000 | Plant, time scales, cost and metrics, central controller, communication model, local policy interface (DC §2, §4–§7) |
-| 5 | Local policies [Materials and Methods] | 1,200 | The eight baselines; the proposed rule; fitting through the local fixed point; equal budget (DC §7, §8) |
+| 5 | Local policies [Materials and Methods] | 1,200 | The eleven baselines; the proposed rule; fitting through the local fixed point; equal budget (DC §7, §8) |
 | 6 | Stability [Materials and Methods] | 800 | Closed loop, sufficient condition, coverage of subsets and switching, what the sampled check does and does not show (DC §9) |
 | 7 | Experimental design [Materials and Methods] | 1,000 | Split and test-week rule, grid, endpoints, statistics, pre-specification and its limits, disclosure of earlier runs |
 | 8 | Results [Results] | 1,900 | Room (H1); primary comparison (H2, H3); age (H4); ablations; certificate (H5); predicted non-wins N1–N5; stress conditions; second feeder if run |
@@ -205,7 +210,7 @@ Emphases as recorded from the call (D-007; `AGENT_REPORTS/phase0/A2_special_issu
    anchored rule without trust weight. An under-fitting check raises the budget for all. Parameter counts are
    reported. Cells where a baseline wins are listed.
 3. **"One 33-bus feeder with synthetic PV placement; quasi-static simulation."** Six topologies and two PV scales
-   are tested. A second feeder is a stated extension. The limit is stated in the abstract-level summary and in the
+   are tested. A second feeder is a stated extension, not yet chosen (`mvrural_x2` was measured and is unsuitable, plan §8). The limit is stated in the abstract-level summary and in the
    Discussion. No claim is made for dynamics below one minute.
 4. **"You tuned on the evaluation feeder and saw the data before."** The split, the test-week rule and the hash
    lock are described. The disclosure list states that an exploratory pilot sampled the whole profile year,
@@ -223,7 +228,8 @@ Emphases as recorded from the call (D-007; `AGENT_REPORTS/phase0/A2_special_issu
    against the continuous reference. The smallest effect of interest is fixed before the test weeks are read. A
    difference below it is not called a win.
 9. **"A utility would simply hold for a while and then revert to the default curve."** That policy is a baseline
-   (`hold_timeout`, `default1547`) and its result is reported. The claim that unity power factor or the default
+   (`hold_timeout`, `default1547`), its stronger fitted forms are baselines too (`switch_local`, `switch_setpoint`), and the
+   results are reported. The claim that unity power factor or the default
    curve is field practice needs a source (see §9, group G).
 10. **"The scalar cost depends on an arbitrary penalty weight."** The pair of physical endpoints does not depend on
     the weight. The dominance rule uses the pair. The scalar is recomputed with the weight ten times smaller and

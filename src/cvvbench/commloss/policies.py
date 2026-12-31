@@ -168,7 +168,7 @@ def _fresh(age: Tensor) -> Tensor:
 
 # ----------------------------------------------------------------------------------------------- parameter-free
 class Unity(Policy):
-    """Hold inside the period; 0 once a command is missed (field practice)."""
+    """Hold inside the period; 0 once a command is missed (fallback of the field deployment in arXiv 2305.06702)."""
     name = "unity"
 
     def target(self, q0, v0, p0, age, v, p, qmax, S):
@@ -521,7 +521,7 @@ class AffineDzLocal(Aware):
 class SwitchLocal(Aware):
     """Hold the last command until a tuned timeout, then the per-inverter local rule of ``affdz_local``.
 
-    The strongest "switch" baseline: it uses the command while it is young and a fitted local rule afterwards, with
+    A "switch" baseline: it uses the command while it is young and a fitted local rule afterwards, with
     one timeout per inverter (36 parameters), but never blends the two and never corrects the held command.
     eval(): hard switch at age >= tau_i.  train(): sigmoid in log-age, as in ``hold_timeout``.
     Slope bound = S_i * k_i (the rule's gain; the held command has no voltage term), capped as above.
@@ -561,9 +561,58 @@ class SwitchLocal(Aware):
         return out
 
 
+class SwitchSetpoint(Policy):
+    """The corrected command until a tuned timeout, then the per-inverter local rule of ``affdz_local``.
+
+        target_i = q0_i + c1_i (p_i - p0_i) - k1_i (v_i - v0_i)     while age_i < tau_i   (rule of ``setpoint_droop``)
+                 = the rule of ``affdz_local``                      afterwards, and when no command was ever received
+
+    The strongest switch baseline: both of its parts are the parts of ``aware``, so ``aware`` against this rule isolates
+    what a gradual trust weight adds to a plain time-out. 48 parameters (12 + 30 + one timeout per inverter).
+    ``switch_local`` is the case c1 = k1 = 0. eval(): hard switch. train(): sigmoid in log-age, as in ``hold_timeout``.
+    Slope bound: the weight does not depend on v and lies in [0, 1], so the bound is max(k1_i, k2_i), both capped.
+    """
+    name = "switch_setpoint"
+
+    def __init__(self, S, slope_cap, sharpness: float = 6.0):
+        super().__init__(S, slope_cap)
+        self.sharpness = float(sharpness)
+        self.young = SetpointDroop(S, slope_cap)
+        self.old = Aware(S, slope_cap, no_command=True)
+        self.raw_tau = self._new(self.n)
+        self.reset()
+
+    def timeout(self) -> Tensor:
+        return T_MIN + T_SCALE * F.softplus(self.raw_tau)
+
+    def target(self, q0, v0, p0, age, v, p, qmax, S):
+        a = self.young.target(q0, v0, p0, age, v, p, qmax, S)
+        b = self.old.target(q0, v0, p0, age, v, p, qmax, S)
+        tau = self.timeout()
+        if self.training:
+            x = torch.clamp(age, min=1e-6, max=1e12)
+            w = torch.sigmoid(self.sharpness * (torch.log(tau) - torch.log(x)))
+            w = torch.where(torch.isfinite(age), w, torch.zeros_like(w))
+        else:
+            w = (age < tau).to(b.dtype)
+        return w * a + (1.0 - w) * b
+
+    def slope_bound(self, S):
+        return torch.maximum(self.young.slope_bound(S), self.old.slope_bound(S))
+
+    def _init(self, gen):
+        self.young._init(gen)
+        self.old._init(gen)
+        tau = np.full(self.n, 60.0) if gen is None else np.exp(gen.uniform(math.log(T_C), math.log(1440.0), size=self.n))
+        self._set(self.raw_tau, [_softplus_inv(t / T_SCALE) for t in tau])
+
+    def physical(self):
+        return {**self.young.physical(), **self.old.physical(), "timeout_min": self.timeout().detach().clone()}
+
+
 # ----------------------------------------------------------------------------------------------- registry
 ALL_BASELINES = ["unity", "hold", "hold_timeout", "default1547", "droop_shared", "droop_local", "affine_local",
-                 "affdz_local", "switch_local", "setpoint_droop"]
+                 "affdz_local", "switch_local", "switch_setpoint", "setpoint_droop"]
 PROPOSED = ["aware"]
 ABLATIONS = ["aware_noage", "aware_nodrift", "aware_nocommand", "aware_noanchor"]
 ALL_METHODS = ALL_BASELINES + PROPOSED + ABLATIONS
@@ -572,8 +621,8 @@ _ABLATION_FLAGS = {"aware_noage": dict(no_age=True), "aware_nodrift": dict(no_dr
                    "aware_nocommand": dict(no_command=True), "aware_noanchor": dict(no_anchor=True)}
 _CLASSES = {"unity": Unity, "hold": Hold, "hold_timeout": HoldTimeout, "default1547": Default1547,
             "droop_shared": DroopShared, "droop_local": DroopLocal, "affine_local": AffineLocal,
-            "affdz_local": AffineDzLocal, "switch_local": SwitchLocal, "setpoint_droop": SetpointDroop,
-            "aware": Aware}
+            "affdz_local": AffineDzLocal, "switch_local": SwitchLocal, "switch_setpoint": SwitchSetpoint,
+            "setpoint_droop": SetpointDroop, "aware": Aware}
 
 
 def make(name: str, S, slope_cap, **kw) -> Policy:

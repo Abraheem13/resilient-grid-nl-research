@@ -19,7 +19,8 @@ uv pip install torch                       # PyTorch is used by this study only;
 ```bash
 PYTHONPATH=src .venv/bin/python -m pytest -q tests/test_commloss_plant.py tests/test_commloss_scenarios.py \
   tests/test_commloss_policies.py tests/test_commloss_train.py tests/test_commloss_implicit.py \
-  tests/test_commloss_certificate.py tests/test_knobs_reach_estimators.py
+  tests/test_commloss_certificate.py tests/test_commloss_analysis.py tests/test_commloss_lock.py \
+  tests/test_commloss_run_script.py tests/test_knobs_reach_estimators.py
 ```
 
 Expected: all pass. If one fails, stop and send the output.
@@ -37,23 +38,40 @@ PYTHONPATH=src .venv/bin/python scripts/commloss_run.py report  --tag full
 - The first `train` builds the table of central solutions for each PV scale (a few minutes on a GPU, about 15
   minutes per scale on a CPU); it is cached in `results/commloss_cache/`.
 - If `--device cuda` fails or is slower than expected (the matrices are small), drop the flag: everything runs on
-  CPU. The code has been run on CPU only so far.
+  CPU. First GPU check (2026-12-31, user's PC): `hold`, `switch_local` and `aware` in the quick check agree with a CPU run to all printed digits.
 - Output: `results/commloss/full/report_val.md` (tables with paired 95 % intervals) and the `.npz` files behind it.
 - A second noise realisation: add `--noise-seed 1 --tag full_s1` to all five commands.
 
-## 4. Confirmatory run (test weeks, once)
-
-Only after the plan `prereg/commloss_plan.md` is final and its open slots are filled:
+### All tasks in one go, safe against a power cut
 
 ```bash
-PYTHONPATH=src .venv/bin/python scripts/commloss_run.py lock        # records the hash of plan and code
+bash scripts/commloss_full.sh              # tag full, all three tasks, both PV scales
+```
+
+Start the same command again after an interruption. Finished methods are kept (`--add`), at most one method is lost. It
+also adds methods that a run with older code did not have: it recomputes `hold`, compares it with the stored values, and
+stops if they differ. Results made with other training settings are never mixed in.
+
+## 4. Confirmatory run (test weeks, once)
+
+Only after the plan `prereg/commloss_plan.md` is final, its slots are filled and `prereg/commloss_analysis.json` holds every
+decision. `lock --check` lists what is still open and writes nothing:
+
+```bash
+PYTHONPATH=src .venv/bin/python scripts/commloss_run.py lock --check --tag full
+```
+
+```bash
+PYTHONPATH=src .venv/bin/python scripts/commloss_run.py lock --tag full   # hashes plan, code, tests, parameter files
 PYTHONPATH=src .venv/bin/python scripts/commloss_run.py static  --tag full --device cuda --confirm
 PYTHONPATH=src .venv/bin/python scripts/commloss_run.py rollout --tag full --device cuda --confirm
 PYTHONPATH=src .venv/bin/python scripts/commloss_run.py report  --tag full --confirm
 ```
 
-`--confirm` refuses to run without a lock, and refuses if the plan or any file of `src/cvvbench/commloss/` changed
-after the lock. The policies evaluated are the ones trained in step 3: nothing is trained or selected on test weeks.
+Give the same `--methods`, `--eval-seeds`, `--n-static` and seeds to `lock` and to the `--confirm` commands.
+`--confirm` refuses without a lock, after any change to a locked file or package version, with other settings, and for a
+step that has already finished. A step cut off by a crash may be started again; `prereg/commloss_confirm_log.jsonl` keeps
+every attempt. The policies evaluated are the ones trained in step 3: nothing is trained or selected on test weeks.
 Whatever `report_test.md` shows is the result that is reported.
 
 ## 5. What each step does

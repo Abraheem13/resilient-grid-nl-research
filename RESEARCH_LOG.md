@@ -194,3 +194,7 @@
 - Limits of the central optimum at PV scale 1.5 on this task: it misses the request by more than 0.2 MVAr in about 2 % of snapshots and leaves 0.7 to 0.8 % of snapshots outside voltage limits (the inverters are at their limits).
 - Branch commloss-fallback pushed to the user's GitHub repository at the user's request (commit fa380f7). On the user's PC (Linux, Python 3.13): 261 tests of the new code passed (user's report). No GPU result yet.
 
+## 2026-12-31: gaps of the communication-loss study
+- Added `switch_setpoint`, the planned analysis, a lock with a one-time log, a resumable full run; plan draft v0.2 (D-034). Old and new code give the same `hold` results.
+- GPU against CPU on the quick check (topology-mismatch condition, one week, PV 1.5): `hold`, `switch_local` and `aware` agree to all printed digits.
+- `mvrural_x2` measured and dropped as second feeder (D-035). Literature: two close papers found and unread (I-105).

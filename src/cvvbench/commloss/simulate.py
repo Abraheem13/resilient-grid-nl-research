@@ -27,6 +27,8 @@ DAY = 1440
 SUM_KEYS = ("loss_kw", "bus_viol", "any_viol", "viol_int", "j_eval", "q_use")
 TRACK_KEYS = ("q_err2", "q_abs_err")          # only for tasks with a reactive-power request at the substation
 MAX_KEYS = ("worst",)
+AGE_BINS = (0.0, 15.0, 60.0, 240.0, 1440.0)   # left edges [min] of the command-age bins; the last bin also holds "never"
+AGE_KEYS = ("age_j", "age_minutes")           # per bin: sum of J_eval over its minutes, and the number of minutes
 
 
 @dataclass
@@ -104,6 +106,8 @@ def rollout(policy, grid, table, stream, traj: Trajectories, device="cpu", progr
     age_sum = torch.zeros(B, n_days, dtype=f64, device=dev)
     age_cnt = torch.zeros(B, n_days, dtype=f64, device=dev)
     never = torch.zeros(B, n_days, dtype=f64, device=dev)
+    edges = torch.tensor(AGE_BINS[1:], dtype=f64, device=dev)
+    age_out = {k: torch.zeros(B, n_days, len(AGE_BINS), dtype=f64, device=dev) for k in AGE_KEYS}
     pb = None
     for m in range(T):
         S_b, p_b, qmax_b = S_all[week, m], p_all[week, m], qmax_all[week, m]
@@ -127,6 +131,10 @@ def rollout(policy, grid, table, stream, traj: Trajectories, device="cpu", progr
         vm, loss = pb.solve(q)
         mt = _plant.metrics(vm, loss, parts=pb.parts(q)) if track else _plant.metrics(vm, loss)
         d = m // DAY
+        # age of the oldest command in the feeder (with a common-mode outage every inverter has this age)
+        ib = torch.bucketize(age.amax(1), edges, right=True)[:, None]
+        age_out["age_j"][:, d].scatter_add_(1, ib, mt["j_eval"][:, None])
+        age_out["age_minutes"][:, d].scatter_add_(1, ib, torch.ones(B, 1, dtype=f64, device=dev))
         for key in SUM_KEYS:
             if key == "q_use":
                 out_sum[key][:, d] += (q.abs() / rating).mean(1)
@@ -148,17 +156,46 @@ def rollout(policy, grid, table, stream, traj: Trajectories, device="cpu", progr
             progress(m // DAY, n_days)
     res = {k: (v / DAY).cpu().numpy() for k, v in out_sum.items()}
     res.update({k: v.cpu().numpy() for k, v in out_max.items()})
+    res.update({k: v.cpu().numpy() for k, v in age_out.items()})
     res["mean_age_min"] = (age_sum / age_cnt.clamp_min(1.0)).cpu().numpy()
     res["never_share"] = (never / DAY).cpu().numpy()
     return res
 
 
+@torch.no_grad()
+def optimum_reference(grid, table, stream, traj: Trajectories, mu: float = 0.0, burn_in_days: int = 1,
+                      batch: int = 8192) -> np.ndarray:
+    """(B,) mean J_eval of the central optimum at the command instants after burn-in, for the true topology of each
+    trajectory: what a controller with a perfect link and no waiting time would reach at those minutes. It does not
+    depend on the links, so it is computed once per (week, topology)."""
+    minutes = torch.arange(burn_in_days * DAY, stream["S"].shape[1], T_C)
+    pairs, back = np.unique(np.stack([traj.week, traj.cfg_true], 1), axis=0, return_inverse=True)
+    out = np.zeros(len(pairs))
+    for i, (w, c) in enumerate(pairs):
+        k = table.k_of(torch.as_tensor(int(stream["minute0"][w]) + minutes.numpy(), device=table.q_star.device))
+        if bool((k < 0).any()):
+            raise RuntimeError("command instant missing from the central table")
+        tot = 0.0
+        for lo in range(0, len(minutes), batch):
+            sl = minutes[lo:lo + batch]
+            pb = grid.bind(int(c), stream["S"][w, sl].to(grid.device))
+            if mu > 0.0:
+                pb.set_request(stream["r"][w, sl].to(grid.device), mu)
+            q = table.q_star[k[lo:lo + batch], int(c)].to(grid.device)
+            vm, loss = pb.solve(q)
+            mt = _plant.metrics(vm, loss, parts=pb.parts(q)) if mu > 0.0 else _plant.metrics(vm, loss)
+            tot += float(mt["j_eval"].sum())
+        out[i] = tot / len(minutes)
+    return out[back.reshape(-1)]
+
+
 def per_unit(res: dict, burn_in_days: int = 1) -> dict:
-    """Collapse the days after burn-in to one value per trajectory (mean, or max for `worst`)."""
+    """Collapse the days after burn-in to one value per trajectory (mean, or max for `worst`); the age-bin arrays keep
+    their bin axis and are summed over the days."""
     out = {}
     for k, v in res.items():
         v = v[:, burn_in_days:]
-        out[k] = v.max(1) if k in MAX_KEYS else v.mean(1)
+        out[k] = v.max(1) if k in MAX_KEYS else v.sum(1) if k in AGE_KEYS else v.mean(1)
     return out
 
 

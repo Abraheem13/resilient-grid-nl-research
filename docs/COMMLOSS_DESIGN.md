@@ -77,6 +77,9 @@ received) and mean outage duration `D` (in periods). Plus an optional common-mod
 Grid: `a` in {1.0, 0.9, 0.7, 0.5, 0.2, 0.0}, `D` in {1 h, 4 h, 24 h}. `a = 0` means the inverter has never received a
 command (`q0 = 0`, age = infinity).
 
+Common-mode condition (evaluation only): one chain switches all six links together, so every inverter has the same
+command age and the cost can be split by age.
+
 Stress condition (evaluation only, not used in training): the central controller computes its commands for the base
 topology while the network is on one of the five other topologies.
 
@@ -111,15 +114,16 @@ cap), never by a penalty.
 
 | Name | Rule | Role |
 |---|---|---|
-| `unity` | 0 once a command is missed (age >= T_c); hold inside the period | field practice fallback |
+| `unity` | 0 once a command is missed (age >= T_c); hold inside the period | baseline (the fallback of one published field deployment, arXiv 2305.06702) |
 | `hold` | `q0` for any age | baseline |
 | `hold_timeout` | `q0` until a tuned timeout, then 0 | baseline |
-| `default1547` | hold inside the period; after a missed command the default curve 0.92/0.98/1.02/1.08 | baseline |
+| `default1547` | hold inside the period; after a missed command the default curve 0.92/0.98/1.02/1.08 | baseline (fallback under IEEE 2030.5 / CSIP as reported by others; to be checked at source) |
 | `droop_shared` | as above with one tuned curve (dead band, slope width, centre) | baseline |
 | `droop_local` | as above with a tuned curve per inverter | baseline (strong) |
 | `affine_local` | hold inside the period; then `a_i + c_i p_i - k_i (v_i - 1)` per inverter | baseline (published class) |
 | `affdz_local` | hold inside the period; then `a_i + c_i p_i - k_i dz(v_i - vc_i; d_i)` per inverter | baseline (strongest local rule; added after the headroom run of 2026-12-30) |
-| `switch_local` | hold until a tuned timeout per inverter, then the rule of `affdz_local` | baseline (strongest switch rule; added after the substation headroom run of 2026-12-30) |
+| `switch_local` | hold until a tuned timeout per inverter, then the rule of `affdz_local` | baseline (added after the substation headroom run of 2026-12-30) |
+| `switch_setpoint` | the rule of `setpoint_droop` until a tuned timeout per inverter, then the rule of `affdz_local` | baseline (strongest switch rule; added 2026-12-31, before any result of it) |
 | `setpoint_droop` | `q0 + c_i (p_i - p0_i) - k_i (v_i - v0_i)` for any age, no age term | baseline and ablation |
 | `aware` (ours) | blend below | proposed |
 

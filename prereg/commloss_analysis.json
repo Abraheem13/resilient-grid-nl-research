@@ -1,0 +1,12 @@
+{
+ "_note": "Decisions the locked analysis reads. null = still open; the lock refuses while any entry is null. Smallest effects are in reported units: j_eval and loss_kw in kW, any_viol in percentage points, q_abs_err in MVAr. They are set from the validation gap between the best baseline and the central optimum and from engineering relevance, never from the measured advantage of the proposed rule (plan 10.4).",
+ "proposed": null,
+ "primary_tasks": null,
+ "eval_seeds": null,
+ "smallest_effect": {
+  "loss": {"j_eval": null, "loss_kw": null, "any_viol": null},
+  "pcc0": {"j_eval": null, "loss_kw": null, "any_viol": null, "q_abs_err": null},
+  "pccreq": {"j_eval": null, "loss_kw": null, "any_viol": null, "q_abs_err": null}
+ },
+ "professor_approval": null
+}

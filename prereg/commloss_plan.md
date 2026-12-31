@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | **DRAFT, not locked.** v0.1, 2026-12-30. Until the lock (§13) this text may change and every run is exploratory. |
+| Status | **DRAFT, not locked.** v0.2, 2026-12-31 (v0.1, 2026-12-30). Until the lock (§13) this text may change and every run is exploratory. |
 | Design contract | `docs/COMMLOSS_DESIGN.md` ("DC"). It is binding for every technical definition. This plan does not repeat its equations; it cites its sections as DC §n. If the two disagree, one of them is corrected before the lock and the correction is logged. |
 | Approval | Working direction adopted by the lead on the user's instruction of 2026-12-30 (D-031). The supervising professor's approval of this direction is **pending**. |
 | Relation to Part 1 | Part 1 is the gated benchmark of adaptive sensitivity estimation (`prereg/preregistration.md`, draft v2.17, not frozen, not run). This study is separate: own code (`src/cvvbench/commloss/`), own seed tree (DC §2), own split (DC §3), own lock. It uses no Part 1 learner, tuning draw or evaluation draw. |
@@ -36,7 +36,7 @@ command ages and as local conditions drift (DC §7, method `aware`).
 
 Claims that the confirmatory run may support, each only if its test passes:
 
-1. A measured comparison of nine local policies (eight baselines and the proposed rule) across link availability,
+1. A measured comparison of twelve local policies (eleven baselines and the proposed rule) across link availability,
    outage duration, PV scale and topology, with the same data and the same fitting budget for every fitted method.
 2. That the proposed rule has a lower pre-declared cost than each baseline, averaged over the primary set of
    intermittent-communication cells (§7.3), by at least the smallest effect of interest.
@@ -66,10 +66,10 @@ All directions are written before any run of the new code. "Δ" values are the s
 | ID | Hypothesis (falsifiable form) | Predicted | Basis, stated honestly |
 |---|---|---|---|
 | H1 (room) | With availability 0.7 or lower, `hold` and `unity` each have a higher `J_eval` than the always-connected reference, by more than Δ_J. | Holds | Exploratory pilot only: at PV 1.5 and a command age of 60 min, `hold` was far from the optimum and `none` further still (README of the pilot). The pilot used snapshots, another cost and no intervals. H1 is the premise of the study; it is checked on validation weeks before the lock (stop rule S-1) and tested on test weeks. |
-| H2 (main) | On the primary set, `aware` has a lower mean `J_eval` than each of the eight baselines. Each of the eight comparisons must be a win by the rule of §10.5. | Holds, with the smallest margins against `setpoint_droop`, `droop_local` and `affine_local` | Design argument: the rule contains the anchored rule (trust 1) and an absolute local rule (trust 0) as special cases, so with equal fitting it should not be worse in sample. Out of sample this is an open question. **The pilot gives mixed support:** at PV 1.0 its hybrid arm had the lowest cost of the non-oracle arms; at PV 1.5 the tuned droop and the fixed local rule had a lower cost than the hybrid at both ages. The proposed rule differs from that hybrid, so the pilot neither confirms nor refutes H2. |
+| H2 (main) | On the primary set, `aware` has a lower mean `J_eval` than each of the eleven baselines. Each of the eleven comparisons must be a win by the rule of §10.5. | Holds, with the smallest margins against `switch_setpoint`, `affdz_local` and `setpoint_droop` | Design argument: the rule contains the anchored rule (trust 1) and an absolute local rule (trust 0) as special cases, so with equal fitting it should not be worse in sample. Out of sample this is an open question. **The pilot gives mixed support:** at PV 1.0 its hybrid arm had the lowest cost of the non-oracle arms; at PV 1.5 the tuned droop and the fixed local rule had a lower cost than the hybrid at both ages. The proposed rule differs from that hybrid, so the pilot neither confirms nor refutes H2. |
 | H3 (pair) | On the primary set, `aware` dominates `hold` on the pair (losses, any-bus violation share) by the rule of §7.2, and no baseline dominates `aware`. | Holds against `hold`. Against `droop_local`: lower losses predicted, no advantage on violations predicted (see N3) | Pilot, PV 1.5: `hold` had the lowest losses and the highest violation share of the local arms other than `none`; tuned droop had the lowest violation share and higher losses. Indicative only. |
 | H4 (age) | Under common-mode outage, the paired difference `aware` − `hold` in `J_eval` is more negative for ages above 4 h than for ages up to 15 min. The full rule has a lower `J_eval` on the primary set than its "no age term" and "no command" ablations (DC §7). | Holds for the age contrast and for "no command"; uncertain for "no age term", because the drift term may already carry most of the effect | The trust weight is the element that separates the rule from published classes. If the "no age term" ablation is not worse, the paper says so and the age term is not presented as the source of any gain. |
-| H5 (stability) | For every fitted method, after the slope cap, the certificate rate of DC §9 is below 1 on the sampled sensitivity set, with the margin stated at the lock (**[SLOT S-14]**), for all 64 link patterns. No test rollout shows a sustained oscillation of reactive power (detector and threshold: **[SLOT S-9]**). | Holds | The cap is applied before fitting (DC §8), so the first part holds by construction on the sampled set and is a verification, not a finding. The second part is empirical: rollouts visit operating points outside the sampled set. |
+| H5 (stability) | For every fitted method, after the slope cap, the certificate rate of DC §9 is below 1 on the sampled sensitivity set, with the margin (set: 13,344 sensitivities per PV scale; margin: the largest distance of 2,880 independent hold-out sensitivities to that set, 0.0024 and 0.0033 p.u. per MVAr at PV scale 1.0 and 1.5; one uniform cap of 19.1 MVAr per p.u.), for all 64 link patterns. No test rollout shows a sustained oscillation of reactive power (detector and threshold: **[SLOT S-9]**). | Holds | The cap is applied before fitting (DC §8), so the first part holds by construction on the sampled set and is a verification, not a finding. The second part is empirical: rollouts visit operating points outside the sampled set. |
 
 ### 4.2 Predicted non-wins
 
@@ -106,9 +106,9 @@ true. A "tie" means that the paired interval lies inside ±Δ; otherwise the res
 
 ## 6. Methods compared and the equal-budget rule
 
-1. Methods: the eleven policies of DC §7 (`unity`, `hold`, `hold_timeout`, `default1547`, `droop_shared`,
-   `droop_local`, `affine_local`, `affdz_local`, `switch_local`, `setpoint_droop`, `aware`). `affdz_local` and
-   `switch_local` were added after validation results were seen (§12, items 4 and 4a), in both cases to make the
+1. Methods: the twelve policies of DC §7 (`unity`, `hold`, `hold_timeout`, `default1547`, `droop_shared`,
+   `droop_local`, `affine_local`, `affdz_local`, `switch_local`, `switch_setpoint`, `setpoint_droop`, `aware`). `affdz_local`,
+   `switch_local` and `switch_setpoint` were added after validation results were seen (§12, items 4, 4a and 4b), each time to make the
    comparison harder for the proposed rule. References, never counted as baselines: "always
    connected" and "continuous" (DC §5). A local rule can do better than "always connected", which holds each command
    for 15 minutes; "continuous" is the reference used for gap closure. Neither is a proven bound for `J_eval`.
@@ -119,15 +119,18 @@ true. A "tie" means that the paired interval lies inside ±Δ; otherwise the res
 4. **Equal budget (DC §8):** every method with parameters gets the same training samples, the same loss, the same
    optimiser and settings, the same number of steps and the same number of random restarts; the restart with the
    lowest validation `J` is kept. The number of parameters of each method is reported.
-5. Optimiser settings (**[SLOT S-15]**) are chosen on training and validation weeks before the lock. If settings are searched, the
+5. Optimiser settings: Adam, learning rate 0.03, 600 steps, 6 restarts, a pool of 100 batches of 448 samples, 8
+   validation batches, validation every 50 steps, best state of each restart kept. They were chosen on training and validation weeks before the lock. If settings are searched, the
    same search with the same number of trials is run for every fitted method, and each method keeps its own best
    setting. Settings are never searched for `aware` alone.
 6. Under-fitting check for baselines: if the validation `J` of any fitted method is still falling at the last step
-   (criterion: **[SLOT S-7]**), the number of steps is raised for every method.
-7. A parameter that cannot be fitted by gradient (the timeout of `hold_timeout`) is chosen on a grid
-   (**[SLOT S-8]**: grid values) by the same loss and the same validation rule.
+   (criterion: the lowest validation `J` of the kept restart improves by more than 0.5 % over the last 50 steps; the
+   validation curve of every restart is stored in `train.json`), the number of steps is raised for every method.
+7. Time-outs (`hold_timeout`, `switch_local`, `switch_setpoint`) are fitted by gradient like every other parameter:
+   training uses a steep sigmoid in the logarithm of the age, evaluation and validation use the hard switch. There is
+   no grid search (v0.1 said otherwise; the code never had one).
 8. The slope cap from the certificate is applied to every method alike, before fitting (DC §8, §9).
-9. `default1547` and `unity` are untuned by definition. Their role is field practice. A win over them alone is never
+9. `default1547` and `unity` are untuned by definition. Their role is the fallback used in one published field deployment (unity, arXiv 2305.06702) and the default curve of IEEE 1547-2018. A win over them alone is never
    reported as the result.
 
 ## 7. Endpoints
@@ -135,9 +138,11 @@ true. A "tie" means that the paired interval lies inside ±Δ; otherwise the res
 ### 7.1 Primary endpoints
 - `J_eval` (DC §4): the single pre-declared scalar.
 - The pair: mean feeder losses in kW, and the share of minutes with any bus outside 0.95–1.05 p.u. (DC §4).
+- In the tasks with a substation target, additionally the mean absolute tracking error in MVAr. Tracking and losses
+  pull in opposite directions there, so the pair alone would not show what a rule gives up.
 
 ### 7.2 Dominance rule (DC §4, made operational)
-Method A dominates method B on the pair if, for both members, the upper limit of the 95 % paired interval of A − B
+Method A dominates method B on the physical endpoints (the pair, or the three endpoints of a substation task) if, for each member, the upper limit of the 95 % paired interval of A − B
 is not above that member's Δ ("no worse"), and for at least one member the comparison is a win for A by the rule of
 §10.5 ("better"). If A is better on one member and worse on the other, the text names the trade-off and uses neither
 "dominates" nor "outperforms".
@@ -159,18 +164,22 @@ closure against the "continuous" reference; number of parameters; computing time
    At availability 1.0 and 0.0 the duration has no meaning, so there are 14 communication settings.
 2. **Plant:** PV scale {1.0, 1.5} × six topologies (DC §2). Total 168 cells; 144 of them form the primary set.
 3. **Stress conditions (secondary, reported separately, never pooled with the primary set):**
-   - Common-mode outage: all six links fail together (DC §6). Settings: **[SLOT S-5]**. Used for H4.
+   - Common-mode outage: all six links fail together (DC §6). Settings (availability, mean outage): (0.9, 4 h),
+     (0.7, 4 h), (0.5, 4 h), (0.2, 4 h), (0.2, 24 h), all six topologies. The cost is also reported by age of the last
+     command (0–15 min, 15–60 min, 1–4 h, 4–24 h, above 24 h). Used for H4.
    - Topology mismatch: the central command is computed for the base topology while the network is on one of the
-     five other configurations. Settings: **[SLOT S-5]**. Used for N4. *(Not yet described in the DC; to be added
-     there before the lock.)*
-4. **Second feeder (stated extension E1):** `mvrural_x2` (DC §2). Every fitted method is refitted on that feeder
-   with the same budget and split. Results are reported separately. No direction is predicted: Part 1 found this
-   feeder electrically stiff. E1 is inside the lock only if its code and settings are complete at the lock
-   (**[SLOT S-6]**: in or out). If it is not run, the paper states that the results rest on one feeder.
+     five other configurations (DC §6). Settings: (1.0, –), (0.7, 4 h), (0.2, 24 h). Used for N4.
+4. **Second feeder (stated extension E1):** refitted with the same budget and split, reported separately. The feeder
+   named in v0.1, `mvrural_x2`, was measured on 2026-12-31 on training weeks and is not a useful test: its six inverters
+   together can move a voltage by at most 0.005 p.u., while without control the highest voltage reaches 1.06 p.u. and
+   16 % of the sampled instants are above 1.05. No rule for these inverters, ours or a baseline, can change that. Which
+   feeder is used instead, or none, is **[SLOT S-6]**. If none is run, the paper states that the results rest on one
+   feeder.
 5. **Rollouts:** every cell is simulated on every test week, minute by minute, for every method and both
    references, with the same noise and the same outage realisation for all methods (common random numbers; seed tree
-   of DC §2). Number of seeds per cell: **[SLOT S-2]**. Start state of a weekly rollout and any burn-in:
-   **[SLOT S-4]**, identical for all methods.
+   of DC §2). Number of seeds per cell: **[SLOT S-2]**. Start of a weekly rollout: no reactive power, every link up at
+   the first command instant (except at availability 0); day 0 of the week is burn-in and is not counted. Identical for
+   all methods.
 6. All 168 cells and both stress conditions are reported in full, in the supplement at least. No cell is dropped
    after the run.
 
@@ -191,8 +200,8 @@ Anything else is exploratory and is labelled so.
 
 ## 10. Statistics
 
-1. **Unit.** One simulated day (1,440 ticks) of one test week, one cell and one seed. For each method the day gives
-   one value of each endpoint. Comparisons are paired: same day, same cell, same seed, same noise and outages.
+1. **Unit.** One simulated week (the mean over its six counted days), one cell and one seed. Comparisons are paired:
+   same week, same cell, same seed, same noise and outages. The analysis code refuses an unbalanced design.
 2. **Dependence.** Days of one week are not independent, because outages and command ages run across midnight.
    Resampling therefore uses whole weeks.
 3. **Intervals.** Paired block bootstrap, two stages: test weeks are resampled with replacement, then seeds within
@@ -208,12 +217,13 @@ Anything else is exploratory and is labelled so.
    item 3, (b) its Holm-adjusted p-value is below 0.05, and (c) the point difference exceeds the Δ of that endpoint.
    Otherwise it is a tie (interval inside ±Δ under both procedures), a loss (the same three conditions in the other
    direction) or inconclusive.
-6. **Multiplicity.** The pre-listed primary comparisons are `aware` against each of the eight baselines on `J_eval`,
-   losses and any-bus violation share, on the primary set: 24 comparisons, one Holm family. H2 uses the eight
-   `J_eval` rows; H3 uses the loss and violation rows. The ablation contrasts (four, on `J_eval`) form a second Holm
+6. **Multiplicity.** The pre-listed primary comparisons are `aware` against each of the eleven baselines on `J_eval`
+   and on every physical endpoint, on the primary set pooled over both PV scales: 33 comparisons in the loss task, 44 in
+   a substation task, one Holm family per task. H2 uses the eleven `J_eval` rows; H3 uses the loss and violation rows. The ablation contrasts (four, on `J_eval`) form a second Holm
    family. H1, H4, H5, N1–N5, per-cell results, stress conditions and the second feeder are reported with
    unadjusted 95 % intervals and are not called confirmatory wins.
-7. **Bootstrap p-value.** The smallest level at which the percentile interval excludes zero, two-sided.
+7. **Bootstrap p-value.** The smallest level at which the percentile interval excludes zero, two-sided. All of this
+   section is implemented in `src/cvvbench/commloss/analysis.py` and tested on data with known answers.
 8. **Per-cell reporting.** For each of the 168 cells the table gives every method's `J_eval`, the paired difference
    to `aware` with its interval, and the method with the lowest value. The summary states in how many cells `aware`
    was lowest, and for each baseline in how many cells it was lower than `aware`.
@@ -284,11 +294,21 @@ This list goes into Methods. It is complete only when the slots are filled.
    (`--task pcc0`, `--task pccreq`), because the loss-only task leaves almost no room for any command-based rule
    (item 3); (b) the baseline `switch_local` (hold until a tuned per-inverter timeout, then the rule of
    `affdz_local`) was added, because the per-age result shows that a switch can match a blend. Both changes were
-   made on validation data and before any confirmatory run. Which tasks enter the primary set is an open slot.
+   made on validation data and before any confirmatory run. Which tasks enter the primary set is open
+   (`primary_tasks` in `prereg/commloss_analysis.json`).
+4b. **Review of 2026-12-31**, no new result used beyond items 3 to 4a. (a) The baseline `switch_setpoint` (the command with
+   its local correction until a tuned per-inverter timeout, then the rule of `affdz_local`; 48 parameters) was added:
+   the "ideal per-age choice" of item 4a is this rule, and `switch_local` holds the command without correction, so it was
+   weaker than what item 4a had already shown to match the proposed rule. (b) The report of v0.1 pooled all 14
+   communication settings; it now uses the primary set of §7.3, both intervals, the Holm family and the win rule of
+   §10. The pooled numbers in `AGENT_REPORTS/phase4/commloss_pilot/` include availability 0 and 1 and must not be quoted
+   for the primary set. (c) The second feeder was measured before any code was written for it (§8 item 4).
 5. **Constants.** The constants of the DC (tick, command period, relaxation, penalty weight, margin, PV scales, noise
    levels, availability and duration grids) were set on 2026-12-30 after the pilot and before any run of the new
    code. The PV scales are those of the pilot.
-6. **Literature.** The check of 2026-12-30 was a web search by an AI agent, mostly at abstract level.
+6. **Literature.** The check of 2026-12-30 was a web search by an AI agent, mostly at abstract level. On 2026-12-31 six
+   search groups were run in OpenAlex and the leads were checked in Crossref, OpenAlex and arXiv
+   (`AGENT_REPORTS/phase4/commloss_literature_2026-12-31.md`). IEEE Xplore and Scopus were not searched.
 
 ## 13. Lock procedure
 
@@ -298,14 +318,19 @@ This list goes into Methods. It is complete only when the slots are filled.
    show no test week.
 4. The professor's approval of the direction is recorded (D-031).
 5. The lead records in DECISION_LOG, as one new decision: the git commit; the SHA-256 of this plan, of the DC and of
-   every parameter file; and one hash over the code tree of the study (`src/cvvbench/commloss/`,
-   `scripts/commloss_run.py`, `tests/test_commloss_*.py`, `pyproject.toml`, `uv.lock`). **[SLOT S-12]**: the script
-   that computes these. The Part 1 freeze script must not be used: it would create `prereg/SHA256SUMS` and unlock
+   every parameter file; and one hash over the code tree of the study. `scripts/commloss_run.py lock`
+   computes them: this plan, `prereg/commloss_analysis.json`, the DC, the stability note, the study code and the grid,
+   plant and data code it uses, the tests, the feeder files, the lock file of the packages and the installed versions
+   (PyTorch included), the certificate, and every trained parameter file. It refuses while a slot or a decision is open,
+   a parameter file is missing, a change is uncommitted, a stored development result holds a test week, or a test fails.
+   `lock --check` lists what is open and writes nothing. The Part 1 freeze script must not be used: it would create `prereg/SHA256SUMS` and unlock
    the Part 1 draws.
 6. A public time stamp (deposit of the hashes on OSF or Zenodo) is made only with the user's go-ahead. Without it
    the wording is "pre-specified (hash-recorded)".
-7. The confirmatory run is started once, on the workstation, by `scripts/commloss_run.py --confirm`. Its output
-   folder is hashed and the hash is logged. It is not repeated, except under §14.
+7. The confirmatory run is started once, on the workstation, by `scripts/commloss_run.py --confirm`, with the settings
+   recorded in the lock. Every step is logged in `prereg/commloss_confirm_log.jsonl` with the hash of its output. A
+   finished step cannot be run again under the same lock; a step cut off by a crash or a power cut may be started again
+   with the same seeds, and each attempt stays in the log. The log is a record, not a protection against intent.
 
 ## 14. Deviations policy
 
@@ -340,15 +365,12 @@ guard against this, which is why they are read once.
 | S-1 | Δ_J, Δ_loss, Δ_viol with reasons | Validation headroom run (§10.4) |
 | S-2 | Number of seeds per cell (proposed: not below 5) | Variance on validation weeks |
 | S-3 | Maximum number of redesign rounds (proposed: 2) | Lead, user |
-| S-4 | Start state of a weekly rollout; burn-in | Code (`simulate.py`) |
-| S-5 | Settings of the common-mode and topology-mismatch conditions | Lead |
-| S-6 | Second feeder inside or outside the lock | Lead, at the lock |
-| S-7 | Under-fitting criterion | Code (`train.py`) |
-| S-8 | Timeout grid of `hold_timeout` | Code (`policies.py`) |
+| S-6 | Second feeder: which one, or none | Lead, user |
 | S-9 | Oscillation detector and threshold for H5 | Lead; the Part 1 detector (`control/oscillation.py`) is a candidate |
 | S-10 | Voltage measurement noise in a sensitivity run, or "not run" | Lead |
 | S-11 | Disclosure entries for the headroom and development runs | Run logs |
-| S-12 | Lock script for the hashes of §13 item 5 | Code |
 | S-13 | Latest lock date | Lead, user |
-| S-14 | Certificate: size of the sampled sensitivity set, margin, and distance δ covered (DC §9) | `certificate.py` |
-| S-15 | Optimiser, steps and restarts, as fixed before the lock | `train.py` |
+
+Filled on 2026-12-31 (v0.2): S-4, S-5, S-7, S-8, S-12, S-14, S-15; the values stand in the text. Three decisions stand in
+`prereg/commloss_analysis.json`, which the analysis and the lock read: the rule proposed (`aware` or `aware_noage`), the
+tasks of the confirmatory run, and the smallest effects of S-1.
