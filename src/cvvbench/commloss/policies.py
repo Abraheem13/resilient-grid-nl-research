@@ -378,6 +378,9 @@ class Aware(Policy):
     no_drift    P = inf: w = exp(-age / T).
     no_command  w = 0: the rule alone, for every age (c1, k1, T, P do not exist).
     no_anchor   c1 = k1 = 0: anchor = q0.
+    sharp       w = exp(-(age / T)^n - |dp| / P) with one fitted exponent n_i per inverter (60 parameters; the survival
+                function of a Weibull law). n = 1 is the rule above; a large n is a switch at age T, so with P = inf the
+                rule contains ``switch_setpoint`` as a limit. Policy ``aware_sharp``, added 2027-01-01.
 
     Exact reductions: ``no_age + no_drift`` is ``setpoint_droop`` (12 parameters); ``no_age + no_drift + no_anchor``
     is ``hold`` (no parameters); ``no_command`` with d = 0 and vc = 1 is the rule of ``affine_local`` (which, unlike
@@ -390,8 +393,11 @@ class Aware(Policy):
     name = "aware"
 
     def __init__(self, S, slope_cap, no_age: bool = False, no_drift: bool = False, no_command: bool = False,
-                 no_anchor: bool = False, name: str | None = None):
+                 no_anchor: bool = False, sharp: bool = False, name: str | None = None):
         super().__init__(S, slope_cap)
+        if sharp and (no_age or no_command):
+            raise ValueError("sharp needs the age term")
+        self.sharp = bool(sharp)
         self.no_age, self.no_drift = bool(no_age), bool(no_drift)
         self.no_command, self.no_anchor = bool(no_command), bool(no_anchor)
         if name is not None:
@@ -409,6 +415,8 @@ class Aware(Policy):
             self.raw_vc, self.raw_d = self._new(n), self._new(n)
         if self.has_T:
             self.log_T = self._new(n)
+        if self.sharp:
+            self.log_n = self._new(n)
         if self.has_P:
             self.raw_P = self._new(n)
         self.reset()
@@ -416,6 +424,9 @@ class Aware(Policy):
     # physical parameters
     def trust_time(self) -> Tensor:
         return _time(self.log_T)
+
+    def sharpness(self) -> Tensor:
+        return torch.exp(torch.clamp(self.log_n, -2.0, 4.0))                      # 0.14 to 55
 
     def drift_scale(self) -> Tensor:
         return P_MIN + P_SCALE * F.softplus(self.raw_P)
@@ -427,7 +438,12 @@ class Aware(Policy):
         expo = torch.zeros_like(dp_pu)
         if self.has_T:
             finite = torch.isfinite(age)
-            expo = expo + torch.where(finite, age, torch.zeros_like(age)) / self.trust_time()
+            x = torch.where(finite, age, torch.zeros_like(age))
+            if self.sharp:                                                        # (age / T)^n through logarithms
+                y = self.sharpness() * (torch.log(torch.clamp(x, min=1e-6)) - torch.log(self.trust_time()))
+                expo = expo + torch.where(x > 0, torch.exp(torch.clamp(y, max=6.5)), torch.zeros_like(x))
+            else:
+                expo = expo + x / self.trust_time()
         if self.has_P:
             expo = expo + dp_pu.abs() / self.drift_scale()
         w = torch.exp(-expo)
@@ -474,6 +490,8 @@ class Aware(Policy):
         if self.has_T:
             T = np.full(n, 60.0) if gen is None else np.exp(gen.uniform(math.log(T_C), math.log(1440.0), size=n))
             self._set(self.log_T, [math.log(t / T_SCALE) for t in T])
+        if self.sharp:
+            self._set(self.log_n, 0.0 if gen is None else gen.uniform(0.0, math.log(8.0), size=n))
         if self.has_P:
             P = np.full(n, P_SCALE) if gen is None else np.exp(gen.uniform(math.log(0.05), math.log(1.0), size=n))
             self._set(self.raw_P, [_softplus_inv(x / P_SCALE) for x in P])
@@ -491,6 +509,8 @@ class Aware(Policy):
             out["dead_band"] = (D_SCALE * self.raw_d.abs()).detach().clone()
         if self.has_T:
             out["T_min"] = self.trust_time().detach().clone()
+        if self.sharp:
+            out["sharpness"] = self.sharpness().detach().clone()
         if self.has_P:
             out["P_pu"] = self.drift_scale().detach().clone()
         return out
@@ -618,11 +638,11 @@ class SwitchSetpoint(Policy):
 # ----------------------------------------------------------------------------------------------- registry
 ALL_BASELINES = ["unity", "hold", "hold_timeout", "default1547", "droop_shared", "droop_local", "affine_local",
                  "affdz_local", "switch_local", "switch_setpoint", "setpoint_droop"]
-PROPOSED = ["aware"]
+PROPOSED = ["aware", "aware_sharp"]          # candidates; prereg/commloss_analysis.json names the one that is proposed
 ABLATIONS = ["aware_noage", "aware_nodrift", "aware_nocommand", "aware_noanchor"]
 ALL_METHODS = ALL_BASELINES + PROPOSED + ABLATIONS
 
-_ABLATION_FLAGS = {"aware_noage": dict(no_age=True), "aware_nodrift": dict(no_drift=True),
+_ABLATION_FLAGS = {"aware_sharp": dict(sharp=True), "aware_noage": dict(no_age=True), "aware_nodrift": dict(no_drift=True),
                    "aware_nocommand": dict(no_command=True), "aware_noanchor": dict(no_anchor=True)}
 _CLASSES = {"unity": Unity, "hold": Hold, "hold_timeout": HoldTimeout, "default1547": Default1547,
             "droop_shared": DroopShared, "droop_local": DroopLocal, "affine_local": AffineLocal,

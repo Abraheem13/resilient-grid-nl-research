@@ -199,3 +199,9 @@
 - GPU against CPU on the quick check (topology-mismatch condition, one week, PV 1.5): `hold`, `switch_local` and `aware` agree to all printed digits.
 - `mvrural_x2` measured and dropped as second feeder (D-035). Literature: two close papers found and unread (I-105).
 - First full run on the PC showed `hold_timeout` above `hold`: linear time scale, now logarithmic, with a fitting check (D-036, I-107). `switch_local` was not affected (0.05752 MW before and after). The full run is now six parts side by side; the script measures whether the GPU or the processor trains faster.
+
+## 2027-01-01: full development run, tag `full` (code 5d6394a, user's PC)
+- Finished: 102 fits and 297 simulations in the log, no STOP, no UNDER-FITTED. Exploratory, 10 validation weeks, 144 cells, one seed.
+- `pcc0`: `aware` against `switch_setpoint` -0.52 kW (-1.7 %), tracking error -10.2 %, violation minutes -11.7 %; lower than all 11 baselines on every endpoint. The age term adds nothing significant there (-0.11 kW, interval includes zero).
+- `pccreq`: lower cost than 10 baselines; against `switch_setpoint` +0.36 kW (+0.8 %), tracking error +3.7 %, violation minutes -8.7 %. The drift term adds nothing significant there.
+- `loss`: report not seen yet. `aware_sharp` added and under test (D-037).

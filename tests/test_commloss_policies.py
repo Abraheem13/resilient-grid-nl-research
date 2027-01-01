@@ -15,7 +15,7 @@ CAP = torch.tensor([6.0, 5.0, 7.0, 6.0, 4.0, 6.5], dtype=F64)               # MV
 AGES = [0.0, 5.0, T_C - 1e-9, float(T_C), T_C + 1.0, 60.0, 1e3, 1e7, math.inf]
 EXPECTED_PARAMS = {"unity": 0, "hold": 0, "hold_timeout": 1, "default1547": 0, "droop_shared": 3, "droop_local": 18,
                    "affine_local": 18, "affdz_local": 30, "switch_local": 36, "switch_setpoint": 48,
-                   "setpoint_droop": 12, "aware": 54, "aware_noage": 48, "aware_nodrift": 48,
+                   "setpoint_droop": 12, "aware": 54, "aware_sharp": 60, "aware_noage": 48, "aware_nodrift": 48,
                    "aware_nocommand": 30, "aware_noanchor": 42}
 CAPPED = [n for n in P.ALL_METHODS if n != "default1547"]
 
@@ -63,7 +63,7 @@ def dtarget_dv(pol, args):
 def test_registry_lists():
     assert P.ALL_BASELINES == ["unity", "hold", "hold_timeout", "default1547", "droop_shared", "droop_local",
                                "affine_local", "affdz_local", "switch_local", "switch_setpoint", "setpoint_droop"]
-    assert P.PROPOSED == ["aware"]
+    assert P.PROPOSED == ["aware", "aware_sharp"]
     assert len(P.ABLATIONS) == 4 and all(n.startswith("aware_") for n in P.ABLATIONS)
     assert P.ALL_METHODS == P.ALL_BASELINES + P.PROPOSED + P.ABLATIONS
     assert set(EXPECTED_PARAMS) == set(P.ALL_METHODS)
@@ -429,3 +429,27 @@ def test_old_parameter_files_are_not_read_as_logarithms():
     old = {("raw_tau" if k == "log_tau" else k): v for k, v in pol.state_dict().items()}
     with pytest.raises(RuntimeError, match="log_tau"):
         pol.load_state_dict(old)
+
+
+def test_sharp_trust_contains_the_exponential_rule_and_the_switch():
+    sharp, aw, sw = (randomise(P.make(n, S_REF, CAP), 77).eval() for n in ("aware_sharp", "aware", "switch_setpoint"))
+    args = inputs(78, ages=[0.0, 5.0, 20.0, 80.0, 100.0, 600.0, 9000.0, math.inf])
+    with torch.no_grad():
+        for k, v in aw.state_dict().items():
+            sharp.state_dict()[k].copy_(v)
+        sharp.log_n.fill_(0.0)
+        assert torch.allclose(sharp.target(*args), aw.target(*args), rtol=1e-12, atol=1e-14)        # n = 1
+        for part in (sw.young, sw.old):
+            for k, v in part.state_dict().items():
+                sharp.state_dict()[k].copy_(v)
+        sharp.raw_P.fill_(1e15), sharp.log_n.fill_(4.0), sharp.log_T.fill_(np.log(90.0 / P.T_SCALE))
+        sw.log_tau.fill_(np.log(90.0 / P.T_SCALE))
+        d = (sharp.target(*args) - sw.target(*args)).abs()
+    assert d.max() < 0.01 * S_REF.max()                                                              # large n: a switch
+    assert d[(args[3] <= 20.0) | (args[3] >= 600.0)].max() < 1e-9
+
+
+def test_sharp_trust_has_finite_gradients_at_every_age():
+    pol = randomise(P.make("aware_sharp", S_REF, CAP), 79, scale=3.0).train()
+    pol.target(*inputs(80)).square().sum().backward()
+    assert all(torch.isfinite(p.grad).all() for p in pol.parameters())

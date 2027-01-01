@@ -269,7 +269,8 @@ def gap_closure(d: dict, proposed: str, baselines) -> dict:
 NESTED = [("hold", "hold_timeout"), ("unity", "hold_timeout"), ("hold", "setpoint_droop"), ("droop_shared", "droop_local"),
           ("affine_local", "affdz_local"), ("hold", "switch_local"), ("affdz_local", "switch_local"),
           ("switch_local", "switch_setpoint"), ("aware_noage", "aware"), ("aware_nodrift", "aware"),
-          ("aware_nocommand", "aware"), ("aware_noanchor", "aware")]
+          ("aware_nocommand", "aware"), ("aware_noanchor", "aware"),
+          ("aware", "aware_sharp"), ("switch_setpoint", "aware_sharp")]
 
 
 def fit_check(cost: dict, tol: float = 0.005) -> list:
