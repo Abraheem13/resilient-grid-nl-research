@@ -24,7 +24,8 @@ from . import GAMMA, T_C
 from . import plant as _plant
 
 DAY = 1440
-SUM_KEYS = ("loss_kw", "bus_viol", "any_viol", "viol_int", "j_eval", "q_use")
+SUM_KEYS = ("loss_kw", "bus_viol", "any_viol", "viol_int", "j_eval", "q_use", "osc")
+OSC_STEP, OSC_RUN = 0.01, 20                  # sustained oscillation: 20 steps in a row that change direction, each above 1 % of rating
 TRACK_KEYS = ("q_err2", "q_abs_err")          # only for tasks with a reactive-power request at the substation
 MAX_KEYS = ("worst",)
 AGE_BINS = (0.0, 15.0, 60.0, 240.0, 1440.0)   # left edges [min] of the command-age bins; the last bin also holds "never"
@@ -109,6 +110,7 @@ def rollout(policy, grid, table, stream, traj: Trajectories, device="cpu", progr
     edges = torch.tensor(AGE_BINS[1:], dtype=f64, device=dev)
     age_out = {k: torch.zeros(B, n_days, len(AGE_BINS), dtype=f64, device=dev) for k in AGE_KEYS}
     pb = None
+    step, run = torch.zeros_like(q), torch.zeros_like(q)
     for m in range(T):
         S_b, p_b, qmax_b = S_all[week, m], p_all[week, m], qmax_all[week, m]
         if m % T_C == 0:
@@ -138,6 +140,8 @@ def rollout(policy, grid, table, stream, traj: Trajectories, device="cpu", progr
         for key in SUM_KEYS:
             if key == "q_use":
                 out_sum[key][:, d] += (q.abs() / rating).mean(1)
+            elif key == "osc":                                     # share of inverters that oscillate in this minute
+                out_sum[key][:, d] += (run >= OSC_RUN).to(f64).mean(1)
             else:
                 out_sum[key][:, d] += mt[key]
         if track:
@@ -151,7 +155,10 @@ def rollout(policy, grid, table, stream, traj: Trajectories, device="cpu", progr
         never[:, d] += (~fin).to(f64).mean(1)
         tgt = policy.target(q0, v0, p0, age, pb.vm_der(vm), p_b, qmax_b, rating)
         tgt = torch.minimum(torch.maximum(tgt, -qmax_b), qmax_b)
-        q = q + GAMMA * (tgt - q)
+        new = GAMMA * (tgt - q)
+        alt = (new * step < 0) & (torch.minimum(new.abs(), step.abs()) > OSC_STEP * rating)
+        run, step = torch.where(alt, run + 1, torch.zeros_like(run)), new
+        q = q + new
         if progress is not None and m % DAY == 0:
             progress(m // DAY, n_days)
     res = {k: (v / DAY).cpu().numpy() for k, v in out_sum.items()}

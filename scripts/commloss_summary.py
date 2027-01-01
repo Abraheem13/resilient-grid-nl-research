@@ -1,7 +1,8 @@
 #!/usr/bin/env python
 """Short summary of the development results: both candidate rules against every baseline, all tasks, primary set.
 
-    python scripts/commloss_summary.py [tag]          validation weeks only; reads stored results, computes nothing new
+    python scripts/commloss_summary.py [tag] [split]  split: val (default) or test (exists only after the confirmatory run)
+Reads stored results, every stored seed; computes nothing new.
 Each entry: difference in percent (negative = the candidate is lower = better); * = both 95 % intervals exclude zero.
 """
 import pathlib
@@ -23,14 +24,16 @@ def load(f):
 
 def main() -> None:
     tag = sys.argv[1] if len(sys.argv) > 1 else "full"
+    split = sys.argv[2] if len(sys.argv) > 2 else "val"
     for task in ("loss", "pcc0", "pccreq"):
         base = ROOT / "results" / "commloss" / tag / ("" if task == "loss" else task)
-        runs = [(pv, 0, load(f)) for pv in (1.0, 1.5) if (f := base / f"pv{pv:g}" / "rollout_main_val.npz").exists()]
+        runs = [(pv, s, load(f)) for pv in (1.0, 1.5) for s in range(20)
+                if (f := base / f"pv{pv:g}" / f"rollout_main_{split}{f'_s{s}' if s else ''}.npz").exists()]
         if not runs:
             continue
         d = analysis.pool(runs)
         m = analysis.primary_mask(d)
-        print(f"\n### {task}: {int(len(np.unique(d['week'])))} weeks, PV scales {[r[0] for r in runs]}; mean cost in kW: " + ", ".join(
+        print(f"\n### {task}: {int(len(np.unique(d['week'])))} weeks ({split}), {int(len(np.unique(d['seed'])))} seed(s), PV scales {sorted({r[0] for r in runs})}; mean cost in kW: " + ", ".join(
             f"{n} {1e3 * d['j_eval'][d['names'].index(n)][m].mean():.3f}"
             for n in policies.PROPOSED + ["switch_setpoint"] if n in d["names"]))
         for prop in policies.PROPOSED:

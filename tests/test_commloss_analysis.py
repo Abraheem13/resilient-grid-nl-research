@@ -50,6 +50,7 @@ def test_known_difference_units_and_verdicts():
     assert big["verdict"] == "tie"                                          # significant but below the smallest effect
     up = A.primary(pooled(effect=0.001), "aware", ["best"], [], "loss", delta)
     assert up["comparisons"]["best/j_eval"]["verdict"] == "loss" and up["dominance"]["best"] == "is dominated"
+    assert j["not_worse"] and big["not_worse"] and not up["comparisons"]["best/j_eval"]["not_worse"]
     none = A.primary(d, "aware", ["best"], [], "loss", {})
     assert none["comparisons"]["best/j_eval"]["verdict"] == "not set" and none["dominance"]["best"] == "not set"
 

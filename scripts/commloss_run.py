@@ -148,7 +148,8 @@ def cmd_lock(args) -> None:
 
 
 def confirm_lock(args) -> dict | None:
-    return locking.check(ROOT, run_settings(args, [args.task]), args.task) if args.confirm else None
+    return locking.check(ROOT, run_settings(args, [args.task]), args.task,
+                         part=args.cmd in ("static", "rollout")) if args.confirm else None
 
 
 def step_name(args, pv: float, what: str) -> str:
@@ -399,6 +400,9 @@ def cmd_rollout(args) -> None:
                 f = rollout_file(args, pv, label, split, s)
                 part = f.with_name(f.stem + ".part.npz")
                 step = step_name(args, pv, f"{label}/s{s}")
+                if rec and locking.finished(ROOT, rec, step):
+                    log("confirmatory step", step, "already finished, not run again")
+                    continue
                 base = dict(week=weeks[traj.week], cfg_true=traj.cfg_true, cfg_cmd=traj.cfg_cmd, group=traj.group,
                             settings=np.array(settings, float))
                 src = part if part.exists() and (args.add or rec) else f if args.add and not rec else None
@@ -481,7 +485,7 @@ def _comparison_rows(r: dict, keys) -> list:
         nd = 4 if e == "q_abs_err" else 3
         rows.append([n, f"{analysis.TITLES[e]}, {analysis.UNIT_NAMES[e]}", f"{c['diff']:.{nd}f}", f"{c['percent']:.1f} %",
                      _ci(c["lo"], c["hi"], nd), _ci(c["t_lo"], c["t_hi"], nd), f"{c['weeks_better']}/{c['n_weeks']}",
-                     f"{c['p_holm']:.4f}", c["verdict"]])
+                     f"{c['p_holm']:.4f}", c["verdict"], {None: "not set", True: "yes", False: "no"}[c["not_worse"]]])
     return rows
 
 
@@ -491,7 +495,7 @@ def _study_section(lines, d: dict, proposed: str, args, delta: dict) -> dict:
     abl = [n for n in policies.PROPOSED + policies.ABLATIONS if n != proposed]
     r = analysis.primary(d, proposed, base, abl, args.task, delta)
     head = ["other method", "endpoint", "difference", "relative", "95 % bootstrap", "95 % t (weeks)", "weeks better",
-            "p (Holm)", "verdict"]
+            "p (Holm)", "verdict", "not worse"]
     lines += [f"## Primary comparison (`{proposed}` minus each other method)", "",
               f"Primary set of the plan: {r['n_cells']} cells (availability strictly between 0 and 1, all outage durations "
               f"and topologies, PV scale {' and '.join(f'{x:g}' for x in r['pv'])}), {r['n_weeks']} weeks, {r['n_seeds']} "
@@ -619,7 +623,10 @@ def cmd_report(args) -> None:
                                      for i, n in enumerate(names)])
             for key, unit, nd, title in (("j_eval", 1e3, 2, "J_eval (kW)"), ("loss_kw", 1.0, 2, "losses (kW)"),
                                          ("any_viol", 100.0, 3, "minutes with any bus outside limits (%)"),
-                                         ("worst", 1.0, 4, "largest voltage excess (p.u.), mean over trajectories")):
+                                         ("worst", 1.0, 4, "largest voltage excess (p.u.), mean over trajectories"),
+                                         ("osc", 100.0, 4, "inverter-minutes in sustained oscillation (%)")):
+                if key not in d:
+                    continue
                 lines += [f"{title}:", ""]
                 _table(lines, head, [[n] + [_fmt(d[key][i][d["group"] == g].mean(), unit, nd) for g in G]
                                      for i, n in enumerate(names)])

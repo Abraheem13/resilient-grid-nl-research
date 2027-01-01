@@ -201,6 +201,7 @@ def primary(d: dict, proposed: str, baselines, ablations, task: str, delta: dict
             r["p_holm"] = float(p)
         for (n, e), r in f.items():
             r["verdict"] = verdict(r, delta.get(e))
+            r["not_worse"] = None if delta.get(e) is None else bool(max(r["hi"], r["t_hi"]) <= delta[e])
     dom = {n: dominance({e: fam[n, e] for e in E}, delta) for n in base}
     pvs = sorted(set(d["pv"].tolist()))
     return dict(proposed=proposed, task=task, baselines=base, ablations=abl, endpoints=list(E), delta=delta,

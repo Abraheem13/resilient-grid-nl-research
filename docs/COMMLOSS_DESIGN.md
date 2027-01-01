@@ -125,21 +125,24 @@ cap), never by a penalty.
 | `switch_local` | hold until a tuned timeout per inverter, then the rule of `affdz_local` | baseline (added after the substation headroom run of 2026-12-30) |
 | `switch_setpoint` | the rule of `setpoint_droop` until a tuned timeout per inverter, then the rule of `affdz_local` | baseline (strongest switch rule; added 2026-12-31, before any result of it) |
 | `setpoint_droop` | `q0 + c_i (p_i - p0_i) - k_i (v_i - v0_i)` for any age, no age term | baseline and ablation |
-| `aware` (ours) | blend below | proposed |
+| `aware` (ours) | blend below with `n_i = 1` | ablation (proposed until 2027-01-01) |
+| `aware_sharp` (ours) | blend below with a fitted exponent `n_i` per inverter | proposed (D-037, D-039) |
 
 Proposed rule:
 
 ```
 anchor_i = q0_i + c1_i (p_i - p0_i) - k1_i (v_i - v0_i)        # local linearisation around the last command
 rule_i   = a_i + c2_i p_i - k2_i * dz(v_i - vc_i; d_i)          # absolute local rule, dead band d_i
-w_i      = exp(-age_i / T_i - |p_i - p0_i| / P_i)                # trust: decays with age and with local drift
+w_i      = exp(-(age_i / T_i)^n_i - |p_i - p0_i| / P_i)          # trust: decays with age and with local drift
 target_i = w_i * anchor_i + (1 - w_i) * rule_i
 ```
 
-Ablations of ours: no age term (`T_i = inf`), no drift term (`P_i = inf`), no command (`w = 0`), no anchor
+`n_i = 1` is a steady fade; a large `n_i` is a switch at the age `T_i`. So the rule contains `aware` and, as a limit, `switch_setpoint`.
+
+Ablations of ours: exponent fixed at 1 (`aware`), no age term (`T_i = inf`), no drift term (`P_i = inf`), no command (`w = 0`), no anchor
 correction (`c1 = k1 = 0`).
 
-Note on the slope bound of `aware`: `w` depends on `p` and age, not on `v`, so
+Note on the slope bound of `aware` and `aware_sharp`: `w` depends on `p` and age, not on `v`, so
 `|d target / d v| <= max(k1, k2)`.
 
 ## 8. Training (same for every method with parameters)

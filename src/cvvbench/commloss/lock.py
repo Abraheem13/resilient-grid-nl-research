@@ -184,8 +184,9 @@ def write(root, run: dict, amend: str | None = None) -> dict:
     return rec
 
 
-def check(root, run: dict | None = None, task: str | None = None) -> dict:
-    """The lock record; refuses without a lock, after any change, or with other settings than the locked ones."""
+def check(root, run: dict | None = None, task: str | None = None, part: bool = False) -> dict:
+    """The lock record; refuses without a lock, after any change, or with other settings than the locked ones.
+    part=True: the run may cover some of the locked PV scales (one process per scale); every step is still logged once."""
     root = pathlib.Path(root)
     f = root / LOCK_FILE
     if not f.exists():
@@ -199,12 +200,19 @@ def check(root, run: dict | None = None, task: str | None = None) -> dict:
         raise Refused("refused: changed after the lock: " + ", ".join(changed))
     if run is not None:
         diff = [k for k in RUN_KEYS if run.get(k) != rec["run"].get(k)]
+        if part and run.get("pv") and set(run["pv"]) <= set(rec["run"]["pv"]):
+            diff = [k for k in diff if k != "pv"]
         if diff:
             raise Refused("refused: settings differ from the locked run: " + ", ".join(
                 f"{k} = {run.get(k)!r} (locked: {rec['run'].get(k)!r})" for k in diff))
     if task is not None and task not in rec["run"]["tasks"]:
         raise Refused(f"refused: task {task} is not part of the locked run {rec['run']['tasks']}")
     return rec
+
+
+def finished(root, rec: dict, step: str) -> bool:
+    """True when the step has already finished under this lock (a restart after an interruption skips it)."""
+    return any(e["event"] == "finished" and e["lock"] == rec["total"] and e["step"] == step for e in read_log(root))
 
 
 def begin(root, rec: dict, step: str) -> int:

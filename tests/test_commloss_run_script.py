@@ -116,3 +116,28 @@ def test_age_bins_and_optimum_reference_on_a_short_run():
     k = table.k_of(torch.as_tensor(np.arange((day + 1) * 1440, (day + 2) * 1440, 15)))
     # J_eval of the optimum is its loss plus the small excess above the limits without margin
     assert ref[0] >= float(table.loss_mw[k, 0].mean()) - 1e-12 and ref[0] < r["j_eval"][0]
+
+
+class Flip(torch.nn.Module):
+    """An unstable rule: full output with the opposite sign every minute. `amp` scales it."""
+    def __init__(self, amp):
+        super().__init__()
+        self.amp, self.k = amp, 0
+
+    def target(self, q0, v0, p0, age, v, p, qmax, rating):
+        self.k += 1
+        return self.amp * rating * (-1) ** self.k
+
+
+@pytest.mark.parametrize("amp, want", [(0.3, 1.0), (0.001, 0.0)])
+def test_oscillation_metric_sees_a_rule_that_changes_direction_every_minute(amp, want):
+    from cvvbench.commloss import plant
+    grid = plant.Grid.build("case33bw", 1.0)
+    day = int(scenarios.days_of("val")[0])
+    table = scenarios.Table.build(grid, splits=("val",), days=[day, day + 1], cache=False)
+    flat = scenarios.stream(grid, days=[day, day + 1])
+    st = {k: flat[k][None] for k in ("S", "p", "qmax", "r")}
+    st["minute0"] = flat["minute0"]
+    traj = simulate.build_trajectories(1, [0], [np.ones((192, 1, 6), bool)])
+    pol = Flip(amp)
+    assert simulate.per_unit(simulate.rollout(pol, grid, table, st, traj))["osc"][0] == pytest.approx(want, abs=1e-9)

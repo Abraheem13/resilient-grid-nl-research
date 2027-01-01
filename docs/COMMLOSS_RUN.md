@@ -61,21 +61,20 @@ Only after the plan `prereg/commloss_plan.md` is final, its slots are filled and
 decision. `lock --check` lists what is still open and writes nothing:
 
 ```bash
-PYTHONPATH=src .venv/bin/python scripts/commloss_run.py lock --check --tag full
+CHECK=1 bash scripts/commloss_confirm.sh
 ```
+
+The next command locks the study, runs every step once on the test weeks (six parts side by side) and writes the reports:
 
 ```bash
-PYTHONPATH=src .venv/bin/python scripts/commloss_run.py lock --tag full   # hashes plan, code, tests, parameter files
-PYTHONPATH=src .venv/bin/python scripts/commloss_run.py static  --tag full --device cuda --confirm
-PYTHONPATH=src .venv/bin/python scripts/commloss_run.py rollout --tag full --device cuda --confirm
-PYTHONPATH=src .venv/bin/python scripts/commloss_run.py report  --tag full --confirm
+bash scripts/commloss_confirm.sh
 ```
 
-Give the same `--methods`, `--eval-seeds`, `--n-static` and seeds to `lock` and to the `--confirm` commands.
-`--confirm` refuses without a lock, after any change to a locked file or package version, with other settings, and for a
-step that has already finished. A step cut off by a crash may be started again; `prereg/commloss_confirm_log.jsonl` keeps
-every attempt. The policies evaluated are the ones trained in step 3: nothing is trained or selected on test weeks.
-Whatever `report_test.md` shows is the result that is reported.
+It prints `== LOCK <hash>` at the start; record this hash in DECISION_LOG.md. After a crash or a power cut start the same
+command again: finished steps are skipped, a step that was cut off is repeated with the same seeds, and
+`prereg/commloss_confirm_log.jsonl` keeps every attempt. It refuses after any change to a locked file or package version.
+The policies evaluated are the ones trained in step 3: nothing is trained or selected on test weeks. Whatever
+`report_test.md` shows is the result that is reported.
 
 ## 5. What each step does
 

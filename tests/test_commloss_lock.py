@@ -121,3 +121,25 @@ def test_a_second_lock_is_an_amendment_with_history(repo):
     assert b["after_results"] and b["changed"] == ["src/cvvbench/commloss/policies.py"]
     assert b["history"][0]["total"] == a["total"] != b["total"]
     assert json.loads((repo / L.LOCK_FILE).read_text())["amendment"] == "bug in x"
+
+
+def test_one_process_may_cover_one_of_the_locked_pv_scales_only_where_allowed(repo):
+    rec = L.write(repo, RUN)
+    one = {**RUN, "pv": [1.5]}
+    assert L.check(repo, one, "loss", part=True)["total"] == rec["total"]
+    with pytest.raises(L.Refused, match="pv"):
+        L.check(repo, one, "loss")                                         # the report needs both
+    with pytest.raises(L.Refused, match="pv"):
+        L.check(repo, {**RUN, "pv": [2.0]}, "loss", part=True)
+    with pytest.raises(L.Refused, match="eval_seeds"):
+        L.check(repo, {**one, "eval_seeds": 1}, "loss", part=True)
+
+
+def test_finished_is_known_per_step_and_per_lock(repo):
+    rec = L.write(repo, RUN)
+    L.begin(repo, rec, "s")
+    assert not L.finished(repo, rec, "s")
+    out = repo / "results/x.npz"
+    np.savez(out, week=np.array([4]))
+    L.finish(repo, rec, "s", out)
+    assert L.finished(repo, rec, "s") and not L.finished(repo, rec, "t") and not L.finished(repo, {"total": "other"}, "s")
