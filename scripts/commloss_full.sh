@@ -64,4 +64,5 @@ done
 for i in "${!pids[@]}"; do wait "${pids[$i]}" || { echo "STOP: part ${names[$i]} failed"; failed=1; }; done
 if [ "$failed" = 1 ]; then echo "== NOT COMPLETE: see the STOP lines above, then start this script again"; exit 1; fi
 for task in ${TASKS:-pccreq pcc0 loss}; do run report --tag "$TAG" --task "$task" --eval-seeds "$SEEDS"; done
+"$PY" scripts/commloss_summary.py "$TAG" | tee "results/commloss/$TAG/summary.txt"
 echo "== ALL DONE"

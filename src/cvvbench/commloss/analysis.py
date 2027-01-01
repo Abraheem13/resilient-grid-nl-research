@@ -270,7 +270,8 @@ NESTED = [("hold", "hold_timeout"), ("unity", "hold_timeout"), ("hold", "setpoin
           ("affine_local", "affdz_local"), ("hold", "switch_local"), ("affdz_local", "switch_local"),
           ("switch_local", "switch_setpoint"), ("aware_noage", "aware"), ("aware_nodrift", "aware"),
           ("aware_nocommand", "aware"), ("aware_noanchor", "aware"),
-          ("aware", "aware_sharp"), ("switch_setpoint", "aware_sharp")]
+          ("aware", "aware_sharp"), ("switch_setpoint", "aware_sharp"),
+          ("aware_sharp_nodrift", "aware_sharp"), ("aware_sharp_noanchor", "aware_sharp")]
 
 
 def fit_check(cost: dict, tol: float = 0.005) -> list:

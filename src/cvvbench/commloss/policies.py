@@ -639,10 +639,12 @@ class SwitchSetpoint(Policy):
 ALL_BASELINES = ["unity", "hold", "hold_timeout", "default1547", "droop_shared", "droop_local", "affine_local",
                  "affdz_local", "switch_local", "switch_setpoint", "setpoint_droop"]
 PROPOSED = ["aware", "aware_sharp"]          # candidates; prereg/commloss_analysis.json names the one that is proposed
-ABLATIONS = ["aware_noage", "aware_nodrift", "aware_nocommand", "aware_noanchor"]
+ABLATIONS = ["aware_noage", "aware_nodrift", "aware_nocommand", "aware_noanchor", "aware_sharp_nodrift", "aware_sharp_noanchor"]
 ALL_METHODS = ALL_BASELINES + PROPOSED + ABLATIONS
 
-_ABLATION_FLAGS = {"aware_sharp": dict(sharp=True), "aware_noage": dict(no_age=True), "aware_nodrift": dict(no_drift=True),
+_ABLATION_FLAGS = {"aware_sharp": dict(sharp=True), "aware_sharp_nodrift": dict(sharp=True, no_drift=True),
+                   "aware_sharp_noanchor": dict(sharp=True, no_anchor=True),
+                   "aware_noage": dict(no_age=True), "aware_nodrift": dict(no_drift=True),
                    "aware_nocommand": dict(no_command=True), "aware_noanchor": dict(no_anchor=True)}
 _CLASSES = {"unity": Unity, "hold": Hold, "hold_timeout": HoldTimeout, "default1547": Default1547,
             "droop_shared": DroopShared, "droop_local": DroopLocal, "affine_local": AffineLocal,
