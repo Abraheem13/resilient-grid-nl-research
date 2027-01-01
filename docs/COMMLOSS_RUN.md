@@ -85,3 +85,15 @@ The policies evaluated are the ones trained in step 3: nothing is trained or sel
 | `static` | validation weeks (test with `--confirm`) | `static_<split>.npz`: cost by command age, every method |
 | `rollout` | validation weeks (test with `--confirm`) | `rollout_main_<split>.npz`, `rollout_stress_<split>.npz` |
 | `report` | the `.npz` files | `report_<split>.md`, `report_<split>.json` |
+
+## After the confirmatory run: one file for the figures and tables
+
+Only after `== CONFIRMATORY RUN DONE`:
+
+```
+git pull origin commloss-fallback
+PYTHONPATH=src .venv/bin/python scripts/commloss_export.py full test
+```
+
+This writes `results/commloss/full/paper_test.json` (means, intervals, fitted parameters; about 0.3 MB). `scripts/commloss_figures.py`
+draws the figures and tables from it on any machine with matplotlib.

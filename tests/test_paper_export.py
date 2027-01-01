@@ -6,8 +6,6 @@ import numpy as np
 import pytest
 
 pytest.importorskip("torch")
-from cvvbench.commloss import analysis  # noqa: E402
-
 spec = importlib.util.spec_from_file_location("commloss_export", pathlib.Path(__file__).resolve().parents[1] / "scripts" / "commloss_export.py")
 X = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(X)
@@ -32,7 +30,10 @@ def test_export_repeats_the_analysis(tmp_path):
     assert r["primary_mean"]["aware_sharp"]["j_eval"] - r["primary_mean"]["switch_setpoint"]["j_eval"] == pytest.approx(-2.0)
     assert np.mean(r["week_means"]["hold"]["j_eval"]) == pytest.approx(r["primary_mean"]["hold"]["j_eval"])
     assert r["by_setting"][1]["hold"]["j_eval"] == pytest.approx(r["primary_mean"]["hold"]["j_eval"])    # only 0 < a < 1 is primary
-    assert analysis.UNITS["j_eval"] == 1e3
+    w = r["weight_sensitivity"]                                   # 90 % of the cost is losses, 10 % the voltage term
+    assert w["1"]["proposed_minus"]["switch_setpoint"]["diff"] == pytest.approx(-2.0)
+    assert w["10"]["proposed_minus"]["switch_setpoint"]["diff"] == pytest.approx(-2.0 * 1.9)
+    assert w["0.1"]["proposed_minus"]["switch_setpoint"]["diff"] == pytest.approx(-2.0 * 0.91)
 
 
 def test_incomplete_run_is_refused(tmp_path):

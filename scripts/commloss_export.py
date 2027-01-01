@@ -28,6 +28,20 @@ def means(d: dict, mask) -> dict:
     return {n: {k: float(d[k][i][mask].mean() * analysis.UNITS[k]) for k in METRICS if k in d} for i, n in enumerate(d["names"])}
 
 
+def weight_sensitivity(d: dict, mask, task: str, names, mu: float = 0.5) -> dict:
+    """Plan section 9: cost with the voltage penalty ten times smaller and larger. The voltage term is what the stored cost
+    holds beyond losses and the substation term; no new simulation and no new fit."""
+    volt = d["j_eval"] - d["loss_kw"] / 1e3 - (0.0 if task == "loss" else mu * d["q_err2"])
+    if volt.min() < -1e-9:
+        raise SystemExit(f"{task}: negative voltage term {volt.min():.2e}; the cost is not composed as assumed")
+    out = {}
+    for f in (0.1, 1.0, 10.0):
+        e = dict(d, j_eval=d["j_eval"] + (f - 1.0) * volt)
+        mean = {n: float(e["j_eval"][i][mask].mean() * 1e3) for i, n in enumerate(d["names"])}
+        out[f"{f:g}"] = {"mean_kw": mean, "proposed_minus": {n: analysis.compare(e, PROPOSED, n, "j_eval", mask) for n in names if n in d["names"]}}
+    return out
+
+
 def one_task(base: pathlib.Path, task: str, split: str, delta: dict) -> dict:
     out = {"methods": None, "delta": delta}
     for label in ("main", "stress", "common"):
@@ -53,6 +67,8 @@ def one_task(base: pathlib.Path, task: str, split: str, delta: dict) -> dict:
                 r["week_means"] = {n: {k: analysis.week_seed_matrix(d[k][i][m] * analysis.UNITS[k], d["week"][m], d["seed"][m],
                                                                     analysis.cells(d, m)[0]).mean(1).tolist()
                                        for k in METRICS if k in d} for i, n in enumerate(d["names"])}
+                if task == "loss" or "q_err2" in d:
+                    r["weight_sensitivity"] = weight_sensitivity(d, m, task, ("switch_setpoint", "hold"))
             ref = d.get("ref_j_eval")
             if ref is not None:
                 r["central_optimum_by_setting"] = [float(ref[0][d["group"] == g].mean() * 1e3) for g in range(len(d["settings"]))]
