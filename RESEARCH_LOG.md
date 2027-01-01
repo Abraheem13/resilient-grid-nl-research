@@ -204,4 +204,6 @@
 - Finished: 102 fits and 297 simulations in the log, no STOP, no UNDER-FITTED. Exploratory, 10 validation weeks, 144 cells, one seed.
 - `pcc0`: `aware` against `switch_setpoint` -0.52 kW (-1.7 %), tracking error -10.2 %, violation minutes -11.7 %; lower than all 11 baselines on every endpoint. The age term adds nothing significant there (-0.11 kW, interval includes zero).
 - `pccreq`: lower cost than 10 baselines; against `switch_setpoint` +0.36 kW (+0.8 %), tracking error +3.7 %, violation minutes -8.7 %. The drift term adds nothing significant there.
-- `loss`: report not seen yet. `aware_sharp` added and under test (D-037).
+- `loss`: `aware` has the lowest mean cost; against `switch_setpoint` -0.075 kW (-0.3 %), bootstrap interval below zero but t-interval [-0.168, 0.017], so not a win under plan §10. Against `hold` -31.7 % cost, losses equal (+0.2 %, not significant). The age term adds nothing (+0.01 kW).
+- Across the three tasks `aware` is within 2 % of `switch_setpoint` in cost, and has fewer violation minutes in all three (-33 %, -12 %, -9 %; both intervals below zero).
+- `aware_sharp` added and under test (D-037).
