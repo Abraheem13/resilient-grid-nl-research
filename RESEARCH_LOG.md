@@ -207,3 +207,6 @@
 - `loss`: `aware` has the lowest mean cost; against `switch_setpoint` -0.075 kW (-0.3 %), bootstrap interval below zero but t-interval [-0.168, 0.017], so not a win under plan §10. Against `hold` -31.7 % cost, losses equal (+0.2 %, not significant). The age term adds nothing (+0.01 kW).
 - Across the three tasks `aware` is within 2 % of `switch_setpoint` in cost, and has fewer violation minutes in all three (-33 %, -12 %, -9 %; both intervals below zero).
 - `aware_sharp` added and under test (D-037).
+- `aware_sharp`, test in the container (tag `dev2`, same settings, 10 validation weeks, 144 cells, one seed, exploratory; `pcc0` and `pccreq` only). Against `switch_setpoint`, * = both 95 % intervals exclude zero, unadjusted: `pcc0` cost -1.8 %*, losses -0.1 %*, violation minutes -10.2 %*, tracking -10.0 %*; `pccreq` cost -0.3 % (not significant), losses -0.3 %*, violation minutes -9.7 %*, tracking +0.4 % (not significant). `aware` had been worse in `pccreq` (+0.8 % cost, +3.7 % tracking).
+- Fitted exponents differ by inverter: in `pccreq` three of six per PV scale are between 4 and 13 (close to a switch near one hour), others near or below 1 (slow fade).
+- The means of `switch_setpoint` (30.19 and 43.69 kW) equal those of the run on the PC. Same rules, different machine and device.
