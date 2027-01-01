@@ -222,3 +222,5 @@
 - PV places and topologies follow a stated rule (prereg/commloss_case69_note.md). The note was written before any control rule was fitted on this feeder.
 - Each feeder has its own note, decisions, certificate, lock and log (`lock.use`); the files of the first study are not changed on `commloss-fallback`.
 - Literature: two papers use the age of information in grid control. Jiang et al. 2026 (10.1109/wses70604.2026.11683086, abstract read) lower the confidence of a coordinating controller as its measurements age. So "confidence that falls with age" must not be claimed as new; the claim is limited to the last command, at the inverter, fitted and compared with fitted time-outs.
+- Certificate on `case69`: one slope cap of 46.4 MVAr per p.u. for every rule (19.1 on `case33bw`). All 310 tests of the study pass.
+- Check of the whole chain in the container (`pccreq`, PV 1.5, three rules, 40 steps, one start, one validation week): every step finished. The numbers are far from converged and are not results: `hold` 180.3, `switch_setpoint` 66.9, `aware_sharp` 66.0 kW. Nothing was changed after seeing them.
