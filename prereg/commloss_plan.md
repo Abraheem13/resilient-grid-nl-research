@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | **DRAFT, not locked.** v0.3, 2027-01-01, proposed for the lock (v0.2, 2026-12-31; v0.1, 2026-12-30). Until the lock (§13) this text may change and every run is exploratory. |
+| Status | **LOCKED.** v1.0, 2027-01-01, text of v0.3 approved by the user (D-040) (v0.2, 2026-12-31; v0.1, 2026-12-30). The hashes are written by the lock step on the workstation (§13); every run before that step is exploratory. Changes from now on follow §14. |
 | Design contract | `docs/COMMLOSS_DESIGN.md` ("DC"). It is binding for every technical definition. This plan does not repeat its equations; it cites its sections as DC §n. If the two disagree, one of them is corrected before the lock and the correction is logged. |
 | Approval | Working direction adopted by the lead on the user's instruction of 2026-12-30 (D-031). Approved by the supervising professor as reported by the user on 2027-01-01 (D-038); no written approval was seen. |
 | Relation to Part 1 | Part 1 is the gated benchmark of adaptive sensitivity estimation (`prereg/preregistration.md`, draft v2.17, not frozen, not run). This study is separate: own code (`src/cvvbench/commloss/`), own seed tree (DC §2), own split (DC §3), own lock. It uses no Part 1 learner, tuning draw or evaluation draw. |
