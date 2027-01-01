@@ -46,7 +46,7 @@ COMMON = ((0.9, 240.0), (0.7, 240.0), (0.5, 240.0), (0.2, 240.0), (0.2, 1440.0))
 CONDITIONS = ("main", "stress", "common")
 CHECK_METHOD = "hold"                                     # recomputed when methods are added to a stored file
 REFERENCES = ("central_now",)                             # static only: the central optimum for the present state
-CERT_PATH = ROOT / "results" / "commloss_certificate.json"
+CERT_PATH = ROOT / "results" / "commloss_certificate.json"           # main() sets the file of the chosen feeder
 
 
 def comm_grid() -> list:
@@ -162,13 +162,8 @@ def cmd_certificate(args) -> None:
     if CERT_PATH.exists() and not args.force:
         log("certificate file exists:", CERT_PATH)
     else:
-        certificate.main([]) if _takes_argv(certificate.main) else certificate.main()
+        certificate.main(["--feeder", args.feeder])
     log("uniform slope cap used by every method [MVAr per p.u.]:", slope_cap(args))
-
-
-def _takes_argv(fn) -> bool:
-    import inspect
-    return len(inspect.signature(fn).parameters) > 0
 
 
 def slope_cap(args) -> float:
@@ -651,6 +646,13 @@ def cmd_report(args) -> None:
 
 
 # ------------------------------------------------------------------------------------------------------------ main
+def use_feeder(feeder: str) -> None:
+    global CERT_PATH
+    locking.use(feeder)
+    CERT_PATH = ROOT / locking.CERT_FILE
+    analysis.SETTINGS_FILE = locking.SETTINGS
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("cmd", choices=("certificate", "train", "static", "rollout", "report", "all", "lock"))
@@ -685,6 +687,7 @@ def main() -> None:
     ap.add_argument("--amend", default=None, metavar="REASON", help="lock: replace an existing lock (plan section 14)")
     ap.add_argument("--confirm", action="store_true", help="read TEST weeks, once; needs a valid lock")
     args = ap.parse_args()
+    use_feeder(args.feeder)
     torch.set_default_dtype(torch.float64)
     if args.cmd == "all":
         if args.confirm:

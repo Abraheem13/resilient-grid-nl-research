@@ -28,12 +28,27 @@ LOG_FILE = "prereg/commloss_confirm_log.jsonl"
 CERT_FILE = "results/commloss_certificate.json"
 PLAN = "prereg/commloss_plan.md"
 SETTINGS = "prereg/commloss_analysis.json"
-FILES = (PLAN, SETTINGS, "docs/COMMLOSS_DESIGN.md", "docs/COMMLOSS_STABILITY.md", "scripts/commloss_run.py",
-         "pyproject.toml", "uv.lock", "src/cvvbench/__init__.py")
+FILES_COMMON = ("docs/COMMLOSS_DESIGN.md", "docs/COMMLOSS_STABILITY.md", "scripts/commloss_run.py",
+                "pyproject.toml", "uv.lock", "src/cvvbench/__init__.py")
+FILES = (PLAN, SETTINGS, *FILES_COMMON)
 GLOBS = ("src/cvvbench/commloss/*.py", "src/cvvbench/grid/*.py", "src/cvvbench/plants/*.py", "src/cvvbench/data/*.py",
          "tests/test_commloss_*.py", "configs/feeders/*")
 PACKAGES = ("torch", "numpy", "scipy", "pandapower", "simbench")
 RUN_KEYS = ("tag", "feeder", "pv", "methods", "seed", "noise_seed", "eval_seeds", "n_static", "cap", "weeks", "no_stress")
+
+
+def use(feeder: str) -> None:
+    """Point the module to the plan, the decisions, the certificate, the lock and the log of one feeder. The second feeder
+    is an extension with its own note and its own lock; the files of the first study stay as they are."""
+    global LOCK_FILE, LOG_FILE, CERT_FILE, PLAN, SETTINGS, FILES
+    if feeder == "case33bw":
+        stem, LOCK_FILE, LOG_FILE = "", "prereg/commloss_lock.json", "prereg/commloss_confirm_log.jsonl"
+        PLAN, SETTINGS, CERT_FILE = "prereg/commloss_plan.md", "prereg/commloss_analysis.json", "results/commloss_certificate.json"
+    else:
+        stem = f"prereg/commloss_{feeder}"
+        LOCK_FILE, LOG_FILE, PLAN = f"{stem}_lock.json", f"{stem}_confirm_log.jsonl", f"{stem}_note.md"
+        SETTINGS, CERT_FILE = f"{stem}_analysis.json", f"results/commloss_certificate_{feeder}.json"
+    FILES = (PLAN, SETTINGS, *(("prereg/commloss_plan.md",) if stem else ()), *FILES_COMMON)
 
 
 class Refused(SystemExit):

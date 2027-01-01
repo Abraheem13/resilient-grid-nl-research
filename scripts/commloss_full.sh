@@ -2,22 +2,24 @@
 # Development run of the intermittent-communication study: three tasks times two PV scales = six parts. Reads training
 # and validation weeks only. Start it again after an interruption: what is finished is kept (--add).
 #   bash scripts/commloss_full.sh [tag] [evaluation seeds]      default: full 1
-# Settings (environment): DEVICE (cuda), TASKS, JOBS (parts at a time), TRAIN_DEVICE (measured), OMP_NUM_THREADS.
+# Settings (environment): FEEDER (case33bw), DEVICE (cuda), TASKS, JOBS (parts at a time), TRAIN_DEVICE (measured), OMP_NUM_THREADS.
 cd "$(dirname "$0")/.." || exit 1
 TAG=${1:-full}; SEEDS=${2:-1}; DEV=${DEVICE:-cuda}
+FEEDER=${FEEDER:-case33bw}
 export PYTHONPATH=src PYTHONUNBUFFERED=1 OMP_NUM_THREADS=${OMP_NUM_THREADS:-2}
 set -o pipefail
 PY=""
-for p in .venv/bin/python ../.venv/bin/python; do
+for p in .venv/bin/python ../.venv/bin/python ../*/.venv/bin/python; do
   if [ -x "$p" ] && "$p" -c "import sys, torch; sys.exit('$DEV' == 'cuda' and not torch.cuda.is_available())" 2>/dev/null; then PY=$p; break; fi
 done
 [ -n "$PY" ] || { echo "STOP: no Python with PyTorch found for device $DEV"; exit 1; }
-run() { echo "== $(date '+%d %b %H:%M') $*"; "$PY" scripts/commloss_run.py "$@" || { echo "STOP: failed at: $*"; exit 1; }; }
-[ -s results/commloss_certificate.json ] || run certificate
+run() { echo "== $(date '+%d %b %H:%M') $*"; "$PY" scripts/commloss_run.py "$@" --feeder "$FEEDER" || { echo "STOP: failed at: $*"; exit 1; }; }
+CERT=results/commloss_certificate.json; [ "$FEEDER" = case33bw ] || CERT=results/commloss_certificate_$FEEDER.json
+[ -s "$CERT" ] || run certificate
 
 # Quick check of every step, once per code version, so that an error shows in minutes and not after hours. It also times
 # the training on both devices: the matrices are small, and one or two processor cores can be as fast as a GPU.
-CHK=chk_$(cat src/cvvbench/commloss/*.py scripts/commloss_run.py | sha256sum | cut -c1-8)
+CHK=chk_${FEEDER}_$(cat src/cvvbench/commloss/*.py scripts/commloss_run.py | sha256sum | cut -c1-8)
 C=results/commloss/$CHK
 if [ ! -s "$C/pccreq/report_val.md" ]; then
   Q=(--task pccreq --pv 1.5 --methods hold switch_setpoint aware)

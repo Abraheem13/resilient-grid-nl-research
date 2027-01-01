@@ -36,6 +36,7 @@ try:
     from . import COMMLOSS_ROOT
 except ImportError:
     COMMLOSS_ROOT = 20261230
+from . import FEEDERS
 
 __all__ = ["GAMMA", "patterns", "rate", "weighted_rate", "search_weight", "matrix_weight", "max_uniform_scale", "cap",
            "sample_sensitivities", "covering_margin", "rate_with_margin", "slope_1547", "classical", "necessary_scale",
@@ -418,8 +419,8 @@ def sample_sensitivities(feeder: str = "case33bw", pv_scale: float = 1.0, n_stat
     q_box="dynamic": qbar = qmax_i of the sampled state.
     Random numbers: SeedSequence(COMMLOSS_ROOT, spawn_key=(9, 1, 1000 pv_scale, seed, holdout, configuration)).
     return_states=True also returns the states (config index, load multipliers, PV MW, q MVAr) for independent checks."""
-    if feeder != "case33bw":
-        raise NotImplementedError("only case33bw is wired (aggregate shapes); mvrural_x2 comes later (design §2)")
+    if feeder not in FEEDERS:
+        raise NotImplementedError(f"only {FEEDERS} are wired (aggregate shapes)")
     if q_mode not in ("corners", "interior") or q_box not in ("static", "dynamic"):
         raise ValueError("q_mode in {'corners','interior'}, q_box in {'static','dynamic'}")
     F, fam = _plants(feeder)
@@ -678,6 +679,10 @@ def format_table(rep: dict) -> str:
     return "\n".join(lines)
 
 
+def certificate_name(feeder: str) -> str:
+    return "commloss_certificate.json" if feeder == "case33bw" else f"commloss_certificate_{feeder}.json"
+
+
 def main(argv=None) -> dict:
     import argparse
     ap = argparse.ArgumentParser(description="Contraction certificate of the local Volt/VAR loop (design section 9)")
@@ -688,12 +693,13 @@ def main(argv=None) -> dict:
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--pv", type=float, nargs="+", default=[1.0, 1.5])
     ap.add_argument("--norms", nargs="+", default=["euclid", "diag"], choices=["euclid", "diag", "matrix"])
-    ap.add_argument("--out", default="results/commloss_certificate.json")
+    ap.add_argument("--feeder", default="case33bw", choices=FEEDERS)
+    ap.add_argument("--out", default=None)
     a = ap.parse_args(argv)
-    rep = report(tuple(a.pv), n_states=a.n_states, n_holdout_states=a.n_holdout_states, gamma=a.gamma,
+    rep = report(tuple(a.pv), feeder=a.feeder, n_states=a.n_states, n_holdout_states=a.n_holdout_states, gamma=a.gamma,
                  target_rate=a.target, seed=a.seed, norms=tuple(a.norms))
     print(format_table(rep))
-    out = pathlib.Path(a.out)
+    out = pathlib.Path(a.out or "results/" + certificate_name(a.feeder))
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(_jsonable(rep), indent=1))
     print(f"\nwritten: {out}")

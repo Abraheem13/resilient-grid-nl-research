@@ -63,12 +63,29 @@ class Feeder:
         return net
 
 
+def _net_from_table(file: str):
+    """pandapower net from a table of loads, lines and normally open ties (configs/feeders/case69_net.yaml)."""
+    import pandapower as pp
+    t = yaml.safe_load((CONFIG_DIR / file).read_text())
+    n = 1 + len(t["lines_ohm"])
+    net = pp.create_empty_network()
+    for b in range(n):
+        pp.create_bus(net, vn_kv=t["base_kv"], name=str(b + 1))
+    pp.create_ext_grid(net, 0, vm_pu=1.0)
+    for b, p, q in t["loads_kw_kvar"]:
+        pp.create_load(net, int(b) - 1, p_mw=p / 1e3, q_mvar=q / 1e3)
+    for k, (a, b, r, x) in enumerate(t["lines_ohm"] + t["ties_ohm"]):
+        pp.create_line_from_parameters(net, int(a) - 1, int(b) - 1, length_km=1.0, r_ohm_per_km=r, x_ohm_per_km=x,
+                                       c_nf_per_km=0.0, max_i_ka=99999.0, in_service=k < n - 1)
+    return net
+
+
 def build(name: str) -> Feeder:
     d = load_decl(name)
-    if name == "case33bw":
+    if name in ("case33bw", "case69"):
         import pandapower as pp
         import pandapower.networks as pn
-        net = pn.case33bw()
+        net = pn.case33bw() if name == "case33bw" else _net_from_table(d["net"])
         pv = d["pv"]
         for b in pv["buses"]:
             pp.create_sgen(net, b, p_mw=pv["p_mw"], q_mvar=0.0, sn_mva=pv["s_over_p"] * pv["p_mw"], type="PV")

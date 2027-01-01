@@ -85,3 +85,16 @@ The policies evaluated are the ones trained in step 3: nothing is trained or sel
 | `static` | validation weeks (test with `--confirm`) | `static_<split>.npz`: cost by command age, every method |
 | `rollout` | validation weeks (test with `--confirm`) | `rollout_main_<split>.npz`, `rollout_stress_<split>.npz` |
 | `report` | the `.npz` files | `report_<split>.md`, `report_<split>.json` |
+
+## Second feeder (extension, branch `commloss-grid2`)
+
+Only after the confirmatory run on the first feeder has printed `== CONFIRMATORY RUN DONE`. It runs in its own folder next to the first
+one, so that the locked folder is not touched; the scripts find the Python environment of the first folder.
+
+```
+git clone -q -b commloss-grid2 https://github.com/Abraheem13/resilient-grid-nl-research.git /root/resilient-grid-nl-research/grid2
+cd /root/resilient-grid-nl-research/grid2
+tmux new -s grid2 "FEEDER=case69 bash scripts/commloss_full.sh g2 2>&1 | tee -a ~/commloss_grid2.log; bash"
+```
+
+This reads training and validation weeks only. The lock and the run on the test weeks follow `prereg/commloss_case69_note.md`.

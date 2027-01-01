@@ -41,7 +41,7 @@ import numpy as np
 import torch
 from scipy.signal import lfilter
 
-from . import COMMLOSS_ROOT, LAM, MARGIN, T_C, VHI, VLO
+from . import COMMLOSS_ROOT, FEEDERS, LAM, MARGIN, T_C, VHI, VLO
 from . import central as _central
 from . import plant as _plant
 from .plant import CDTYPE, RDTYPE, Grid
@@ -208,8 +208,8 @@ _PROFILES: "OrderedDict[tuple, Profiles]" = OrderedDict()
 
 def profiles(grid: Grid, seed: int = 0) -> Profiles:
     """Process-wide cache (the four most recent seeds)."""
-    if grid.feeder != "case33bw":
-        raise NotImplementedError("scenarios are wired for case33bw (aggregate SimBench shapes) only")
+    if grid.feeder not in FEEDERS:
+        raise NotImplementedError(f"scenarios are wired for {FEEDERS} (aggregate SimBench shapes) only")
     key = (int(seed), grid.n_load, grid.n_der, grid.pv_cap)
     if key in _PROFILES:
         _PROFILES.move_to_end(key)

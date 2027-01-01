@@ -4,6 +4,7 @@ Constants only. This module must not import torch or any sub-module: `certificat
 code never imports this package.
 """
 COMMLOSS_ROOT = 20261230   # entropy of this sub-package's own SeedSequence tree (never cvvbench.data.seeds.root())
+FEEDERS = ("case33bw", "case69")   # feeders with one PV unit per inverter and the aggregate SimBench shapes
 T_C = 15                   # central command period, minutes (tick = 1 min)
 GAMMA = 0.35               # local relaxation per minute
 LAM = 1000.0               # voltage penalty weight, MW per p.u.^2

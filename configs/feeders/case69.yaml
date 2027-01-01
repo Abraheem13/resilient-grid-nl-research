@@ -1,0 +1,16 @@
+# Second feeder of Part 2 (extension, prereg/commloss_grid2.md). Units: MW, MVAr, p.u.
+name: case69
+source: configs/feeders/case69_net.yaml
+net: case69_net.yaml
+pv:                       # author-added synthetic PV, same size and number as on case33bw
+  buses: [10, 17, 26, 48, 60, 64]     # published numbers 11, 18, 27, 49, 61, 65: main feeder, its end, and the two loaded laterals
+  p_mw: 0.65
+  s_over_p: 1.1
+  shape: simbench_mv_rural_aggregate_pv
+load_shape: simbench_mv_rural_aggregate_load
+q_limit: {k_s: 0.44, rule: min_kS_or_headroom}
+v_ref: 1.0
+controller: {rho_bar: 0.25, alpha_bar: 0.15}    # Part 1 only; not used in Part 2
+ties: [[line, 68], [line, 69], [line, 70], [line, 71], [line, 72]]
+configs: case69_configs.yaml
+events_exclude: []

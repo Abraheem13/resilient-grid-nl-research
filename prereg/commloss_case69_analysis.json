@@ -1,0 +1,30 @@
+{
+ "_note": "Decisions for the second feeder (prereg/commloss_case69_note.md). j_eval and loss_kw are set after its validation run by the 1 % rule; the lock refuses while an entry is null.",
+ "proposed": "aware_sharp",
+ "primary_tasks": [
+  "loss",
+  "pcc0",
+  "pccreq"
+ ],
+ "eval_seeds": 3,
+ "smallest_effect": {
+  "loss": {
+   "j_eval": null,
+   "loss_kw": null,
+   "any_viol": 0.05
+  },
+  "pcc0": {
+   "j_eval": null,
+   "loss_kw": null,
+   "any_viol": 0.05,
+   "q_abs_err": 0.005
+  },
+  "pccreq": {
+   "j_eval": null,
+   "loss_kw": null,
+   "any_viol": 0.05,
+   "q_abs_err": 0.005
+  }
+ },
+ "professor_approval": "D-038, 2027-01-01: approval of the new topic by the supervising professor as reported by the user; no written approval seen"
+}

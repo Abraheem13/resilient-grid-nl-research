@@ -59,3 +59,10 @@ Vosughi, Mustafa, Warner, Srivastava, IEEE Access 11 (2023) 64397-64429 (10.1109
 - Contradiction between sources: Liu et al. 2022 (107569) state that IEEE 1547-2018 requires a generator that loses communication to
   stop operating at once; Tadese et al. state a return to a default control after a time-out. The standard must be checked before
   either statement is repeated.
+- Age of information in grid control (OpenAlex, abstracts read): Jiang, Li, Guo, Yu, Luo, "Freshness-Aware Game-Theoretic DER Coordination for Voltage
+  Regulation under Communication-Delayed Measurements", WSES 2026, 127-132, 10.1109/wses70604.2026.11683086: each agent adjusts its
+  coordination confidence to the age of the measurements, with a fallback beyond a threshold. Close in idea; it concerns measurements at the
+  coordinating side, not the last command at an inverter. Full text to be read. Fisser, Timm-Giel, SmartGridComm 2021,
+  10.1109/smartgridcomm51999.2021.9632290: a communication protocol for low age of information in low-voltage grids; no control rule.
+- Yang et al. (arXiv 2612.10661), introduction read: fallback modes of resources after a loss of communication are full output, holding the last
+  command, or a default limit, with CSIP 2.1 among the sources.
