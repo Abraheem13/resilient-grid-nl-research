@@ -92,7 +92,8 @@ Only after `== CONFIRMATORY RUN DONE`:
 
 ```
 git pull origin commloss-fallback
-PYTHONPATH=src .venv/bin/python scripts/commloss_export.py full test
+for p in .venv/bin/python ../.venv/bin/python ../*/.venv/bin/python; do $p -c "import torch" 2>/dev/null && PY=$p && break; done; echo "using: $PY"
+PYTHONPATH=src $PY scripts/commloss_export.py full test
 ```
 
 This writes `results/commloss/full/paper_test.json` (means, intervals, fitted parameters; about 0.3 MB). `scripts/commloss_figures.py`
