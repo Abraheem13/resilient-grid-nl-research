@@ -98,3 +98,16 @@ PYTHONPATH=src $PY scripts/commloss_export.py full test
 
 This writes `results/commloss/full/paper_test.json` (means, intervals, fitted parameters; about 0.3 MB). `scripts/commloss_figures.py`
 draws the figures and tables from it on any machine with matplotlib.
+
+## Extra checks (validation weeks only, after the confirmatory run)
+
+They change nothing in the confirmatory result and are reported as exploratory or, where plan section 9 lists them, as its
+descriptive sensitivity runs. On the workstation, with the trained rules of tag `full` in place:
+
+```
+bash scripts/commloss_extra.sh            # wrong voltage readings, late commands, 12 restarts, no slope limit
+bash scripts/commloss_extra_publish.sh    # after == EXTRA CHECKS DONE: sends the summaries to branch extra-results
+```
+
+An interrupted run is continued by the same command. `scripts/commloss_extra.py` first repeats one stored validation run and stops
+if it is not reproduced.
