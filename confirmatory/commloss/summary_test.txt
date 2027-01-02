@@ -1,0 +1,114 @@
+
+### loss: 10 weeks (test), 3 seed(s), PV scales [1.0, 1.5]; mean cost in kW: aware 30.368, aware_sharp 30.379, switch_setpoint 30.846
+aware        vs unity                 cost   -55.7*  losses   -11.4*  violations   -86.2*
+aware        vs hold                  cost   -45.9   losses    +0.9   violations   -81.0*
+aware        vs hold_timeout          cost   -42.5*  losses    -1.6   violations   -80.8*
+aware        vs default1547           cost   -15.6*  losses    -9.8*  violations   -65.1*
+aware        vs droop_shared          cost    -7.9*  losses    -5.6*  violations   -37.2*
+aware        vs droop_local           cost    -5.3*  losses    -2.0*  violations   -39.9*
+aware        vs affine_local          cost    -6.4*  losses    -2.6*  violations   -39.6*
+aware        vs affdz_local           cost    -4.2   losses    -0.6*  violations   -40.7*
+aware        vs switch_local          cost    -2.4*  losses    -1.5*  violations    +0.3 
+aware        vs switch_setpoint       cost    -1.5   losses    +0.1   violations   -23.4*
+aware        vs setpoint_droop        cost    -6.5   losses    -2.1*  violations   -50.9*
+aware        vs aware_sharp           cost    -0.0*  losses    -0.0*  violations    +3.3*
+aware        vs aware_noage           cost    -0.0   losses    -0.1   violations    +3.1 
+aware        vs aware_nodrift         cost    -0.5*  losses    -0.3*  violations    +4.7*
+aware        vs aware_nocommand       cost    -3.0*  losses    -2.2*  violations    +8.4 
+aware        vs aware_noanchor        cost    -1.1*  losses    -0.8*  violations    +9.9*
+aware        vs aware_sharp_nodrift   cost    -0.6*  losses    -0.3*  violations    +1.4 
+aware        vs aware_sharp_noanchor  cost    -1.2*  losses    -0.8*  violations   +11.1*
+aware_sharp  vs unity                 cost   -55.6*  losses   -11.3*  violations   -86.7*
+aware_sharp  vs hold                  cost   -45.9   losses    +1.0   violations   -81.6*
+aware_sharp  vs hold_timeout          cost   -42.4*  losses    -1.6   violations   -81.4*
+aware_sharp  vs default1547           cost   -15.6*  losses    -9.7*  violations   -66.2*
+aware_sharp  vs droop_shared          cost    -7.9*  losses    -5.6*  violations   -39.2*
+aware_sharp  vs droop_local           cost    -5.3*  losses    -2.0*  violations   -41.8*
+aware_sharp  vs affine_local          cost    -6.3*  losses    -2.6*  violations   -41.5*
+aware_sharp  vs affdz_local           cost    -4.1   losses    -0.5*  violations   -42.7*
+aware_sharp  vs switch_local          cost    -2.3*  losses    -1.4*  violations    -2.9*
+aware_sharp  vs switch_setpoint       cost    -1.5   losses    +0.2   violations   -25.9*
+aware_sharp  vs setpoint_droop        cost    -6.5   losses    -2.1*  violations   -52.5*
+aware_sharp  vs aware                 cost    +0.0*  losses    +0.0*  violations    -3.2*
+aware_sharp  vs aware_noage           cost    -0.0   losses    -0.0   violations    -0.2 
+aware_sharp  vs aware_nodrift         cost    -0.5*  losses    -0.2*  violations    +1.4 
+aware_sharp  vs aware_nocommand       cost    -2.9*  losses    -2.1*  violations    +4.9 
+aware_sharp  vs aware_noanchor        cost    -1.1*  losses    -0.8*  violations    +6.3*
+aware_sharp  vs aware_sharp_nodrift   cost    -0.5*  losses    -0.2*  violations    -1.9 
+aware_sharp  vs aware_sharp_noanchor  cost    -1.2*  losses    -0.8*  violations    +7.5*
+
+### pcc0: 10 weeks (test), 3 seed(s), PV scales [1.0, 1.5]; mean cost in kW: aware 52.651, aware_sharp 52.696, switch_setpoint 53.744
+aware        vs unity                 cost   -81.9*  losses   -10.7*  violations   -58.7*  tracking   -85.8*
+aware        vs hold                  cost   -45.9*  losses    -1.4*  violations   -50.3*  tracking   -52.5*
+aware        vs hold_timeout          cost   -46.0*  losses    -1.4*  violations   -50.3*  tracking   -52.6*
+aware        vs default1547           cost   -77.6*  losses    -9.3*  violations    -9.2   tracking   -85.0*
+aware        vs droop_shared          cost   -48.0*  losses    -5.7*  violations   -34.0*  tracking   -66.9*
+aware        vs droop_local           cost   -30.9*  losses    -1.8*  violations   -16.2*  tracking   -59.1*
+aware        vs affine_local          cost   -13.3*  losses    -1.2*  violations   -20.3*  tracking   -33.1*
+aware        vs affdz_local           cost    -8.0*  losses    -0.3*  violations   -17.0*  tracking   -27.0*
+aware        vs switch_local          cost    -6.8*  losses    -0.3*  violations   -12.2*  tracking   -25.3*
+aware        vs switch_setpoint       cost    -2.0*  losses    -0.1*  violations    -8.5*  tracking    -7.8*
+aware        vs setpoint_droop        cost   -10.3*  losses    -1.1*  violations   -25.3*  tracking   -18.1*
+aware        vs aware_sharp           cost    -0.1   losses    +0.0   violations    -1.0*  tracking    -0.3*
+aware        vs aware_noage           cost    +0.0   losses    -0.0   violations    +2.6   tracking    -1.5*
+aware        vs aware_nodrift         cost    -0.7*  losses    -0.1   violations    -1.8*  tracking    -5.5*
+aware        vs aware_nocommand       cost   -16.5*  losses    -2.8*  violations    -2.3   tracking   -37.4*
+aware        vs aware_noanchor        cost    -4.4*  losses    -0.1   violations    +1.4   tracking   -22.1*
+aware        vs aware_sharp_nodrift   cost    -1.1*  losses    -0.1*  violations    -0.5   tracking    -5.0*
+aware        vs aware_sharp_noanchor  cost    -5.2*  losses    -0.1   violations    +1.4   tracking   -22.0*
+aware_sharp  vs unity                 cost   -81.9*  losses   -10.7*  violations   -58.3*  tracking   -85.8*
+aware_sharp  vs hold                  cost   -45.9*  losses    -1.4*  violations   -49.8*  tracking   -52.4*
+aware_sharp  vs hold_timeout          cost   -45.9*  losses    -1.4*  violations   -49.8*  tracking   -52.4*
+aware_sharp  vs default1547           cost   -77.5*  losses    -9.3*  violations    -8.3   tracking   -84.9*
+aware_sharp  vs droop_shared          cost   -48.0*  losses    -5.7*  violations   -33.4*  tracking   -66.8*
+aware_sharp  vs droop_local           cost   -30.8*  losses    -1.8*  violations   -15.4*  tracking   -59.0*
+aware_sharp  vs affine_local          cost   -13.3*  losses    -1.2*  violations   -19.5*  tracking   -32.9*
+aware_sharp  vs affdz_local           cost    -8.0*  losses    -0.3*  violations   -16.2*  tracking   -26.8*
+aware_sharp  vs switch_local          cost    -6.7*  losses    -0.3*  violations   -11.3*  tracking   -25.1*
+aware_sharp  vs switch_setpoint       cost    -2.0*  losses    -0.1*  violations    -7.7*  tracking    -7.6*
+aware_sharp  vs setpoint_droop        cost   -10.2*  losses    -1.1*  violations   -24.6*  tracking   -17.9*
+aware_sharp  vs aware                 cost    +0.1   losses    -0.0   violations    +1.0*  tracking    +0.3*
+aware_sharp  vs aware_noage           cost    +0.1   losses    -0.0   violations    +3.6   tracking    -1.2*
+aware_sharp  vs aware_nodrift         cost    -0.7*  losses    -0.1   violations    -0.9   tracking    -5.2*
+aware_sharp  vs aware_nocommand       cost   -16.5*  losses    -2.8*  violations    -1.4   tracking   -37.2*
+aware_sharp  vs aware_noanchor        cost    -4.3*  losses    -0.1   violations    +2.4*  tracking   -21.9*
+aware_sharp  vs aware_sharp_nodrift   cost    -1.0*  losses    -0.1*  violations    +0.5   tracking    -4.7*
+aware_sharp  vs aware_sharp_noanchor  cost    -5.1*  losses    -0.1   violations    +2.4   tracking   -21.8*
+
+### pccreq: 10 weeks (test), 3 seed(s), PV scales [1.0, 1.5]; mean cost in kW: aware 67.887, aware_sharp 67.488, switch_setpoint 68.005
+aware        vs unity                 cost   -78.0*  losses   -10.0*  violations   -57.0*  tracking   -70.2*
+aware        vs hold                  cost   -42.6*  losses    -2.4*  violations   -49.3*  tracking   -26.0*
+aware        vs hold_timeout          cost   -42.7*  losses    -2.4*  violations   -49.3*  tracking   -26.2*
+aware        vs default1547           cost   -73.1*  losses    -8.7*  violations    -6.0   tracking   -68.5*
+aware        vs droop_shared          cost   -42.4*  losses    -5.2*  violations   -32.1*  tracking   -39.7*
+aware        vs droop_local           cost   -27.0*  losses    -1.5*  violations   -14.5*  tracking   -30.0*
+aware        vs affine_local          cost   -13.1*  losses    -0.8*  violations   -18.2*  tracking   -16.2*
+aware        vs affdz_local           cost    -8.6*  losses    +0.1   violations   -14.8*  tracking   -12.5*
+aware        vs switch_local          cost    -5.9*  losses    -0.2*  violations   -15.9*  tracking    -7.7*
+aware        vs switch_setpoint       cost    -0.2   losses    -0.3*  violations    -7.0*  tracking    +3.1*
+aware        vs setpoint_droop        cost   -12.6*  losses    -1.8*  violations   -23.0*  tracking    -9.3*
+aware        vs aware_sharp           cost    +0.6*  losses    -0.1*  violations    +0.5   tracking    +2.8*
+aware        vs aware_noage           cost    -2.4*  losses    -0.6*  violations    +0.2   tracking    -2.5*
+aware        vs aware_nodrift         cost    -0.3   losses    -0.1   violations    -2.6*  tracking    -0.4*
+aware        vs aware_nocommand       cost   -34.7*  losses    -0.5   violations    +5.4   tracking   -46.2*
+aware        vs aware_noanchor        cost    -5.4*  losses    +0.2*  violations    -2.3*  tracking   -10.7*
+aware        vs aware_sharp_nodrift   cost    +0.3   losses    -0.2*  violations    -3.6*  tracking    +2.7*
+aware        vs aware_sharp_noanchor  cost    -5.3*  losses    +0.0   violations    +0.8   tracking    -8.4*
+aware_sharp  vs unity                 cost   -78.2*  losses   -10.0*  violations   -57.2*  tracking   -71.0*
+aware_sharp  vs hold                  cost   -42.9*  losses    -2.3*  violations   -49.6*  tracking   -28.0*
+aware_sharp  vs hold_timeout          cost   -43.0*  losses    -2.3*  violations   -49.5*  tracking   -28.2*
+aware_sharp  vs default1547           cost   -73.3*  losses    -8.6*  violations    -6.4   tracking   -69.3*
+aware_sharp  vs droop_shared          cost   -42.7*  losses    -5.1*  violations   -32.4*  tracking   -41.3*
+aware_sharp  vs droop_local           cost   -27.5*  losses    -1.5*  violations   -14.9*  tracking   -31.8*
+aware_sharp  vs affine_local          cost   -13.6*  losses    -0.7*  violations   -18.6*  tracking   -18.5*
+aware_sharp  vs affdz_local           cost    -9.2*  losses    +0.1   violations   -15.2*  tracking   -14.9*
+aware_sharp  vs switch_local          cost    -6.5*  losses    -0.2*  violations   -16.3*  tracking   -10.2*
+aware_sharp  vs switch_setpoint       cost    -0.8   losses    -0.2*  violations    -7.5*  tracking    +0.3*
+aware_sharp  vs setpoint_droop        cost   -13.2*  losses    -1.7*  violations   -23.4*  tracking   -11.7*
+aware_sharp  vs aware                 cost    -0.6*  losses    +0.1*  violations    -0.5   tracking    -2.7*
+aware_sharp  vs aware_noage           cost    -3.0*  losses    -0.5*  violations    -0.3   tracking    -5.1*
+aware_sharp  vs aware_nodrift         cost    -0.9*  losses    +0.0   violations    -3.1*  tracking    -3.1*
+aware_sharp  vs aware_nocommand       cost   -35.1*  losses    -0.4   violations    +4.9   tracking   -47.7*
+aware_sharp  vs aware_noanchor        cost    -6.0*  losses    +0.3*  violations    -2.8*  tracking   -13.2*
+aware_sharp  vs aware_sharp_nodrift   cost    -0.3   losses    -0.1*  violations    -4.1*  tracking    -0.1 
+aware_sharp  vs aware_sharp_noanchor  cost    -5.9*  losses    +0.1*  violations    +0.4   tracking   -10.9*
